@@ -103,6 +103,36 @@ set_tests_properties(oc_row_width.unit PROPERTIES
     LABELS "oc;unit"
 )
 
+# The timestep-reduction request module is dependency-free as well.
+set(TIMESTEP_CONTROL_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_timestep_control")
+file(MAKE_DIRECTORY "${TIMESTEP_CONTROL_TEST_MODULE_DIR}")
+
+add_executable(timestep_control_tests
+    "${CMAKE_SOURCE_DIR}/src/core/mod_timestep_control.f90"
+    ${SHETRAN_TEST_SUPPORT_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/timestep_control/test_timestep_control.f90"
+)
+
+set_target_properties(timestep_control_tests PROPERTIES
+    Fortran_MODULE_DIRECTORY "${TIMESTEP_CONTROL_TEST_MODULE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+
+target_include_directories(timestep_control_tests PRIVATE
+    "${TIMESTEP_CONTROL_TEST_MODULE_DIR}"
+)
+
+apply_shetran_fortran_options(timestep_control_tests)
+
+add_test(
+    NAME timestep_control.unit
+    COMMAND $<TARGET_FILE:timestep_control_tests>
+)
+set_tests_properties(timestep_control.unit PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    LABELS "timestep;unit"
+)
+
 file(GLOB VISUALISATION_PLAN_SOURCES
     LIST_DIRECTORIES FALSE
     "${CMAKE_SOURCE_DIR}/examples/*/model/*visualisation_plan*.txt"

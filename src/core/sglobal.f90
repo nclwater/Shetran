@@ -49,12 +49,6 @@
 !> @endnote
 !>
 !> @warning
-!> `flag_runtime_reduction_errors` and `flag_runtime_reduction_e1060` have no
-!> declaration initializers, and every [[mod_error:RAISE_ERROR]] call clears both
-!> before setting one for error 1024/1030 or 1060. Consequently an intervening
-!> error call can erase a pending timestep-reduction request before
-!> [[rest:TMSTEP]] consumes it.
-!>
 !> `EARRAY(1)` is printed for errors 1003 and 1024, but no current assignment to
 !> `EARRAY` exists in the source tree. Those numeric diagnostic values are
 !> therefore undefined. These current behaviours are documented here rather than
@@ -86,6 +80,7 @@
 !> | 2026-08-22 | SvB | 4.6.4 | Removed `NXOCEE`; the OC row solver is sized from the active maximum row width established by [[ocmod:ocind]]. |
 !> | 2026-08-31 | SvB | - | Moved `ERROR`, `ALSTOP`, and the error-accounting state to [[mod_error]]; renamed the retained timestep-reduction flags. |
 !> | 2026-10-08 | SvB | - | Removed `error_mode`; the `-wait-on-error` request now lives in [[mod_error]]. |
+!> | 2026-11-15 | SvB | - | Removed the timestep-reduction flags; the request now lives in [[mod_timestep_control]]. |
 !> @endhistory
 MODULE sglobal
 
@@ -100,7 +95,6 @@ MODULE sglobal
    PUBLIC :: total_no_elements, total_no_links, top_cell_no, szmonte, ran2monte1, ran2monte2, pcmonte, montec
    PUBLIC :: DIRQQ, filnam, cnam, rootdir, hdf5filename, visualisation_plan_filename, visualisation_check_filename
    PUBLIC :: UZNOW, cellarea, DXQQ, DYQQ, ZGRUND
-   PUBLIC :: flag_runtime_reduction_errors, flag_runtime_reduction_e1060
    PUBLIC :: marker999, imarker, izero, ione, izero1, ione1, zero, half, one, two, three, five, vsmall, zero1, one1
    PUBLIC :: EARRAY, text32
 
@@ -161,15 +155,6 @@ MODULE sglobal
    REAL(KIND=R8P), DIMENSION(nelee) :: DXQQ !! Corrected x-direction plan dimension of each active element [m].
    REAL(KIND=R8P), DIMENSION(nelee) :: DYQQ !! Corrected y-direction plan dimension of each active element [m].
    REAL(KIND=R8P), DIMENSION(nelee) :: ZGRUND !! Ground-surface elevation of each active element [m].
-   ! --------------------------------------------------------------------
-   ! Model Timestep Control Flags
-   ! --------------------------------------------------------------------
-   ! Written by [[mod_error:RAISE_ERROR]] and consumed by [[rest:TMSTEP]]. They stay
-   ! here rather than in [[mod_error]] so that `mod_error` can use `sglobal`
-   ! without a circular dependency.
-   LOGICAL :: flag_runtime_reduction_errors !! Latest `ERROR` call requested timestep reduction for error 1024 or 1030.
-   LOGICAL :: flag_runtime_reduction_e1060 !! Latest `ERROR` call requested the separate timestep reduction for error 1060.
-
    ! --------------------------------------------------------------------
    ! Mathematical and Numerical Constants
    ! --------------------------------------------------------------------

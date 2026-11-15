@@ -56,6 +56,7 @@
 !> | 2026-05-03 | SvB | 4.6.1 | Decomposed `FROUTPUT` into phase, sampling, accumulation, formatting, and I/O helpers without changing its output contracts. |
 !> | 2026-07-11 | SvB | 4.6.1 | Made rundata input record-based so blank records, normal EOF, and genuine read failures are distinguished. |
 !> | 2026-09-07 | SvB | 4.6.1 | Routed the previously unchecked `READ` statements in [[frinit]], [[frltl]], [[inbk]], [[inet]], [[infr]], and [[insm]] through [[mod_error:errstat_read]], reporting `IOSTAT`/`IOMSG`; the hot-start reader now separates a genuine read error from end of file. |
+!> | 2026-11-15 | SvB | - | `BSOFT` moved to [[mod_timestep_control]], which [[infr]] now fills together with `TMAX`, `PALFA` and `PMAX`. |
 !> @endhistory
 MODULE FRmod
    USE stdlib_system, ONLY: join_path
@@ -79,8 +80,8 @@ MODULE FRmod
                    IOCORS, ICLNUM, NCLASS, ICLIST, IODATA, IOELEM, IOSTA, IOSTEP, IOEND, IORES, IOTIME, INGRID, &
                    LCODEY, LCODEX, MBLINK, MBFACE, MBFLAG, MBYEAR, MSM, MAS, MED, MBMON, MBDAY, &
                    NXM1, NYM1, NRAINC, NMC, NM, NSET, NXP1, NYP1, NXE, NYE, NSMC, NGRID, NOCBCC, NOCBCD, NRAIN, NXEP1, NYEP1, &
-                   OCD, OFB, OHB, OCNOW, precip_m_per_s, PSTART, PRD, PPD, PMAX, PALFA, PREST, QMAX, RES, RHOSAR, RESFIL, &
-                   SF, SMD, SD, TIMEUZ, TS, TIM, TMAX, TTH, UZVAL, VHT, VED, VSE, TOUTPUT, zqd
+                   OCD, OFB, OHB, OCNOW, precip_m_per_s, PSTART, PRD, PPD, PREST, QMAX, RES, RHOSAR, RESFIL, &
+                   SF, SMD, SD, TIMEUZ, TS, TIM, TTH, UZVAL, VHT, VED, VSE, TOUTPUT, zqd
    USE OCmod, ONLY: LINKNO, OCLTL
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR
@@ -91,6 +92,7 @@ MODULE FRmod
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_fileopen, &
                         errstat_rewind, errstat_read, errstat_write, &
                         RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
+   USE mod_timestep_control, ONLY: TMAX, PALFA, PMAX, BSOFT
 
    USE SMmod, ONLY: head, binsmp, ddf, rhos, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt
    USE ETmod, ONLY: BAR, BMETP, BINETP, BMETAL, BMETDATES, CSTCAP, CSTCA1, CK, CB, CLAI1, FET, &
@@ -125,7 +127,6 @@ MODULE FRmod
    LOGICAL :: BFRTS2 !! Print values exchanged between the frame and components each timestep.
    LOGICAL :: BINFRP !! Echo frame input data to the print file.
    LOGICAL :: BTIME  !! Enable time-series result processing.
-   LOGICAL :: BSOFT  !! Enable the shortened-timestep soft start.
    LOGICAL :: BSTORE !! Enable the legacy result-output method.
    LOGICAL :: BPPNET !! Print net precipitation arrays.
    LOGICAL :: BPEPOT !! Print potential-evaporation arrays.
@@ -162,7 +163,7 @@ MODULE FRmod
    PRIVATE
 
    PUBLIC :: FROPEN, FRINIT, FRSORT, FROUTPUT, FRMB, FRRESP, FRIND, FRLTL, INCM, & !REST NEEDED FOR AD ONLY
-             qoctot, uzold, bsoft, tsh, tch, bstore, btime, next_hour, icounter2, DATE_FROM_HOUR, &
+             qoctot, uzold, tsh, tch, bstore, btime, next_hour, icounter2, DATE_FROM_HOUR, &
              sedtot, sedfinetot, contamtot
 
 CONTAINS
@@ -5268,7 +5269,7 @@ CONTAINS
 !> |:------|:---------------------|
 !> | Run identity and dimensions | Print version/banner, read catchment title, `NX`, `NY`, simulation start/end, and sediment/contaminant start dates. |
 !> | Grid and output timing | Read `DXIN`, `DYIN`, `DTAO`, `IAOUT`, `BINFRP`, `BFRTS1`, `BFRTS2`, `BSTORE`, and `PSTART`. |
-!> | Timestep controls | Read `PMAX`, `PALFA`, `QMAX`, `TMAX`, and `BSOFT`; cap `TMAX` at 2 h and set `PREST=1+PALFA`. |
+!> | Timestep controls | Read `PMAX`, `PALFA`, `QMAX`, `TMAX`, and `BSOFT` (all but `QMAX` live in [[mod_timestep_control]]); cap `TMAX` at 2 h and set `PREST=1+PALFA`. |
 !> | Optional printed arrays | Read `BPPNET`, `BPEPOT`, `BPQOC`, `BPDEP`, `BPQF`, `BPQH`, `BPQSZ`, `BPHSZ`, `BPBAL`, and `BPSD` only when `IAOUT=2`. |
 !> | Component flags and hot start | Read optional-component flags `BEXSM`, `BEXBK`, `BEXSY`, `BEXCM`, then hot-start controls. |
 !> | Codes and geometry | Read station/type counts, discard obsolete river-lining record, read default codes, grid mask, OC link-code layouts, and call [[frind]]. |

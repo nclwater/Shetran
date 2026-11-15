@@ -24,6 +24,7 @@
 !> | 2026-05-10 | SvB | - | Removed interactive "press enter to continue" prompts after fatal read errors in `METIN`/`TMSTEP`; replaced with `ERROR STOP`. |
 !> | 2026-08-22 | SvB | - | Added `READ_DATED_RECORD`, which reads dated meteorological records through a buffer sized to the record instead of a fixed 100000-character line. |
 !> | 2026-09-07 | SvB | - | Replaced the bare `STOP 'Error reading ...'` checks on the undated PET/temperature reads in `METIN` with [[mod_error:errstat_read]], which reports `IOSTAT`/`IOMSG`. |
+!> | 2026-11-15 | SvB | - | Moved the first block of `TMSTEP` (soft start, snowmelt cap, growth limit, reduction request) and `TMAX`/`PALFA`/`PMAX`/`BSOFT` to [[mod_timestep_control]]. |
 !> @endhistory
 MODULE rest
    USE SGLOBAL
@@ -34,16 +35,16 @@ MODULE rest
       PLAI, PNETTO, QVSBF, QVSWEL, QBKF, QOC, QVSH, UZNEXT, VSTHE, WBERR
    USE AL_D, ONLY: flerrc, balanc, syerrc, cmerrc, nstep, carea, DTMET2, BHOTRD, &
       BHOTTI, EPD, NM, PRD, NRAIN, DTMET3, PE, DTMET, MED, RN, OBSPE, &
-      U, TA, VPD, TMAX, VHT, TIMEUZ, SD, PALFA, BEXSM, PMAX, precip_m_per_s, NRAINC, &
+      U, TA, VPD, VHT, TIMEUZ, SD, BEXSM, precip_m_per_s, NRAINC, &
       tah, tal, ista
    USE ETmod, ONLY: MODECS, CSTCAP, RELCST, TIMCST, NCTCST, CSTCA1, MODEPL, RELPLA, TIMPLA, NCTPLA, &
       PLAI1, MODECL, RELCLA, TIMCLA, NCTCLA, CLAI1, MODEVH, RELVHT, TIMVHT, NCTVHT, &
       VHT1, BMETP, BMETAL, BMETDATES, MEASPE, del
-   USE FRmod, ONLY: BSOFT
    USE UTILSMOD, ONLY: HOUR_FROM_DATE, TERPO1
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, LENGTH_LINEVERYLONG, LENGTH_TEXT_R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, FID_logfile, ERR_STOP
+   USE mod_timestep_control, ONLY: PMAX, timestep_select_base
 
    USE OCmod2, ONLY: GETHRF
 
@@ -1021,22 +1022,17 @@ CONTAINS
 
 !> Computes the next simulation timestep and reads any required meteorological data.
 !>
-!> `TMSTEP` is called once per model step. The candidate timestep is limited
-!> by soft-start growth, snowmelt conditions, forcing-data record boundaries,
-!> the configured maximum timestep, and runtime reductions triggered by
-!> selected flow errors; it then advances the meteorological data ([[metin]])
-!> needed for the chosen step. This routine is the main point where
-!> meteorological file timing and hydrological stability controls meet before
-!> the next model step is taken.
+!> `TMSTEP` is called once per model step. It first calls
+!> [[mod_timestep_control:timestep_select_base]], which applies the growth
+!> limit `PALFA`, the soft start, the snowmelt cap, the `TMAX` ceiling and any
+!> reduction requested by a component in the previous step (see that routine
+!> for the table of controls). A requested reduction only shortens the
+!> **next** step; the step that triggered it has already been accepted.
 !>
-!> The candidate timestep is first reduced by these controls:
-!>
-!> | Control | Code expression | Effect |
-!> |:--------|:-----------------|:-------|
-!> | Growth from previous step | `UZNEXT*(1+PALFA)` | Prevents abrupt timestep expansion. |
-!> | Soft start | `TMAX*0.05*1.03**NSTEP` for the first 102 steps when `BSOFT` is true | Starts the run with smaller steps; disabled for hot starts. |
-!> | Snowmelt | `0.5` h when snow is present and any met station has `TA>0` | Limits melt-period steps. |
-!> | Runtime errors | `UZNEXT/10` or `UZNEXT/100`, lower-bounded by `0.0003` h | Retries after selected flow errors (`flag_runtime_reduction_errors`/`flag_runtime_reduction_e1060`, cleared after use). |
+!> `TMSTEP` itself keeps the rainfall-depth limit `PMAX` and advances the
+!> meteorological data ([[metin]]) needed for the chosen step. This routine is
+!> the main point where meteorological file timing and hydrological stability
+!> controls meet before the next model step is taken.
 !>
 !> For date-aware forcing (`BMETDATES`) the first call checks that `PRD`,
 !> `EPD`, and optional `TAH`/`TAL` records do not start after the simulation
@@ -1075,14 +1071,15 @@ CONTAINS
 !> | 2020-07-07 | SB | - | Added timestep reduction after selected runtime errors. |
 !> | 2026-03-19 | SB | 4.6.1 | Added date-aware checks for meteorological forcing files. |
 !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with named `DO`/`CYCLE`/`EXIT` loop constructs. |
+!> | 2026-11-15 | SvB | - | Moved the soft start, snowmelt cap, growth limit and reduction request into [[mod_timestep_control:timestep_select_base]]; the reduction is now requested through [[mod_timestep_control]] instead of flags set by the error reporter. Corrected the header, which said the step "retries" after flow errors. |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
 
 ! Locals, etc
       INTEGER             :: I, IEL, IFLAG, IOS
-      DOUBLE PRECISION    :: TEND, TSNOW, TSOFT, UZTEST, PTOT(NRAIN)
-      LOGICAL             :: EXITT, SMFLAG
+      DOUBLE PRECISION    :: TEND, TSOFT, UZTEST, PTOT(NRAIN)
+      LOGICAL             :: EXITT
       LOGICAL             :: PRDFIRST = .TRUE., PRDFIRST1 = .TRUE.
       LOGICAL             :: EPDFIRST = .TRUE., EPDFIRST1 = .TRUE.
       LOGICAL             :: TAHFIRST = .TRUE., TAHFIRST1 = .TRUE.
@@ -1097,44 +1094,8 @@ CONTAINS
 ! ----------------------------------------------------------------------
 !  1.  COMPUTE EXPECTED TiMeSTEP
 ! ----------------------------------------------------------------------
-      ! CALCULATE REDUCED TIMESTEP FOR SOFTSTART
-      TSOFT = TMAX
-
-      ! sb soft start not needed for hot start?
-      IF (BHOTRD) BSOFT = .FALSE.
-
-      IF (BSOFT .AND. NSTEP <= 102) TSOFT = TMAX*0.05d0*1.03d0**NSTEP
-
-      ! CALCULATE REDUCED TIMESTEP FOR SNOWMELT
-      TSNOW = TMAX
-      IF (BEXSM) THEN
-         SMFLAG = .FALSE.
-         DO I = 1, NM
-            IF (TA(I) > 0.0d0) SMFLAG = .TRUE.
-         END DO
-
-         IF (SMFLAG) THEN
-            snowmelt_check: DO IEL = total_no_links + 1, total_no_elements
-               IF (SD(IEL) > 0.0d0) THEN
-                  TSNOW = 0.5d0
-                  EXIT snowmelt_check
-               END IF
-            END DO snowmelt_check
-         END IF
-      END IF
-
-      ! SET TIMESTEP LENGTH
-      UZNEXT = MIN(UZNEXT*(1.0d0 + PALFA), TSOFT, TSNOW)
-
-      ! SB 07072020 reduce timestep if there are errors 1024,1030,1060
-      IF (flag_runtime_reduction_e1060) THEN
-         UZNEXT = MAX(0.0003d0, UZNEXT/10.0d0)
-      ELSEIF (flag_runtime_reduction_errors) THEN
-         UZNEXT = MAX(0.0003d0, UZNEXT/100.0d0)
-      END IF
-
-      flag_runtime_reduction_e1060 = .FALSE.
-      flag_runtime_reduction_errors = .FALSE.
+      CALL timestep_select_base(UZNEXT, TSOFT, NSTEP, BHOTRD, BEXSM, NM, TA, &
+                                total_no_links, total_no_elements, SD)
 
 ! ----------------------------------------------------------------------
 !  2.  READ METEOROLOGICAL DATA AND REDUCE TMSTEP IF NECESSARY

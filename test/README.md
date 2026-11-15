@@ -1,8 +1,9 @@
 # Unit tests
 
-Two independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
-the visualisation parser tests, and the open-channel row-width test
-described under *OC row width* below.
+Three independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
+the visualisation parser tests, the open-channel row-width test described
+under *OC row width*, and the timestep-request test described under
+*Timestep control* below.
 
 # Visualisation parser tests
 
@@ -81,6 +82,7 @@ ctest --test-dir build --output-on-failure
 ctest --test-dir build -R '^visualisation_read\.unit$' --output-on-failure
 ctest --test-dir build -R '^visualisation_read\.examples$' --output-on-failure
 ctest --test-dir build -R '^oc_row_width\.unit$' --output-on-failure
+ctest --test-dir build -R '^timestep_control\.unit$' --output-on-failure
 ```
 
 On Windows with Intel Fortran:
@@ -115,6 +117,30 @@ The suite asserts:
 The module under test depends on nothing else, so the executable links only
 that file and the shared assertion support; no model state or input files
 are required.
+
+# Timestep control
+
+Status: implemented.
+
+`timestep_control.unit` covers `src/core/mod_timestep_control.f90`: the
+timestep reduction requests made by `OCFIX` and VSS, and
+`timestep_select_base`, the part of `TMSTEP` that selects the step before the
+rainfall-depth limit. The suite asserts that:
+
+- nothing is pending before the first request, each request is returned once,
+  the lowest-numbered reason wins when several are pending, all are cleared
+  by one take, and unknown reasons are ignored;
+- the growth limit `PALFA` and the `TMAX` ceiling apply;
+- the soft start gives `0.05*TMAX*1.03**NSTEP`, ends after step 102, and is
+  switched off by a hotstart;
+- the 0.5 h snowmelt cap applies only with the snow component on, a site
+  above 0 °C and snow on a non-link element;
+- OC requests cut the step by 10 or 100 with the 0.0003 h floor, a VSS request
+  cuts nothing yet, and a request is used only once.
+
+The module depends on nothing, so the executable links only that file and the
+shared assertion support. `build.sh --test` runs only the parser tests; run
+this one with `ctest -R '^timestep_control\.unit$'` as shown above.
 
 # Shared assertion support
 

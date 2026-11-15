@@ -67,7 +67,8 @@ MODULE run_sim
    USE AL_D, ONLY: eswa, nstep, ocnext, epot, nmc, obspe, &
       ocnow, bexsy, bexcm, precip_m_per_s, &
       mbflag, bhotpr, hotime, hot, cstore, dq0st, &
-      dqist, dqist2, sd, ts, nsmc, bhotst, tim, tth, bhotrd, tmax
+      dqist, dqist2, sd, ts, nsmc, bhotst, tim, tth, bhotrd
+   USE mod_timestep_control, ONLY: TMAX
    USE FRmod, ONLY: tsh, tch, bstore, btime
    USE VSmod, ONLY: VSSIM, &
       RLFTIM, icsoilsv !THESE NEEDED ONLY FOR AD

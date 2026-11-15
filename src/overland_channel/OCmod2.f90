@@ -68,6 +68,7 @@ MODULE OCmod2
    USE tolerance_testing, ONLY: notzero, iszero, gtzero, dimje
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_warn, FID_logfile
+   USE mod_timestep_control, ONLY: request_timestep_reduction, TSREQ_oc_adjusted, TSREQ_oc_unresolved
 
    USE ZQmod, ONLY: get_ZQTable_value
    USE AL_D, ONLY: ZQweirsill, ZQTableRef
@@ -1648,6 +1649,12 @@ CONTAINS
    !> `HERROR`, or when the criteria are still not satisfied after the final
    !> pass.
    !>
+   !> After the pass loop the routine asks [[mod_timestep_control]] for a
+   !> shorter next timestep: `TSREQ_oc_unresolved` if the criteria could not be
+   !> met (error 1060), otherwise `TSREQ_oc_adjusted` if any 1024 or 1030
+   !> warning was raised during this call. The size of the cut is decided by
+   !> [[rest:TMSTEP]].
+   !>
    !> The corrected quantities are the module arrays `HRFZZ` and `QSAZZ`,
    !> which the routine reads and updates in place. Nothing is staged into or
    !> out of caller-side buffers.
@@ -1686,10 +1693,11 @@ CONTAINS
    !> | 1998-07-29 | RAH | 4.2 | Increased `NPASS` from 50 to 100, introduced error `1060`, and replaced statement function `FNDXY` with array `DXY`. |
    !> | 1999-02-04 | SB | 4.27 | Modified `DQE0` to address small flows from lower to higher elements. |
    !> | 1999-02-08 | SB | 4.27 | Set `AOK = .FALSE.` in the final depth adjustment for the same small adverse-flow issue. |
-   !> | 2020-07-08 | SB | 4.5 | Demoted the final error 1060 response from fatal to a warning, so the timestep-reduction flag (see `SGLOBAL:ERROR`) can take effect instead of stopping the run. |
+   !> | 2020-07-08 | SB | 4.5 | Demoted the final error 1060 response from fatal to a warning, so the timestep-reduction flag (then set in `SGLOBAL:ERROR`, now [[mod_timestep_control]]) can take effect instead of stopping the run. |
    !> | 2026-04-06 | SvB | - | Replaced the labelled `DO`/`CYCLE`/`GOTO`-style pass, element, face, and confluence loops with named `pass_loop`/`element_loop`/`face_loop`/`confluence_loop` constructs using `EXIT`/`CYCLE`; replaced the per-element `HRF`/`QSA` copy loop with whole-array assignment; and unrolled the `rdum4` array-slice arguments to the two diagnostic `WRITE` statements. |
    !> | 2026-08-20 | - | - | Changed the topology arguments to the native `ICMREF(NELEE,12)` and `ICMRF2(NLFEE,6)` layouts, eliminating caller-side staging. |
    !> | 2026-08-22 | - | - | Dropped the `inhrf`/`GGGETHRF`/`inqsa`/`GGGETQSA` buffer arguments and corrected `HRFZZ`/`QSAZZ` in place, removing three round trips of the full OC state per timestep. |
+   !> | 2026-11-15 | SvB | - | Requests the timestep reduction directly through [[mod_timestep_control]] instead of relying on the error reporter to inspect error numbers 1024, 1030 and 1060. |
    !> @endhistory
    SUBROUTINE OCFIX(afromICMREF, afromICMRF2, nel, dtoc)
 
@@ -1710,6 +1718,7 @@ CONTAINS
       DOUBLE PRECISION :: DQE, DZE, QE, ZE, DHQ, DHH, DDZ, DQE0, FDQE, H
       DOUBLE PRECISION :: DQA, DZA, QA, ZA, QQ, QQMIN, Qasum, SGN, ZG, DXY(0:1), rdum4(4)
       LOGICAL          :: AOK, QSMALL, HSMALL, FAIL, FAILP, TEST, FLAG(4)
+      LOGICAL          :: depth_adjusted !! A 1024 or 1030 warning was raised in this call.
       CHARACTER(132)   :: MSG
 
       !----------------------------------------------------------------------*
@@ -1740,6 +1749,7 @@ CONTAINS
       ! the buffered form must not be the default. INTENT(INOUT) is required:
       ! the routine reads the incoming state before correcting it.
       AOK = .FALSE.
+      depth_adjusted = .FALSE.
 
       pass_loop: DO PASSS = 1, NPASS
 
@@ -1862,6 +1872,7 @@ CONTAINS
                         ! PERF FIX: Unrolled the array slice rdum4(1:2)
                         WRITE (MSG, 91030) rdum4(1), rdum4(2), idum, rdum4(4)
                         CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG)
+                        depth_adjusted = .TRUE.
                      END IF
                   END IF
                END IF
@@ -1882,6 +1893,7 @@ CONTAINS
                   ! PERF FIX: Unrolled the array slice rdum4(1:3)
                   WRITE (MSG, 91024) rdum4(1), rdum4(2), rdum4(3)
                   CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG)
+                  depth_adjusted = .TRUE.
                END IF
             END IF
 
@@ -1893,7 +1905,15 @@ CONTAINS
 
       END DO pass_loop
 
-      IF (.NOT. AOK) CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met')
+      ! Test .NOT. AOK first: on the last pass every remaining correction also
+      ! raises 1024/1030, so depth_adjusted is always true in that case and
+      ! would otherwise hide it.
+      IF (.NOT. AOK) THEN
+         CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met')
+         CALL request_timestep_reduction(TSREQ_oc_unresolved)
+      ELSE IF (depth_adjusted) THEN
+         CALL request_timestep_reduction(TSREQ_oc_adjusted)
+      END IF
 
       ! FORMAT STATEMENTS (Safely compiled exactly once)
 91024 FORMAT('Surface water depth adjusted from', SP, 1PG15.7, ' to zero', ': depth created =', 2G15.7)

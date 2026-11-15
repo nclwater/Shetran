@@ -1,5 +1,11 @@
 # Changelog
 
+## Version Next
+
+- timestep reduction after OC errors 1024/1030/1060 is now requested by `OCFIX` through the new `mod_timestep_control`; the error reporter no longer controls the timestep
+- **behaviour change:** a requested timestep reduction is no longer cancelled when another warning or error is raised later in the same step (only possible in sediment or nitrate/contaminant runs); timestep sequences in such runs can differ from earlier versions
+- `TMAX`, `PALFA`, `PMAX`, `BSOFT` and the timestep selection rules (soft start, snowmelt cap, growth limit, reductions) moved to `mod_timestep_control`; VSS non-convergence (1036/1039) now registers a reduction request, with no cut applied yet
+
 ## V4.7.5 121026
 
 - replaced the `-error` command line option with `-wait-on-error`: a fatal error now waits for Enter only when it is given (dialog launches still always wait). `-error` is no longer accepted.
@@ -14,14 +20,13 @@
 ## V4.7.2 280926
 
 - Broke up SGLOBAL into one file with all the error handling, one file with the other functions and one file with the variables (still called SGLOBAL)
-- Added default check routines of the STATUS returns from ALLOCATE, DEALLOCATE, READ, WRITE, OPEN, REWIND. 
+- Added default check routines of the STATUS returns from ALLOCATE, DEALLOCATE, READ, WRITE, OPEN, REWIND.
 - Moved the location all files apart from visualisation into a more self-explanatory layout
 
 ## V4.7.1 250826
 
- - adds complete in-code documentation, both for module & routines and for variables (FORD). Might still contain some errors due to AI assistance.
- - changed V4.7.0 to use the portable stdlib sleep function.
-
+- adds complete in-code documentation, both for module & routines and for variables (FORD). Might still contain some errors due to AI assistance.
+- changed V4.7.0 to use the portable stdlib sleep function.
 
 ## V4.7.0 200826
 
@@ -31,11 +36,10 @@ Exceptions are some Quickwin related code gated behind a preprocessor call and "
 Also refactored out any GOTO in the codebase.
 Results in noticeable speedups in comparison to previous versions as the compiler can optimise better.
 Also, only the executable is necessary now, the previous library files are now "included" and therefore do not need to be copied over for Shetran to run.
- 
+
 Some file-read operations are now stricter but also include more descriptive error messages now.
 Likely culprits are "hidden" Unicode characters, which need to be deleted from the corresponding files.
- 
- 
+
 - Setup of CMake build system.
   See the compiling.md file for information on how to use it.
 - The libraries are now "included" in the generated executable, improving the ease of program handling.
@@ -46,11 +50,9 @@ Likely culprits are "hidden" Unicode characters, which need to be deleted from t
 - Shetran is now OS aware for path handling by utilising the Fortran Standard Library.
 - Updated the HDF5 library to v1.14.6.
 
-
 ## V4.6.4 190626
 
 - changed getdirqq.f90 so Linux and Windows versions use the same code
-
 
 ## V4.6.3 210526
 
@@ -62,8 +64,7 @@ Likely culprits are "hidden" Unicode characters, which need to be deleted from t
 - add percentage completion and other improved output to command prompt during simulation
 - improved error messages and their output to the command prompt and pri file
 - add -error option to command prompt options
-- compiled with -O2 and and -fp:precise which leads to noticeable improvements in runtime (20%-80%, depending on model) 
-
+- compiled with -O2 and and -fp:precise which leads to noticeable improvements in runtime (20%-80%, depending on model)
 
 ## 230426
 
@@ -82,10 +83,12 @@ Add the option of dates to meteorological time series input data and added dates
 
 Specific changes are highlighted below
 
-### mnmod.f90 
+### mnmod.f90
+
 change arrays as now allocatable in the core SHETRAN code. Capitailize mncont so it works in Linux
 
-### frmod.f90 
+### frmod.f90
+
 Allocate using following subroutines: INITIALISE_AL_C3 and INITIALISE_ETMOD
 Add BMETDATES so met data has the option of including dates
 Produce text files of time series of sediment and containants at the outlet if these components are being used
@@ -93,13 +96,16 @@ Produce text files for water table depths and virtual discharge stations
 Error messages improved a bit
 ouptut hardcoded array sizes to the pri file
 
-### utilsmod.f90 
+### utilsmod.f90
+
 Error traping of dates
 
 ### vsmod.f90
+
 Allocate using following subroutines: INITIALISE_AL_C2
 
 ### rest.f90
+
 Added dates to met files. precipitation (prd), Potential evaporation (epd) and max and min temperatrue
 
 ###etmod.f90
@@ -109,20 +115,25 @@ PS1,FET,RCF,RELCST,TIMCST,RELPLA,TIMPLA,RELCLA,TIMCLA,RELVHT,TIMVHT
 allocated in new subroutine INITIALISE_ETMOD
 
 ### run_sim.f90
+
 Added DATE_FROM_HOUR so simulated start and end time visible when running model
 call initialise_cont_cc, initialise_colm_cg, initialise_colm_co, deallocate_colm_cg
 
 ### OCmod.f90
+
 Make following arrays allocatable: AA, DD, FF, BB, GG, CC, EE, TM1, TM, TV1,TV2, inhrf, GGGETHRF, inqsa, GGGETQSA, ijedum, ijedum2
 
 ### SYmod.f90
-Change dimensions of NTSOIL    
+
+Change dimensions of NTSOIL
 
 ### sglobal.f90
+
 Increase array sizes now all the 2 and 3D arrays are allocatable
 NXOCEE=4*nxee
 
 ### COLM_CG
+
 comment out KSPE and KSPPE as no longer used
 comment out JKZCOB as no longer used
 comment out JKZWEL and JKZWCE as no longer used
@@ -130,22 +141,24 @@ make the following arrays allocatable: JKZCOL,JOLFN,NOL, NOLBT,NOLCE, NOLCEA
 added initialise_colm_cg and deallocate_colm_cg subroutines
 
 ### COLM_CO
+
 Make the following arrays allocatable: DSWO, QIO, QQRFO, RSZWLO, ZONEO, GGAMMO,QQQSWO, QQO, UUAJPO,VSTHEO
 Add subroutine initialise_colm_co
 
 ### AL_C.f90
+
 Make the following variables ALLOCATABLE :: JVSACN,JVSDEL,DELTAZ, ZVSNOD, RDF, NLYRBT,NTSOIL,ZLYRBT
 Some are allocated in initialise_al_c and some in the new SUBROUTINE initialise_al_c2() and SUBROUTINE initialise_al_c3()_
 
 ### CONT_CC
+
 added total_no_elements,top_cell_no,total_no_links to subroutine
 make the following allocatable CCCC, CCCCO, SSSS, SSSSO, SSS1, SSS2, FCPBKO, GCPBKO
 Add initialise_cont_cc() where these arrays are allocated
 
 ### visualisation_metadata.f90
+
 delete temporary.txt file
-
-
 
 ## 071025
 
@@ -155,11 +168,11 @@ Added nitrate component - version is now 4.5.3.
 
 New file containing the nitrate compute module.
 
-### cmmod 
+### cmmod
 
 ```fortran
 add USE MNMOD, only : MNCONT
-USE COLM_CG  
+USE COLM_CG
 USE PLANT_CC
 USE SGLOBAL, ONLY       : uznow
 USE AL_D, ONLY       : TA
@@ -168,7 +181,7 @@ USE AL_D, ONLY       : TA
 Add nitrate call:
 
 ```fortran
-IF (ismn) then 
+IF (ismn) then
     CALL MNCONT(MND,MNFC,MNFN,MNPL,MNPR,MNOUT1,MNOUT2,MNOUTPL,NCETOP,NCON,NEL,NLF, &....
 ```
 
@@ -219,7 +232,7 @@ CONT_CC add
 !                           SOURCE/SINK TERMS FOR PLANT UPTAKE AND NITRATE
 ```
 
-### IS_CC.f90 
+### IS_CC.f90
 
 Added ISMN.
 
@@ -238,10 +251,9 @@ Add all the visulaisation.f90 files and up to date include and library files. Re
 
 ## 090720
 
-Add Reservoir ZQ component. 
-Version is now 4.5.0. 
+Add Reservoir ZQ component.
+Version is now 4.5.0.
 See [ZQ module.md](<docs/module_docs/ZQ module.md>) for details.
-
 
 ## 080720
 
@@ -255,8 +267,8 @@ Update compiler, minor changes needed.
 Minor bug in writing of syd file (Dano example).
 Heading for writing of every timestep discharge.
 
-
 ## 240915
+
 Changed NLYREE from 10 to 20
 
 ```fortran
@@ -269,8 +281,8 @@ Changed NLYREE from 10 to 20
 ### etmod.f90
 
 ```fortran
-    ! sb 270515 bare soil evap should be less than short grass evap    
-        IF (II.EQ.top_cell_no) ESOIL = 0.5 * AE * (1 - CPLAI)  
+    ! sb 270515 bare soil evap should be less than short grass evap
+        IF (II.EQ.top_cell_no) ESOIL = 0.5 * AE * (1 - CPLAI)
 ```
 
 ## 200515
@@ -279,10 +291,9 @@ Put needed dll's in program file.
 
 ## 220415
 
-Optional Extra discharge points. 
+Optional Extra discharge points.
 Read in rundata number 47 and output the data in regular discharge output.
 Changes to al_D.f90 and frmod.f90 mostly froutput.f90.
-
 
 ## 210415
 
@@ -292,23 +303,19 @@ For big catchments change formating from 200 to 500 in the following lines:
 - ocmod.f90: L1020,L1042
 - utilsmod.f90: L646,L648,L661,L739
 
-
 ## 060415
 
 Reduced value of invalid timestep.
-
 
 ## 260215
 
 Tidy up output. Needs new shegrpah2.3.dll.
 
-
 ## 240215
 
-- Change write sta to remove ```*****``` in pri file.
+- Change write sta to remove `*****` in pri file.
 - Change cobres example so it only needs 50 cells.
 - improve output to the screen.
-
 
 ## 130215
 
@@ -317,7 +324,7 @@ Time varying output step (in fr52)
 ### FRmod.f90(25)
 
 ```fortran
-    SF, SMD, SD, TIMEUZ, TS, TIM, TMAX, TTH, UZVAL, VHT, VED, VSE,TOUTPUT                  
+    SF, SMD, SD, TIMEUZ, TS, TIM, TMAX, TTH, UZVAL, VHT, VED, VSE,TOUTPUT
 ```
 
 ### FRmod.f90(1797)
@@ -331,11 +338,11 @@ Time varying output step (in fr52)
 
 ```fortran
     uznowt=uznow*(1/TOUTPUT)
-    
+
     hour_now  = INT(uznowt)
 
     IF(hour_now<next_hour) THEN  ! not new hour
-        qoctot = qoctot + qocav*(uznowt-uzold)  
+        qoctot = qoctot + qocav*(uznowt-uzold)
 
         qoctot    = qocav * (uznowt-next_hour)
 ```
@@ -357,12 +364,12 @@ Add spatially distributed temperature.
 
     1690:
     !***Sb 161213
-          if (I.eq.45.or.i.eq.46) then 
+          if (I.eq.45.or.i.eq.46) then
              ista=.false.
           endif
 
     4022:
-          if (ISTA) then 
+          if (ISTA) then
              READ (TAH,*,err=570,end=570)
              READ (TAL,*,err=571,end=571)
           endif
@@ -383,7 +390,7 @@ L385
 
 ```fortran
      284    if (ista) then
-             READ (TAH, *, END = 383) (tahigh (I), I = 1, NM)  
+             READ (TAH, *, END = 383) (tahigh (I), I = 1, NM)
              goto 384
              endif
 
@@ -392,16 +399,16 @@ L385
              enddo
 
       384    if (ista) then
-             READ (TAL, *, END = 483) (talow (I), I = 1, NM)  
+             READ (TAL, *, END = 483) (talow (I), I = 1, NM)
              goto 484
              endif
-    
+
       483     do i=1,nm
                talow(i) = 10.0
              enddo
 
-    
-      484 do i = 1, nm 
+
+      484 do i = 1, nm
 ```
 
 L488
@@ -421,11 +428,10 @@ L488
 In utilsmod.f90 change the following to be compatible with prepare-xml.exe
 
 ```fortran
-    !          READ (INF, 30) (IA (J, K), J = 1, NX)  
-               READ (INF, *) (IA (J, K), J = 1, NX)  
-               30 FORMAT(20I4)  
+    !          READ (INF, 30) (IA (J, K), J = 1, NX)
+               READ (INF, *) (IA (J, K), J = 1, NX)
+               30 FORMAT(20I4)
 ```
-
 
 ## 120914
 
@@ -436,12 +442,11 @@ Compiled with vs2012 and cvf2013. Changed location of "incl_mod_shegraph" direct
         project | properties | linker  | general |additional library direcories
 ```
 
-
 ## 120514
 
 Outlet link and face now calculated correctly. Check it is type 7 (weir).
 
-Lateral flow input not working: 
+Lateral flow input not working:
 
 ```
     CALL OCEXT  was commented out, now included
@@ -450,12 +455,12 @@ Lateral flow input not working:
 and
 
 ```fortran
-    READ (OCD, * ) NOCHB,NOCFB,NOCPB  
+    READ (OCD, * ) NOCHB,NOCFB,NOCPB
 ```
 
 was put back in.
 
-Made xstab dynamically alloctable ```***************```
+Made xstab dynamically alloctable `***************`
 
 ocmod.f90 line14, 156
 ocmod2.f90 line15 lines61-64 and line18
@@ -464,13 +469,11 @@ As 4.4.1 except the following bug fixes
 
 4.4.1 As 4.4.0 except uses start.exe not sv4.4.0.exe
 
-
 ## 211112
 
 ```fortran
     nxscee=20000
 ```
-
 
 ## Error in smmod.f90
 
@@ -498,27 +501,27 @@ Needed the following change:
 Leap years were wrongly calculated wrong!!
 
 ```fortran
-    CALL FRRESP (AIOSTO, UZNOW, .TRUE.)  
+    CALL FRRESP (AIOSTO, UZNOW, .TRUE.)
     ! Calculate the next output time
-    IF (MBFLAG.EQ.1) THEN  
+    IF (MBFLAG.EQ.1) THEN
     !         * next day
-       LYEAR = 0  
-       IF (MOD (MBYEAR, 4) .EQ.0.AND.MBMON.EQ.2) LYEAR = 1  
-       MBDAY = MOD (MBDAY, MONEND (MBMON) + LYEAR) + 1  
-    ELSE  
+       LYEAR = 0
+       IF (MOD (MBYEAR, 4) .EQ.0.AND.MBMON.EQ.2) LYEAR = 1
+       MBDAY = MOD (MBDAY, MONEND (MBMON) + LYEAR) + 1
+    ELSE
     !         * next month
-       MBDAY = 1  
-    ENDIF  
+       MBDAY = 1
+    ENDIF
 ```
 
 ### utilsmod.f90
 
 ```fortran
-    IF (MBFLAG.EQ.1) THEN  
+    IF (MBFLAG.EQ.1) THEN
     !         * next day
-       LYEAR = 0  
-    
-    
+       LYEAR = 0
+
+
        IF(MOD(mbyear,4)==0) THEN
         IF(MOD(mbyear,100)==0) THEN
             r = MOD(mbyear,400)==0
@@ -528,12 +531,12 @@ Leap years were wrongly calculated wrong!!
        ELSE
         r = .FALSE.
        ENDIF
-    
-    
-       IF ((r=.true.).AND.MBMON.EQ.2) LYEAR = 1  
-       MBDAY = MOD (MBDAY, MONEND (MBMON) + LYEAR) + 1  
-    ELSE  
+
+
+       IF ((r=.true.).AND.MBMON.EQ.2) LYEAR = 1
+       MBDAY = MOD (MBDAY, MONEND (MBMON) + LYEAR) + 1
+    ELSE
     !         * next month
-       MBDAY = 1  
-    ENDIF  
+       MBDAY = 1
+    ENDIF
 ```

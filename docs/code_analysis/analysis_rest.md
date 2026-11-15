@@ -492,10 +492,12 @@ and every subsequent record pays a 256 kB pad-and-scan.
 `:29` is an unqualified `USE SGLOBAL`, with the `ONLY` list commented out
 immediately below at `:30`. Every other `USE` in the module is qualified
 (`:31-49`). The unqualified import is what supplies `ZERO`, `ONE`, `UZNOW`,
-`ZGRUND`, `cellarea`, `NELEE`, `NVEE`, `total_no_elements`, `total_no_links`,
-`top_cell_no`, `flag_runtime_reduction_errors` and
-`flag_runtime_reduction_e1060` — none of which is locally visible as such. (The
-error API now comes from an explicit `USE MOD_ERROR, ONLY:` at `:46`.)
+`ZGRUND`, `cellarea`, `NELEE`, `NVEE`, `total_no_elements`, `total_no_links`
+and `top_cell_no` — none of which is locally visible as such. (The error API
+now comes from an explicit `USE MOD_ERROR, ONLY:` at `:46`. Since
+2026-11-15 the timestep parameters and the first block of `TMSTEP` come from
+`USE mod_timestep_control, ONLY:`, which also replaced the former `sglobal`
+flags.)
 
 The Debug build sets `-Wuse-without-only` (`CMakeLists.txt:835`), so this
 already emits a warning. Restoring the `ONLY` list would document the module's

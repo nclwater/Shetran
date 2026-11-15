@@ -28,7 +28,7 @@
 !> Manual section 2.2 says `PMAX` and `PALFA` are hardcoded and their FR20
 !> values ignored. In the current [[frmod:infr]], the assignments that would
 !> hardcode them are commented out: both values are read from FR20 and used by
-!> [[rest:tmstep]]. `TOUTPUT` is likewise an output interval, not an absolute
+!> [[rest:tmstep]]. Both now live in [[mod_timestep_control]]. `TOUTPUT` is likewise an output interval, not an absolute
 !> next-output time.
 !>
 !> No current source routine explicitly assigns `MBLINK`, `MBFACE`, or
@@ -60,6 +60,7 @@
 !> | 2015-02 to 2015-04 | SB | - | Added separate temperature streams, configurable regular-output timing, and extra discharge-point input. |
 !> | 2020-05-20 | SB | 4.5.0 | Added the ZQ data unit and reservoir-table metadata. |
 !> | 2024-03-12 | SB | - | Added the optional phreatic-surface output-point input. |
+!> | 2026-11-15 | SvB | - | Moved `TMAX`, `PALFA` and `PMAX` to [[mod_timestep_control]]. |
 !> @endhistory
 MODULE AL_D
    USE SGLOBAL, ONLY : NELEE, NVEE, NXEE, NYEE, NCONEE, NLFEE, NSETEE, LLEE, NOCTAB
@@ -127,9 +128,6 @@ MODULE AL_D
    DOUBLEPRECISION :: QMAX    !! Maximum permitted overland/channel face discharge magnitude (m3/s); nonpositive disables the check.
    DOUBLEPRECISION :: BHOTTI  !! Requested/read hotstart time (h).
    DOUBLEPRECISION :: BHOTST  !! Interval between hotstart outputs (h).
-   DOUBLEPRECISION :: PMAX    !! Maximum rainfall depth permitted in one model timestep (mm).
-   DOUBLEPRECISION :: PALFA   !! Fractional timestep growth factor used by `TMSTEP`.
-   DOUBLEPRECISION :: TMAX    !! Maximum/basic coupled model timestep, capped at two hours (h).
    DOUBLEPRECISION :: CAREA   !! Total active catchment plan area (m2).
    DOUBLEPRECISION :: BWIDTH  !! Nominal explicit-bank width used in frame geometry (m).
    DOUBLEPRECISION :: TTH     !! Simulation end as an absolute hour count (h).

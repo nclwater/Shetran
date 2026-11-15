@@ -105,6 +105,7 @@ MODULE VSmod
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
+   USE mod_timestep_control, ONLY: request_timestep_reduction, TSREQ_vs_unresolved
 
 !USE SGLOBAL,  ONLY :
    USE AL_G, ONLY: ICMREF, NX, NY, ICMXY, NGDBGN
@@ -985,6 +986,7 @@ CONTAINS
 !> | 1998-11-03 | SPA | - | Added the `depadj` argument, carrying the adjacent channel water depth through to [[vssai]] for the channel-aquifer flow correction. |
 !> | 2009-01 | JE | 4.3.5F90 | Restructured loops for automatic differentiation. |
 !> | 2026-04-06/07 | SvB | 4.6 | The `GOTO`-driven `g510`/label-510 exit flag was replaced with a direct `EXIT OUT500`; the non-convergence report now checks `NIT > NITMAX` instead of a separate flag, and uses `ELEVEL` (not a fixed `ERRLVL_warn`) as the reported severity. The phreatic-surface search loop was rewritten from a labelled `DO`/`GOTO` pair to `EXIT search_loop`, with equivalent behaviour. The explicit array-section copy into `TRIDAG` was replaced with scalar-start dummy arguments (relies on sequence association). |
+!> | 2026-11-15 | SvB | - | Non-convergence (error 1036) now also registers `TSREQ_vs_unresolved` with [[mod_timestep_control]], independent of the message limit. No cut is applied for it yet. |
 !> @endhistory
    SUBROUTINE VSCOLM(EESN, CWV, CWL, VSK3D, BCHELE, ELEVEL, &
                      IEL, ICBOT, ICTOP, ICBED, ICLYRB, ICSOIL, JCBC, JCDEL1, JELDUM, &
@@ -1172,6 +1174,7 @@ CONTAINS
 
       ! Handle non-convergence error reporting safely
       IF (NIT > NITMAX .AND. ELEVEL > 0) THEN
+         CALL request_timestep_reduction(TSREQ_vs_unresolved)
          errorcount = errorcount + 1
          IF (errorcount < errcntallowed) THEN
             CALL RAISE_ERROR(ELEVEL, 1036, FID_logfile, IEL, 0, 'Maximum iterations in VSS column solver')
@@ -4257,6 +4260,7 @@ CONTAINS
 !> | 1998-11-04 | SPA | - | Made reported bank exchange flows consistent with BALWAT. |
 !> | 2009-01 | JE | 4.3.5F90 | Restructured loops for automatic differentiation. |
 !> | 2026-04-06/07 | SvB | 4.6 | Rewrote the labelled `GOTO`-driven element/face/cell loops as `DO`/`CYCLE` constructs; removed the `ALINIT` calls in favour of array-slice zero-assignment. Same convergence test and reported fluxes. |
+!> | 2026-11-15 | SvB | - | Non-convergence (error 1039) now also registers `TSREQ_vs_unresolved` with [[mod_timestep_control]], independent of the message limit. No cut is applied for it yet. |
 !> @endhistory
    SUBROUTINE VSSIM()
 
@@ -4563,6 +4567,7 @@ CONTAINS
       END DO
 
       IF (.NOT. g670) THEN
+         CALL request_timestep_reduction(TSREQ_vs_unresolved)
          errorcount2 = errorcount2 + 1
          IF (errorcount2 < errcntallowed) THEN
             CALL RAISE_ERROR(ERRLVL_error, 1039, FID_logfile, 0, 0, 'Maximum iterations in VSS global solver')
