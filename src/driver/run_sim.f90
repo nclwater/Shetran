@@ -12,10 +12,10 @@
 !>
 !> | Stage | Main calls/state updates |
 !> |:------|:-------------------------|
-!> | Timestep selection | [[rest:tmstep]], increment `NSTEP`, copy `UZNEXT` to `OCNEXT`. |
-!> | Land hydrology | [[etmod:etsim]], then [[vsmod:vssim]]. |
+!> | Timestep selection | [[rest:tmstep]] with the component feedback `ts_feedback` from the previous step, reset `ts_feedback`, increment `NSTEP`, copy `UZNEXT` to `OCNEXT`. |
+!> | Land hydrology | [[etmod:etsim]], then [[vsmod:vssim]], which reports its convergence into `ts_feedback`. |
 !> | Time advance | `UZNOW = UZNOW + UZNEXT`; channel rainfall, evaporation, and well-transfer terms are updated for links. |
-!> | Surface routing | [[ocmod:ocsim]], then `OCNOW = UZNOW`. |
+!> | Surface routing | [[ocmod:ocsim]], which reports the [[ocmod2:ocfix]] outcome into `ts_feedback`, then `OCNOW = UZNOW`. |
 !> | Optional sediment | [[symod:symain]] when `BEXSY` and `UZNOW >= TSH-TIH`. |
 !> | Optional contaminants | [[frmod:incm]] on the first active contaminant step, then [[cmmod:cmsim]] on later active steps. |
 !> | Output and balances | [[rest:balwat]], [[frmod:frmb]], optional [[symod:balsed]], result/hotstart/time-counter output, visualisation, and [[frmod:froutput]]. |
@@ -39,6 +39,7 @@
 !> | 2026-04-28 | SB | 4.6.1 | Reworded the progress-line format and added the line that clears the progress display once the simulation loop exits. |
 !> | 2026-05-02 | SvB | 4.6.1 | Removed the pre-loop "Length of Simulation" message during a branch merge; the `9750`/`9900` `FORMAT` labels are no longer referenced by any `WRITE`. |
 !> | 2026-05-03 | SvB | 4.6.1 | Changed the sediment-yield elevation buffer `hrf` from a fixed-size array to `ALLOCATABLE`, allocated only when sediment yield (`BEXSY`) is active, to reduce static memory use. |
+!> | 2026-11-15 | SvB | - | The driver now carries the component feedback for the timestep selection (`ts_feedback`, a [[mod_timestep_control:timestep_feedback_t]]) and sets the first timestep through [[mod_timestep_control:timestep_init]]. |
 !> @endhistory
 !>
 !> @note The module has a large dependency surface because it orchestrates
@@ -68,7 +69,7 @@ MODULE run_sim
       ocnow, bexsy, bexcm, precip_m_per_s, &
       mbflag, bhotpr, hotime, hot, cstore, dq0st, &
       dqist, dqist2, sd, ts, nsmc, bhotst, tim, tth, bhotrd
-   USE mod_timestep_control, ONLY: TMAX
+   USE mod_timestep_control, ONLY: timestep_init, timestep_feedback_t
    USE FRmod, ONLY: tsh, tch, bstore, btime
    USE VSmod, ONLY: VSSIM, &
       RLFTIM, icsoilsv !THESE NEEDED ONLY FOR AD
@@ -128,14 +129,18 @@ CONTAINS
 !> `OCmod`, `SYmod`, `CMmod`, `rest`, the visualisation interfaces, and
 !> supporting parameter modules.
 !>
+!> Before the loop, [[mod_timestep_control:timestep_init]] sets the first
+!> timestep of a cold start to `TMAX`; a hotstart keeps the `UZNEXT` it read.
+!> `ts_feedback` starts at its defaults, so the first step applies no cut.
+!>
 !> Main loop sequence:
 !>
 !> | Step | Action |
 !> |:-----|:-------|
-!> | Select timestep | `TMSTEP` sets `UZNEXT`; `NSTEP` increments and `OCNEXT=UZNEXT`. |
-!> | Land hydrology | `ETSIM` runs first, then `VSSIM`; only after both does `UZNOW` advance. |
+!> | Select timestep | `TMSTEP(ts_feedback)` sets `UZNEXT`, using what the components reported about the previous step; `ts_feedback` is then reset to its defaults ("nothing to report"); `NSTEP` increments and `OCNEXT=UZNEXT`. |
+!> | Land hydrology | `ETSIM` runs first, then `VSSIM`, which sets `ts_feedback%vs_converged`; only after both does `UZNOW` advance. |
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
-!> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW=UZNOW`. |
+!> | Surface routing | `OCSIM` advances overland/channel hydraulics and sets `ts_feedback%oc_criteria_met` and `ts_feedback%oc_depth_adjusted`, then `OCNOW=UZNOW`. |
 !> | Sediment and contaminants | `FRSORT` refreshes ordering; `SYMAIN` runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
 !> | Output | Water balance, monthly balance, optional sediment balance, result output, hot-start output, visualisation, progress, and `FROUTPUT('main ')` are written. |
 !>
@@ -187,6 +192,7 @@ CONTAINS
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
 !> | 2026-09-06 | SvB | - | Checked the `OUTPUT_UNIT` open through [[mod_error:errstat_fileopen]]. |
 !> | 2026-09-07 | SvB | - | Status-checked the hotstart state-dump `WRITE` through [[mod_error:errstat_write]]. |
+!> | 2026-11-15 | SvB | - | Added `ts_feedback`: `VSSIM` and `OCSIM` return their status into it and it is passed to `TMSTEP` for the next step. The cold-start `UZNEXT = TMAX` moved into [[mod_timestep_control:timestep_init]]. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -206,6 +212,7 @@ CONTAINS
 
       INTEGER(KIND=I_P) :: ios
       CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG=/IOMSG= text from a failed (de)allocation or open.
+      TYPE(timestep_feedback_t) :: ts_feedback !! Component reports from the previous step, for [[rest:tmstep]].
 
       !-----------------------------------------------------------------
       !                     INITIALISATION
@@ -221,7 +228,7 @@ CONTAINS
       CALL FRINIT
       CALL RECORD_VISUALISATION_DATA(rzero) ! Visualisation data record
       CALL FRSORT
-      IF (.NOT. BHOTRD) UZNEXT = TMAX
+      CALL timestep_init(UZNEXT, BHOTRD)
       CALL FROUTPUT('start')  ! Initialization output (sb 08/03/06)
 
       ! Format and print the simulation start date
@@ -263,7 +270,8 @@ CONTAINS
       CALL RECORD_VISUALISATION_DATA(rzero)!VISVISVIS
 
       DO
-         CALL TMSTEP   !set timestep
+         CALL TMSTEP(ts_feedback)   !set timestep
+         ts_feedback = timestep_feedback_t()   ! used; start collecting for this step
          !print'(F14.2)', uznow
          NSTEP = NSTEP + 1
          OCNEXT = UZNEXT
@@ -274,7 +282,7 @@ CONTAINS
          !-----------------------------------
          !         VSS COMPONENT
          !-----------------------------------
-         CALL VSSIM
+         CALL VSSIM(ts_feedback%vs_converged)
          UZNOW = UZNOW + UZNEXT
          ! post-processing
          ! CALCULATE RAINFALL INTO THE CHANNEL, INCLUDING ANY CONJUNCTIVE USE
@@ -293,7 +301,7 @@ CONTAINS
          !-----------------------------------
          !         OC COMPONENT
          !-----------------------------------
-         CALL OCSIM
+         CALL OCSIM(ts_feedback%oc_criteria_met, ts_feedback%oc_depth_adjusted)
          OCNOW = UZNOW
          !-----------------------------------
          !         SY/CM COMPONENTS

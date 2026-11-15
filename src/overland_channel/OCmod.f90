@@ -2168,7 +2168,9 @@ CONTAINS
 !> the neighbour sum through `ICMRF2` and `DQIST2`. [[OCFIX]] is then called
 !> to remove spurious negative internal flows and adjust the corresponding
 !> water levels. The static `ICMREF` and `ICMRF2` tables are passed in their
-!> native layouts, without per-timestep reshaping or copying.
+!> native layouts, without per-timestep reshaping or copying. Its two results,
+!> `criteria_met` and `depth_adjusted`, are returned unchanged to the caller,
+!> which hands them to the timestep selection of the next step.
 !>
 !> `QOC` is copied from the internal face-flow array and converted from the
 !> OC face convention to the model x/y convention by changing the sign on
@@ -2202,10 +2204,14 @@ CONTAINS
 !> | 2009-01 | JE | - | Restructured the row loop for automatic differentiation. |
 !> | 2026-08-20 | - | - | Passed `ICMREF` and `ICMRF2` directly to [[ocmod2:ocfix]], removing the per-timestep topology staging. |
 !> | 2026-08-22 | - | - | Deleted the per-timestep staging of `HRFZZ`/`QSAZZ` into and out of [[ocmod2:ocfix]] buffers, which cost `10*total_no_elements` accessor calls and three round trips of the OC state. |
+!> | 2026-11-15 | SvB | - | Added the `criteria_met` and `depth_adjusted` results, passed through from [[ocmod2:ocfix]] for the timestep selection of the next step. |
 !> @endhistory
-   SUBROUTINE OCSIM
+   SUBROUTINE OCSIM(criteria_met, depth_adjusted)
 
       IMPLICIT NONE
+
+      LOGICAL, INTENT(OUT) :: criteria_met   !! From [[ocmod2:ocfix]]: `.FALSE.` when its flow criteria were not met.
+      LOGICAL, INTENT(OUT) :: depth_adjusted !! From [[ocmod2:ocfix]]: a 1024 or 1030 warning was raised.
 
       INTEGER :: I, IELs, IND, IROW, IBC, IBR, ICOD, IFACE, IHB, IM, IRSV
       INTEGER :: J, JEL, JND, JROW, K0, LINK, N, NCR, NPR, NSV
@@ -2216,6 +2222,9 @@ CONTAINS
       CHARACTER(36) :: MSG
 
       !----------------------------------------------------------------------*
+
+      criteria_met = .TRUE.
+      depth_adjusted = .FALSE.
 
       IF (.NOT. OCSIM_WORKSPACE%READY) THEN
          CALL RAISE_ERROR(ERRLVL_fatal, 1006, FID_logfile, 0, 0, 'OCSIM called before its workspace was initialised')
@@ -2365,7 +2374,7 @@ CONTAINS
          ! tangent debugging; see the AD note in [[ocmod2:ocfix]] for how to
          ! reinstate an argument-passed form for an AD build without paying for
          ! it here.
-         CALL OCFIX(ICMREF, ICMRF2, total_no_elements, dtoc)
+         CALL OCFIX(ICMREF, ICMRF2, total_no_elements, dtoc, criteria_met, depth_adjusted)
 
          ! SET FLOWS QOC (POSITIVE X,Y) FOR USE BY OTHER COMPONENTS
          !

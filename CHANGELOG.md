@@ -2,9 +2,10 @@
 
 ## Version Next
 
-- timestep reduction after OC errors 1024/1030/1060 is now requested by `OCFIX` through the new `mod_timestep_control`; the error reporter no longer controls the timestep
+- timestep reduction after OC errors 1024/1030/1060 is now reported by return value from `OCFIX`/`OCSIM` and applied by the new `mod_timestep_control` in the next step; the error reporter no longer controls the timestep, and there is no request interface
 - **behaviour change:** a requested timestep reduction is no longer cancelled when another warning or error is raised later in the same step (only possible in sediment or nitrate/contaminant runs); timestep sequences in such runs can differ from earlier versions
-- `TMAX`, `PALFA`, `PMAX`, `BSOFT` and the timestep selection rules (soft start, snowmelt cap, growth limit, reductions) moved to `mod_timestep_control`; VSS non-convergence (1036/1039) now registers a reduction request, with no cut applied yet
+- `TMAX`, `PALFA`, `PMAX`, `BSOFT` and the timestep selection rules (soft start, snowmelt cap, growth limit, reductions) moved to `mod_timestep_control`; VSS non-convergence (1036/1039) is now reported by return value from `VSSIM`, with no cut applied yet
+- the rainfall-depth (`PMAX`) arithmetic of `TMSTEP`, the cold-start `UZNEXT = TMAX` and the minimum-timestep test of fatal error 1025 moved to `mod_timestep_control` (`rain_limit_first_window`, `rain_limit_next_window`, `timestep_init`, `timestep_is_valid`); `TMSTEP` still reads the meteorological windows and reports error 1025, and results are unchanged
 
 ## V4.7.5 121026
 

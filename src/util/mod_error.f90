@@ -24,7 +24,7 @@
 !> | 2026-08-31 | SvB | - | Initial version, extracted from [[sglobal]] with the selectors, counters, and print unit renamed. |
 !> | 2026-08-31 | SvB | - | Split fatal from ordinary termination in `ALSTOP`, added `err_set_wait_on_exit`, and widened the help-line buffer to `LENGTH_LINE`. |
 !> | 2026-10-08 | SvB | - | Replaced the suppressing `error_mode` with the opt-in `err_set_wait_on_error` for `-wait-on-error`. |
-!> | 2026-11-15 | SvB | - | Removed the timestep-reduction flags; [[ocmod2:ocfix]] now requests reductions through [[mod_timestep_control]]. |
+!> | 2026-11-15 | SvB | - | Removed the timestep-reduction flags; [[ocmod2:ocfix]] now returns its status, which the driver passes to the timestep selection in [[mod_timestep_control]]. |
 !> @endhistory
 MODULE mod_error
 

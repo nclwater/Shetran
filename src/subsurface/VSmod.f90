@@ -105,7 +105,6 @@ MODULE VSmod
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
-   USE mod_timestep_control, ONLY: request_timestep_reduction, TSREQ_vs_unresolved
 
 !USE SGLOBAL,  ONLY :
    USE AL_G, ONLY: ICMREF, NX, NY, ICMXY, NGDBGN
@@ -986,7 +985,7 @@ CONTAINS
 !> | 1998-11-03 | SPA | - | Added the `depadj` argument, carrying the adjacent channel water depth through to [[vssai]] for the channel-aquifer flow correction. |
 !> | 2009-01 | JE | 4.3.5F90 | Restructured loops for automatic differentiation. |
 !> | 2026-04-06/07 | SvB | 4.6 | The `GOTO`-driven `g510`/label-510 exit flag was replaced with a direct `EXIT OUT500`; the non-convergence report now checks `NIT > NITMAX` instead of a separate flag, and uses `ELEVEL` (not a fixed `ERRLVL_warn`) as the reported severity. The phreatic-surface search loop was rewritten from a labelled `DO`/`GOTO` pair to `EXIT search_loop`, with equivalent behaviour. The explicit array-section copy into `TRIDAG` was replaced with scalar-start dummy arguments (relies on sequence association). |
-!> | 2026-11-15 | SvB | - | Non-convergence (error 1036) now also registers `TSREQ_vs_unresolved` with [[mod_timestep_control]], independent of the message limit. No cut is applied for it yet. |
+!> | 2026-11-15 | SvB | - | Non-convergence (error 1036) is now returned in the new `converged` argument, independent of the message limit, so that [[vssim]] can report it to the timestep selection. No cut is applied for it yet. |
 !> @endhistory
    SUBROUTINE VSCOLM(EESN, CWV, CWL, VSK3D, BCHELE, ELEVEL, &
                      IEL, ICBOT, ICTOP, ICBED, ICLYRB, ICSOIL, JCBC, JCDEL1, JELDUM, &
@@ -994,7 +993,7 @@ CONTAINS
                      ICLGN, ICLGL, CA0, CZG, CZSP, CCS, CDELZ, CZ, CDELL, CAIJ, CAIJ1, &
                      CDELL1, CZ1, DT, CDNET, CPSIN, CQ, CZS, CPSI1, CPSIN1, CKIJ1, &
                      CQWIN, CLF, CLH, CLG, CBF, CBH, ICSTOR, CPSI, CKR, CTHETA, CQH, &
-                     CQV, CQWI, CQSP, CPSL, depadj)
+                     CQV, CQWI, CQSP, CPSL, depadj, converged)
 
       ! Assumed external module dependencies providing global variables:
       ! LLEE, NLYREE, NSEE, NSOLEE, NVSSOL, VSPPSI, VSPTHE, VSPKR, VSPETA,
@@ -1054,6 +1053,7 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN) :: CZS(4)        !! Adjacent channel water-surface elevations for stream-aquifer faces.
       DOUBLE PRECISION, INTENT(IN) :: CLG(NLYREE)   !! Unused prescribed lateral-gradient boundary values.
       DOUBLE PRECISION, INTENT(IN) :: depadj(4)     !! Depth adjustment for stream-aquifer contact-area limiting.
+      LOGICAL, INTENT(OUT) :: converged             !! `.FALSE.` when the iteration limit was hit and `ELEVEL > 0` (error 1036).
       LOGICAL, INTENT(IN) :: BCHELE                !! True when lateral head-boundary values are elevations.
 
       ! In+out arguments
@@ -1173,8 +1173,8 @@ CONTAINS
       END DO OUT500
 
       ! Handle non-convergence error reporting safely
+      converged = .NOT. (NIT > NITMAX .AND. ELEVEL > 0)
       IF (NIT > NITMAX .AND. ELEVEL > 0) THEN
-         CALL request_timestep_reduction(TSREQ_vs_unresolved)
          errorcount = errorcount + 1
          IF (errorcount < errcntallowed) THEN
             CALL RAISE_ERROR(ELEVEL, 1036, FID_logfile, IEL, 0, 'Maximum iterations in VSS column solver')
@@ -4260,11 +4260,13 @@ CONTAINS
 !> | 1998-11-04 | SPA | - | Made reported bank exchange flows consistent with BALWAT. |
 !> | 2009-01 | JE | 4.3.5F90 | Restructured loops for automatic differentiation. |
 !> | 2026-04-06/07 | SvB | 4.6 | Rewrote the labelled `GOTO`-driven element/face/cell loops as `DO`/`CYCLE` constructs; removed the `ALINIT` calls in favour of array-slice zero-assignment. Same convergence test and reported fluxes. |
-!> | 2026-11-15 | SvB | - | Non-convergence (error 1039) now also registers `TSREQ_vs_unresolved` with [[mod_timestep_control]], independent of the message limit. No cut is applied for it yet. |
+!> | 2026-11-15 | SvB | - | Non-convergence of any column (error 1036) or of the global iteration (error 1039) is now returned in the new `converged` argument, independent of the message limit, for the timestep selection of the next step. No cut is applied for it yet. |
 !> @endhistory
-   SUBROUTINE VSSIM()
+   SUBROUTINE VSSIM(converged)
 
       IMPLICIT NONE
+
+      LOGICAL, INTENT(OUT) :: converged !! `.FALSE.` when any column solve or the global iteration hit its limit (errors 1036/1039).
 
       ! Locals, etc
       INTEGER, PARAMETER :: NITMAX = 10, NITMIN = 2
@@ -4281,6 +4283,7 @@ CONTAINS
 
       INTEGER, SAVE :: errorcount2 = 0
       LOGICAL :: TEST, g670
+      LOGICAL :: column_converged
 
       ! Note: Variables mapped from implicit context (LLEE, NELEE, NLYREE, etc.)
       ! are retained here strictly according to user rules.
@@ -4299,6 +4302,8 @@ CONTAINS
       LOGICAL :: OK(NELEE)
 
       !----------------------------------------------------------------------*
+      converged = .TRUE.
+
       ! Initialization
       !________________*
       IF (BEXBK) THEN
@@ -4529,7 +4534,8 @@ CONTAINS
                         RBFNOW(ICBBCT), RBHNOW(ICBBCT), IVSSTO(ICBOT, IEL), &
                         VSPSI(ICBOT, IEL), VSKR(ICBOT, IEL), VSTHE(ICBOT, IEL), &
                         QVSH(1, ICBOT, IEL), QVSV(ICBOT - 1, IEL), QVSWLI(ICWLBT, IW), &
-                        QVSSPR(IEL), ZVSPSL(IEL), depadj)
+                        QVSSPR(IEL), ZVSPSL(IEL), depadj, column_converged)
+            IF (.NOT. column_converged) converged = .FALSE.
 
             ! extra argument depadj added for channel-aquifer flows fix
             ! SPA, 03/11/98
@@ -4567,7 +4573,7 @@ CONTAINS
       END DO
 
       IF (.NOT. g670) THEN
-         CALL request_timestep_reduction(TSREQ_vs_unresolved)
+         converged = .FALSE.
          errorcount2 = errorcount2 + 1
          IF (errorcount2 < errcntallowed) THEN
             CALL RAISE_ERROR(ERRLVL_error, 1039, FID_logfile, 0, 0, 'Maximum iterations in VSS global solver')

@@ -1,32 +1,35 @@
-!> summary: Timestep parameters, reduction requests and the base timestep selection.
+!> summary: Timestep parameters and the timestep rules, as a calculator.
 !> author: Sven Berendsen
 !>
-!> This module owns the part of SHETRAN's timestep control that does not
-!> depend on the meteorological forcing:
+!> This module is a *calculator*: values go in, a timestep comes out. It owns
 !>
 !> * the `:FR20` timestep parameters `TMAX`, `PALFA`, `PMAX` and `BSOFT`,
 !>   read by [[frmod]];
-!> * the requests for a shorter next timestep made by model components;
-!> * [[timestep_select_base]], which applies the soft start, the snowmelt cap,
-!>   the growth limit and any pending reduction request.
+!> * the timestep rules: the first step of a cold start ([[timestep_init]]),
+!>   the soft start, snowmelt cap, growth limit and the cuts for component
+!>   feedback ([[timestep_select_base]]), the rainfall-depth (`PMAX`) limit
+!>   ([[rain_limit_first_window]], [[rain_limit_next_window]]) and the
+!>   smallest acceptable step ([[timestep_is_valid]]).
 !>
-!> The rainfall-depth (`PMAX`) limit and the forcing input for the chosen step
-!> stay in [[rest:tmstep]], which calls [[timestep_select_base]] first.
+!> Apart from those parameters it keeps no state between steps. Components
+!> do not call it and it calls nobody. Only the driver moves data:
+!> [[run_sim]] collects what the components report about a step in a
+!> [[timestep_feedback_t]] and passes it to [[rest:tmstep]], which passes it
+!> to [[timestep_select_base]] at the start of the next step. [[rest:tmstep]]
+!> also reads the precipitation windows ([[rest:metin]]) and hands each one to
+!> the rainfall routines here, and it reports fatal error 1025 when
+!> [[timestep_is_valid]] fails.
 !>
-!> A component that finds the current step too long records a *reason* with
-!> [[request_timestep_reduction]]. How much to cut is decided in
-!> [[timestep_select_base]], next to the other timestep rules. Reasons are
-!> numbered in priority order: when more than one is pending, the lowest
-!> number is the one acted on, and taking a request clears all of them.
+!> | `timestep_feedback_t` field | Set by | Effect on the next step |
+!> |:----------------------------|:-------|:------------------------|
+!> | `oc_criteria_met = .FALSE.` | [[ocmod2:ocfix]] via [[ocmod:ocsim]], with warning 1060 | `UZNEXT/10`, lower-bounded by `0.0003` h; takes precedence over the row below |
+!> | `oc_depth_adjusted = .TRUE.` | [[ocmod2:ocfix]] via [[ocmod:ocsim]], with warning 1024 or 1030 | `UZNEXT/100`, lower-bounded by `0.0003` h |
+!> | `vs_converged = .FALSE.` | [[vsmod:vscolm]] and [[vsmod:vssim]], with error 1036 or 1039 | none yet |
 !>
-!> | Reason | Requested by | Effect on the next step |
-!> |:-------|:-------------|:------------------------|
-!> | `TSREQ_oc_unresolved` | [[ocmod2:ocfix]], with warning 1060 | `UZNEXT/10`, lower-bounded by `0.0003` h |
-!> | `TSREQ_oc_adjusted` | [[ocmod2:ocfix]], with warning 1024 or 1030 | `UZNEXT/100`, lower-bounded by `0.0003` h |
-!> | `TSREQ_vs_unresolved` | [[vsmod:vscolm]] and [[vsmod:vssim]], with error 1036 or 1039 | none yet |
-!>
-!> Requests start as none and are not written to the hotstart file. The
-!> triggering step itself is always accepted; only the next one is shortened.
+!> The defaults mean "nothing to report". The feedback starts at the
+!> defaults and is not written to the hotstart file, so the first step of a
+!> run or of a hotstart applies no cut. The step that produced the feedback
+!> is always accepted; only the next one is shortened.
 !>
 !> The module deliberately depends on nothing, so it can be used from any
 !> layer and exercised by `test/timestep_control/test_timestep_control.f90`
@@ -36,16 +39,17 @@
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-11-15 | SvB | - | Created. Holds the reduction requests previously set by [[mod_error:RAISE_ERROR]] from the error number, the `:FR20` timestep parameters moved from [[al_d]] and [[frmod]], and the first block of [[rest:tmstep]]. |
+!> | 2026-11-15 | SvB | - | Made a calculator: the reduction request routines, their reason constants and the saved pending flags are replaced by [[timestep_feedback_t]], passed in by the driver. Added [[timestep_init]] (from [[run_sim:simulation]]), and [[rain_limit_first_window]], [[rain_limit_next_window]] and [[timestep_is_valid]] (the `PMAX` arithmetic and the 1025 threshold test, moved from [[rest:tmstep]]). |
 !> @endhistory
 MODULE mod_timestep_control
 
    IMPLICIT NONE
    PRIVATE
 
-   PUBLIC :: TSREQ_none, TSREQ_oc_unresolved, TSREQ_oc_adjusted, TSREQ_vs_unresolved
-   PUBLIC :: request_timestep_reduction, take_timestep_reduction
+   PUBLIC :: timestep_feedback_t
    PUBLIC :: TMAX, PALFA, PMAX, BSOFT
-   PUBLIC :: timestep_select_base
+   PUBLIC :: timestep_init, timestep_select_base
+   PUBLIC :: rain_limit_first_window, rain_limit_next_window, timestep_is_valid
 
    ! --------------------------------------------------------------------
    ! Timestep parameters read from :FR20 by [[frmod]]
@@ -55,43 +59,25 @@ MODULE mod_timestep_control
    DOUBLEPRECISION :: TMAX    !! Maximum/basic coupled model timestep, capped at two hours (h).
    LOGICAL :: BSOFT  !! Enable the shortened-timestep soft start.
 
-   ! --------------------------------------------------------------------
-   ! Reduction requests. Numbered in priority order: when more than one is
-   ! pending, the lowest number is the one acted on.
-   ! --------------------------------------------------------------------
-   INTEGER, PARAMETER :: TSREQ_none = 0          !! No reduction requested.
-   INTEGER, PARAMETER :: TSREQ_oc_unresolved = 1 !! OCFIX could not meet its flow criteria (error 1060).
-   INTEGER, PARAMETER :: TSREQ_oc_adjusted = 2   !! OCFIX met its criteria but created or removed depth (errors 1024/1030).
-   INTEGER, PARAMETER :: TSREQ_vs_unresolved = 3 !! VSS column or global solver hit its iteration limit (errors 1036/1039).
-   INTEGER, PARAMETER :: TSREQ_count = 3         !! Number of request reasons.
-
-   LOGICAL, SAVE :: pending(TSREQ_count) = .FALSE. !! Requests waiting for the next timestep selection.
+   !> What the components reported about the step just completed. Held by
+   !> [[run_sim]], reset to these defaults before each step's components run,
+   !> and read by [[timestep_select_base]] at the start of the next step.
+   TYPE :: timestep_feedback_t
+      LOGICAL :: oc_criteria_met   = .TRUE.  !! `.FALSE.`: OCFIX could not meet its flow criteria (warning 1060).
+      LOGICAL :: oc_depth_adjusted = .FALSE. !! OCFIX raised warning 1024 or 1030.
+      LOGICAL :: vs_converged      = .TRUE.  !! `.FALSE.`: a VSS column or the global solver hit its iteration limit (1036/1039).
+   END TYPE timestep_feedback_t
 
 CONTAINS
 
-   !> Records a request to shorten the next timestep. Unknown reasons are
-   !> ignored. Requests stay pending until [[take_timestep_reduction]].
-   SUBROUTINE request_timestep_reduction(reason)
-      INTEGER, INTENT(IN) :: reason !! One of the `TSREQ_*` constants.
+   !> Sets the first timestep of a cold start to `TMAX`. A hotstart keeps the
+   !> `UZNEXT` read from the hotstart file. Moved from [[run_sim:simulation]].
+   SUBROUTINE timestep_init(UZNEXT, BHOTRD)
+      DOUBLE PRECISION, INTENT(INOUT) :: UZNEXT !! First timestep (h).
+      LOGICAL, INTENT(IN) :: BHOTRD             !! Run was started from a hotstart file.
 
-      IF (reason >= 1 .AND. reason <= TSREQ_count) pending(reason) = .TRUE.
-   END SUBROUTINE request_timestep_reduction
-
-   !> Returns the pending request with the highest priority (lowest number),
-   !> or `TSREQ_none`, and clears all pending requests.
-   FUNCTION take_timestep_reduction() RESULT(reason)
-      INTEGER :: reason
-      INTEGER :: i
-
-      reason = TSREQ_none
-      DO i = 1, TSREQ_count
-         IF (pending(i)) THEN
-            reason = i
-            EXIT
-         END IF
-      END DO
-      pending = .FALSE.
-   END FUNCTION take_timestep_reduction
+      IF (.NOT. BHOTRD) UZNEXT = TMAX
+   END SUBROUTINE timestep_init
 
    !> Selects the timestep before the rainfall-depth limit is applied.
    !>
@@ -102,18 +88,20 @@ CONTAINS
    !> | Soft start | `TSOFT = TMAX*0.05*1.03**NSTEP` while `NSTEP <= 102` | Only when `BSOFT`; a hotstart switches `BSOFT` off for the rest of the run. Otherwise `TSOFT = TMAX`, which is what normally enforces the `TMAX` ceiling. |
    !> | Snowmelt cap | `TSNOW = 0.5` h | When `BEXSM`, any site has `TA > 0` and any non-link element has `SD > 0`. Otherwise `TSNOW = TMAX`. |
    !> | Growth limit | `UZNEXT = MIN(UZNEXT*(1+PALFA), TSOFT, TSNOW)` | The only place where the step can grow. |
-   !> | Reduction request | `MAX(0.0003, UZNEXT/10)` or `MAX(0.0003, UZNEXT/100)` | The pending request with the highest priority is taken and all requests are cleared; see the module description. `TSREQ_vs_unresolved` has no cut yet. |
+   !> | Component feedback | `MAX(0.0003, UZNEXT/10)` or `MAX(0.0003, UZNEXT/100)` | From `feedback`, what the components reported about the previous step: `/10` when `oc_criteria_met` is false, else `/100` when `oc_depth_adjusted` is true; see the module description. `vs_converged` causes no cut yet. |
    !>
-   !> [[rest:tmstep]] then applies the rainfall-depth limit `PMAX` and reads
+   !> [[rest:tmstep]] then applies the rainfall-depth limit `PMAX` (through
+   !> [[rain_limit_first_window]] and [[rain_limit_next_window]]) and reads
    !> the forcing for the chosen step.
    !>
    !> @history
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-11-15 | SvB | - | Moved unchanged from the first block of [[rest:tmstep]]. |
+   !> | 2026-11-15 | SvB | - | The reduction is taken from the new `feedback` argument instead of the pending requests. Same rule and the same literals. |
    !> @endhistory
    SUBROUTINE timestep_select_base(UZNEXT, TSOFT, NSTEP, BHOTRD, BEXSM, NM, TA, &
-                                   total_no_links, total_no_elements, SD)
+                                   total_no_links, total_no_elements, SD, feedback)
       DOUBLE PRECISION, INTENT(INOUT) :: UZNEXT !! In: previous timestep. Out: selected timestep (h).
       DOUBLE PRECISION, INTENT(OUT)   :: TSOFT  !! Soft-start cap that was applied (h); `TMAX` if none.
       INTEGER, INTENT(IN) :: NSTEP              !! Number of timesteps completed so far.
@@ -124,6 +112,7 @@ CONTAINS
       INTEGER, INTENT(IN) :: total_no_links     !! Number of channel links.
       INTEGER, INTENT(IN) :: total_no_elements  !! Number of elements.
       DOUBLE PRECISION, INTENT(IN) :: SD(total_no_elements) !! Snowpack depth by element.
+      TYPE(timestep_feedback_t), INTENT(IN) :: feedback !! Component reports from the previous step.
 
       INTEGER          :: I, IEL
       DOUBLE PRECISION :: TSNOW
@@ -158,24 +147,150 @@ CONTAINS
       ! SET TIMESTEP LENGTH
       UZNEXT = MIN(UZNEXT*(1.0d0 + PALFA), TSOFT, TSNOW)
 
-      ! SB 07072020 reduce timestep if a component requested it in the previous step
-      SELECT CASE (take_timestep_reduction())
-      CASE (TSREQ_oc_unresolved)
+      ! SB 07072020 reduce timestep if a component reported trouble in the previous step.
+      ! Test the unmet criteria first: on OCFIX's last pass every remaining
+      ! correction also raises 1024/1030, so oc_depth_adjusted is then always
+      ! true and would otherwise hide it.
+      IF (.NOT. feedback%oc_criteria_met) THEN
          ! TODO: a failed OCFIX gets a milder cut here than the adjusted
          ! case below. It might need a cut at least as strong.
          ! TODO: MAX(0.0003, ...) lengthens a step that is already below
          ! 0.0003 h (possible after a PMAX cut). A cap at the incoming
          ! UZNEXT might be needed, here and below.
          UZNEXT = MAX(0.0003d0, UZNEXT/10.0d0)
-      CASE (TSREQ_oc_adjusted)
+      ELSE IF (feedback%oc_depth_adjusted) THEN
          UZNEXT = MAX(0.0003d0, UZNEXT/100.0d0)
-      CASE (TSREQ_vs_unresolved)
-         ! TODO: no cut yet for VSS non-convergence (errors 1036/1039).
-         ! Decide a divisor, and how it combines with an OC request made
-         ! in the same step, before enabling this.
-         CONTINUE
-      END SELECT
+      END IF
+      ! TODO: no cut yet for VSS non-convergence (.NOT. feedback%vs_converged,
+      ! errors 1036/1039). Decide a divisor, and how it combines with an OC
+      ! cut made for the same step, before enabling this.
 
    END SUBROUTINE timestep_select_base
+
+   !> Applies the rainfall-depth limit `PMAX` inside the current
+   !> precipitation window, which ends at `METIME`.
+   !>
+   !> The depth by station from `UZNOW` to the end of the step or of the
+   !> window, whichever comes first, is
+   !>
+   !> \[
+   !> PTOT_i = (\min(UZNOW+UZNEXT,\;METIME) - UZNOW)\,PINP_i.
+   !> \]
+   !>
+   !> If any `PTOT_i > PMAX`, the step is cut to `MIN(UZNEXT, PMAX/PINP_i)`,
+   !> `PTOT` is recomputed for the shorter step and `EXITT` is set.
+   !>
+   !> The caller owns the loop and the reading of windows: if `EXITT` is
+   !> false and the step reaches beyond `METIME`, it reads the next window
+   !> ([[rest:metin]]) and calls [[rain_limit_next_window]] for it.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-11-15 | SvB | - | Moved unchanged from [[rest:tmstep]]. |
+   !> @endhistory
+   SUBROUTINE rain_limit_first_window(UZNOW, UZNEXT, NRAIN, METIME, PINP, PTOT, EXITT)
+      DOUBLE PRECISION, INTENT(IN)    :: UZNOW       !! Current time (h).
+      DOUBLE PRECISION, INTENT(INOUT) :: UZNEXT      !! In: step from [[timestep_select_base]]. Out: step after the `PMAX` cut, if any (h).
+      INTEGER, INTENT(IN)             :: NRAIN       !! Number of rain stations.
+      DOUBLE PRECISION, INTENT(IN)    :: METIME      !! End of the current precipitation window (h).
+      DOUBLE PRECISION, INTENT(IN)    :: PINP(NRAIN) !! Rate by rain station in the current window (mm/h).
+      DOUBLE PRECISION, INTENT(OUT)   :: PTOT(NRAIN) !! Depth by station from `UZNOW` to the end of the step or of the window, whichever is first (mm).
+      LOGICAL, INTENT(OUT)            :: EXITT       !! The step was cut; no further window must be read.
+
+      INTEGER          :: I
+      DOUBLE PRECISION :: TEND
+
+! set period of validity of current data
+      EXITT = .FALSE.
+
+      timestep_reduction_loop: DO
+         TEND = MIN(UZNOW + UZNEXT, METIME)
+
+         ! store first period of precipitation using array slicing
+         PTOT(1:NRAIN) = (TEND - UZNOW)*PINP(1:NRAIN)
+
+         IF (EXITT) EXIT timestep_reduction_loop
+
+         ! test if timestep reduction required without reading any prec. data
+         DO I = 1, NRAIN
+            IF (PTOT(I) > PMAX) THEN
+               EXITT = .TRUE.
+               UZNEXT = MIN(UZNEXT, PMAX/PINP(I))
+            END IF
+         END DO
+
+         ! If we didn't trigger an exit condition, break the loop naturally
+         IF (.NOT. EXITT) EXIT timestep_reduction_loop
+      END DO timestep_reduction_loop
+   END SUBROUTINE rain_limit_first_window
+
+   !> Applies the rainfall-depth limit `PMAX` for one newly read
+   !> precipitation window, from `MELAST` to `METIME`, and adds its depth.
+   !>
+   !> Over all windows the depth by station is
+   !>
+   !> \[
+   !> PTOT_i = \sum_m \Delta t_m\,PINP_{i,m},
+   !> \]
+   !>
+   !> where \(\Delta t_m\) is the part of window `m` inside the step. If a
+   !> station would pass `PMAX` in this window, the step is cut to the time
+   !> it reaches `PMAX`,
+   !>
+   !> \[
+   !> UZNEXT = \min\left(UZNEXT,\; MELAST - UZNOW + \frac{PMAX - PTOT_i}{PINP_i}\right),
+   !> \]
+   !>
+   !> and `EXITT` is set. Then `PTOT` gains
+   !> `(MIN(UZNOW+UZNEXT, METIME) - MELAST)*PINP`.
+   !>
+   !> The caller owns the loop and the reading of windows ([[rest:metin]]);
+   !> it stops reading once `EXITT` is set or `METIME` reaches the end of
+   !> the step.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-11-15 | SvB | - | Moved unchanged from [[rest:tmstep]]. |
+   !> @endhistory
+   SUBROUTINE rain_limit_next_window(UZNOW, UZNEXT, NRAIN, MELAST, METIME, PINP, PTOT, EXITT)
+      DOUBLE PRECISION, INTENT(IN)    :: UZNOW       !! Current time (h).
+      DOUBLE PRECISION, INTENT(INOUT) :: UZNEXT      !! Step (h); cut if this window takes a station past `PMAX`.
+      INTEGER, INTENT(IN)             :: NRAIN       !! Number of rain stations.
+      DOUBLE PRECISION, INTENT(IN)    :: MELAST      !! Start of the newly read window (h).
+      DOUBLE PRECISION, INTENT(IN)    :: METIME      !! End of the newly read window (h).
+      DOUBLE PRECISION, INTENT(IN)    :: PINP(NRAIN) !! Rate by rain station in the newly read window (mm/h).
+      DOUBLE PRECISION, INTENT(INOUT) :: PTOT(NRAIN) !! Accumulated depth by station (mm).
+      LOGICAL, INTENT(INOUT)          :: EXITT       !! Set when the step was cut; the caller then stops reading windows.
+
+      INTEGER          :: I
+      DOUBLE PRECISION :: TEND, UZTEST
+
+         DO I = 1, NRAIN
+            IF (PTOT(I) + (METIME - MELAST)*PINP(I) > PMAX) THEN
+               EXITT = .TRUE.
+               UZTEST = MELAST - UZNOW + (PMAX - PTOT(I))/PINP(I)
+               UZNEXT = MIN(UZNEXT, UZTEST)
+            END IF
+         END DO
+
+         TEND = MIN(UZNOW + UZNEXT, METIME)
+
+         ! Accumulate using array slicing
+         PTOT(1:NRAIN) = PTOT(1:NRAIN) + (TEND - MELAST)*PINP(1:NRAIN)
+   END SUBROUTINE rain_limit_next_window
+
+   !> Returns `.FALSE.` when the selected timestep is below the smallest
+   !> step the model accepts (`5.0D-5` h). Such a step normally means bad
+   !> rainfall data; [[rest:tmstep]] then stops with fatal error 1025.
+   !> The test is written so that it gives the same answer as the former
+   !> `IF (UZNEXT < 5.0D-5)` for every value, including NaN.
+   PURE FUNCTION timestep_is_valid(UZNEXT) RESULT(valid)
+      DOUBLE PRECISION, INTENT(IN) :: UZNEXT !! Selected timestep (h).
+      LOGICAL :: valid
+
+      valid = .NOT. (UZNEXT < 5.0D-5)
+   END FUNCTION timestep_is_valid
 
 END MODULE mod_timestep_control

@@ -7,10 +7,13 @@
 !> diagnostic `WBERR`. [[metin]] reads or interpolates the meteorological
 !> forcing (precipitation, potential evaporation, radiation, wind,
 !> temperature, and time-varying vegetation/canopy parameters) needed as the
-!> simulation clock advances. [[tmstep]] computes the next model timestep,
-!> subject to soft-start, snowmelt, meteorological record-boundary, and
-!> runtime-error-driven limits, and calls [[metin]] to keep forcing data
-!> current for the chosen step.
+!> simulation clock advances. [[tmstep]] drives the selection of the next
+!> model timestep: the rules themselves (soft start, snowmelt cap, growth
+!> limit, cuts for component feedback, rainfall-depth limit, smallest valid
+!> step) are calculated by [[mod_timestep_control]], while `TMSTEP` aligns
+!> the dated meteorological files, calls [[metin]] to read the forcing
+!> windows the chosen step needs, and stops with fatal error 1025 on an
+!> invalid step.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -24,7 +27,7 @@
 !> | 2026-05-10 | SvB | - | Removed interactive "press enter to continue" prompts after fatal read errors in `METIN`/`TMSTEP`; replaced with `ERROR STOP`. |
 !> | 2026-08-22 | SvB | - | Added `READ_DATED_RECORD`, which reads dated meteorological records through a buffer sized to the record instead of a fixed 100000-character line. |
 !> | 2026-09-07 | SvB | - | Replaced the bare `STOP 'Error reading ...'` checks on the undated PET/temperature reads in `METIN` with [[mod_error:errstat_read]], which reports `IOSTAT`/`IOMSG`. |
-!> | 2026-11-15 | SvB | - | Moved the first block of `TMSTEP` (soft start, snowmelt cap, growth limit, reduction request) and `TMAX`/`PALFA`/`PMAX`/`BSOFT` to [[mod_timestep_control]]. |
+!> | 2026-11-15 | SvB | - | Moved the first block of `TMSTEP` (soft start, snowmelt cap, growth limit, timestep reduction) and `TMAX`/`PALFA`/`PMAX`/`BSOFT` to [[mod_timestep_control]]. Later the same day: `TMSTEP` takes the component feedback as an argument instead of reduction requests, and the `PMAX` arithmetic and the 1025 threshold test moved to [[mod_timestep_control]] as well. |
 !> @endhistory
 MODULE rest
    USE SGLOBAL
@@ -44,7 +47,8 @@ MODULE rest
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, LENGTH_LINEVERYLONG, LENGTH_TEXT_R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, FID_logfile, ERR_STOP
-   USE mod_timestep_control, ONLY: PMAX, timestep_select_base
+   USE mod_timestep_control, ONLY: timestep_select_base, timestep_feedback_t, &
+                                   rain_limit_first_window, rain_limit_next_window, timestep_is_valid
 
    USE OCmod2, ONLY: GETHRF
 
@@ -1022,44 +1026,46 @@ CONTAINS
 
 !> Computes the next simulation timestep and reads any required meteorological data.
 !>
-!> `TMSTEP` is called once per model step. It first calls
-!> [[mod_timestep_control:timestep_select_base]], which applies the growth
-!> limit `PALFA`, the soft start, the snowmelt cap, the `TMAX` ceiling and any
-!> reduction requested by a component in the previous step (see that routine
-!> for the table of controls). A requested reduction only shortens the
-!> **next** step; the step that triggered it has already been accepted.
+!> `TMSTEP` is called once per model step by [[run_sim:simulation]], with
+!> `feedback`, what the components reported about the previous step. It
+!> moves data between the meteorological input and
+!> [[mod_timestep_control]], which does the arithmetic:
 !>
-!> `TMSTEP` itself keeps the rainfall-depth limit `PMAX` and advances the
-!> meteorological data ([[metin]]) needed for the chosen step. This routine is
-!> the main point where meteorological file timing and hydrological stability
-!> controls meet before the next model step is taken.
+!> 1. [[mod_timestep_control:timestep_select_base]] applies the growth
+!>    limit `PALFA`, the soft start, the snowmelt cap, the `TMAX` ceiling and
+!>    the cut for the `feedback` from the previous step (see that routine for
+!>    the table of controls). A cut only shortens the **next** step; the step
+!>    that produced the feedback has already been accepted.
+!> 2. For date-aware forcing (`BMETDATES`) the first call checks that `PRD`,
+!>    `EPD`, and optional `TAH`/`TAL` records do not start after the
+!>    simulation start date. It also skips older records until the first
+!>    record whose date is within about `0.01` h of `TIH` or later, then
+!>    backspaces so [[metin]] can read that record.
+!> 3. The rainfall-depth limit `PMAX`: `TMSTEP` reads the windows, the module
+!>    does the arithmetic. [[mod_timestep_control:rain_limit_first_window]]
+!>    handles the current precipitation window; while the step is not cut and
+!>    reaches beyond the end of the window, `TMSTEP` reads the next window with
+!>    `METIN(1)` and passes it to
+!>    [[mod_timestep_control:rain_limit_next_window]]. Together they
+!>    accumulate the depth by station over the step,
 !>
-!> For date-aware forcing (`BMETDATES`) the first call checks that `PRD`,
-!> `EPD`, and optional `TAH`/`TAL` records do not start after the simulation
-!> start date. It also skips older records until the first record whose date
-!> is within about `0.01` h of `TIH` or later, then backspaces so [[metin]]
-!> can read that record.
+!>    \[
+!>    PTOT_i = \sum_m \Delta t_m\,PINP_{i,m},
+!>    \]
 !>
-!> Precipitation is accumulated over the candidate timestep by splitting at
-!> meteorological record boundaries:
+!>    and cut the step to the time a station would exceed `PMAX`.
+!> 4. If [[mod_timestep_control:timestep_is_valid]] fails (the step is below
+!>    \(5\times10^{-5}\) h, which normally indicates a data problem), the
+!>    state is written to the log and the run stops with fatal error 1025.
+!> 5. The element precipitation rate is set,
 !>
-!> \[
-!> PTOT_i = \sum_m \Delta t_m\,PINP_{i,m}.
-!> \]
+!>    \[
+!>    precip\_m\_per\_s(e) =
+!>    \frac{PTOT_{NRAINC(e)}}{UZNEXT\,3.6\times10^6}.
+!>    \]
 !>
-!> If any accumulated station total would exceed `PMAX`, the timestep is
-!> reduced to the crossing time; if the resulting `UZNEXT` still falls below
-!> \(5\times10^{-5}\) h the run stops fatally (`ERROR` code 1025) since this
-!> normally indicates a data problem. The final element precipitation rate is
-!> then
-!>
-!> \[
-!> precip\_m\_per\_s(e) =
-!> \frac{PTOT_{NRAINC(e)}}{UZNEXT\,3.6\times10^6}.
-!> \]
-!>
-!> Finally `METIN(2)` reads or interpolates PE and time-varying
-!> vegetation/canopy parameters needed for the timestep.
+!> 6. `METIN(2)` reads or interpolates PE and time-varying vegetation/canopy
+!>    parameters needed for the timestep.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -1072,13 +1078,16 @@ CONTAINS
 !> | 2026-03-19 | SB | 4.6.1 | Added date-aware checks for meteorological forcing files. |
 !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with named `DO`/`CYCLE`/`EXIT` loop constructs. |
 !> | 2026-11-15 | SvB | - | Moved the soft start, snowmelt cap, growth limit and reduction request into [[mod_timestep_control:timestep_select_base]]; the reduction is now requested through [[mod_timestep_control]] instead of flags set by the error reporter. Corrected the header, which said the step "retries" after flow errors. |
+!> | 2026-11-15 | SvB | - | Takes the component `feedback` from [[run_sim:simulation]] and passes it to [[mod_timestep_control:timestep_select_base]], instead of reduction requests held in [[mod_timestep_control]]. The `PMAX` arithmetic moved to [[mod_timestep_control:rain_limit_first_window]] and [[mod_timestep_control:rain_limit_next_window]] and the 1025 threshold test to [[mod_timestep_control:timestep_is_valid]]; reading the windows, the 1025 dump and stop stay here. |
 !> @endhistory
-   SUBROUTINE TMSTEP
+   SUBROUTINE TMSTEP(feedback)
       IMPLICIT NONE
+
+      TYPE(timestep_feedback_t), INTENT(IN) :: feedback !! Component reports from the previous step.
 
 ! Locals, etc
       INTEGER             :: I, IEL, IFLAG, IOS
-      DOUBLE PRECISION    :: TEND, TSOFT, UZTEST, PTOT(NRAIN)
+      DOUBLE PRECISION    :: TSOFT, PTOT(NRAIN)
       LOGICAL             :: EXITT
       LOGICAL             :: PRDFIRST = .TRUE., PRDFIRST1 = .TRUE.
       LOGICAL             :: EPDFIRST = .TRUE., EPDFIRST1 = .TRUE.
@@ -1095,7 +1104,7 @@ CONTAINS
 !  1.  COMPUTE EXPECTED TiMeSTEP
 ! ----------------------------------------------------------------------
       CALL timestep_select_base(UZNEXT, TSOFT, NSTEP, BHOTRD, BEXSM, NM, TA, &
-                                total_no_links, total_no_elements, SD)
+                                total_no_links, total_no_elements, SD, feedback)
 
 ! ----------------------------------------------------------------------
 !  2.  READ METEOROLOGICAL DATA AND REDUCE TMSTEP IF NECESSARY
@@ -1285,51 +1294,19 @@ CONTAINS
          END DO
       END IF
 
-! set period of validity of current data
-      EXITT = .FALSE.
-
-      timestep_reduction_loop: DO
-         TEND = MIN(UZNOW + UZNEXT, METIME)
-
-         ! store first period of precipitation using array slicing
-         PTOT(1:NRAIN) = (TEND - UZNOW)*PINP(1:NRAIN)
-
-         IF (EXITT) EXIT timestep_reduction_loop
-
-         ! test if timestep reduction required without reading any prec. data
-         DO I = 1, NRAIN
-            IF (PTOT(I) > PMAX) THEN
-               EXITT = .TRUE.
-               UZNEXT = MIN(UZNEXT, PMAX/PINP(I))
-            END IF
-         END DO
-
-         ! If we didn't trigger an exit condition, break the loop naturally
-         IF (.NOT. EXITT) EXIT timestep_reduction_loop
-      END DO timestep_reduction_loop
+! apply the rainfall-depth limit within the current precipitation window
+      CALL rain_limit_first_window(UZNOW, UZNEXT, NRAIN, METIME, PINP, PTOT, EXITT)
 
 ! read in prec. data if required, test for timestep reduction,
 ! and accumulate total prec.
       meteorological_loop: DO WHILE (.NOT. EXITT .AND. METIME < UZNOW + UZNEXT)
          IFLAG = 1
          CALL METIN(IFLAG)
-
-         DO I = 1, NRAIN
-            IF (PTOT(I) + (METIME - MELAST)*PINP(I) > PMAX) THEN
-               EXITT = .TRUE.
-               UZTEST = MELAST - UZNOW + (PMAX - PTOT(I))/PINP(I)
-               UZNEXT = MIN(UZNEXT, UZTEST)
-            END IF
-         END DO
-
-         TEND = MIN(UZNOW + UZNEXT, METIME)
-
-         ! Accumulate using array slicing
-         PTOT(1:NRAIN) = PTOT(1:NRAIN) + (TEND - MELAST)*PINP(1:NRAIN)
+         CALL rain_limit_next_window(UZNOW, UZNEXT, NRAIN, MELAST, METIME, PINP, PTOT, EXITT)
       END DO meteorological_loop
 
 ! check for invalid timestep (could be a result of data errors)
-      IF (UZNEXT < 5.0D-5) THEN
+      IF (.NOT. timestep_is_valid(UZNEXT)) THEN
          WRITE (FID_logfile, "(////'UZNEXT = ',G14.6, /' TSOFT = ',G14.6, /'MELAST = ',G14.6, "// &
             "/'METIME = ',G14.6 /, 'PREC.STN.   PINP        PTOT'/)") &
             UZNEXT, TSOFT, MELAST, METIME

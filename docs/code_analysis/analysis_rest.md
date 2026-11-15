@@ -356,12 +356,16 @@ The `NVEE`-sized entries here are the bulk of §2.1.
 
 ### 1.10 `TMSTEP` division guards — currently safe, but only by construction
 
+Since 2026-11-15 this arithmetic lives in `mod_timestep_control.f90`
+(`rain_limit_first_window` and `rain_limit_next_window`, moved unchanged from
+`TMSTEP`); the line numbers below refer to that file.
+
 Two divisions by `PINP(I)` have no explicit guard:
 
-* `:1342` — `UZNEXT = MIN(UZNEXT, PMAX / PINP(I))`, reached only when
+* `:219` — `UZNEXT = MIN(UZNEXT, PMAX / PINP(I))`, reached only when
   `PTOT(I) > PMAX`. Since `PTOT(I) = (TEND - UZNOW) * PINP(I)` with
   `TEND >= UZNOW`, and `PMAX > 0`, this implies `PINP(I) > 0`. Safe.
-* `:1359` — `UZTEST = MELAST - UZNOW + (PMAX - PTOT(I)) / PINP(I)`, reached
+* `:273` — `UZTEST = MELAST - UZNOW + (PMAX - PTOT(I)) / PINP(I)`, reached
   only when `PTOT(I) + (METIME - MELAST) * PINP(I) > PMAX`. At the top of every
   `meteorological_loop` iteration `PTOT(I) <= PMAX` holds (if it did not, the
   previous iteration would have set `EXITT` and exited), so the predicate
@@ -371,8 +375,8 @@ Both are safe **only** because `PMAX > 0` and because the loop invariant
 `PTOT <= PMAX` is maintained. Neither is asserted anywhere. Worth an explicit
 `PMAX > 0` check at input time rather than a comment.
 
-Related: `:1360` computes `UZNEXT = MIN(UZNEXT, UZTEST)` and `UZTEST >=
-MELAST - UZNOW` always holds, so the subsequent `TEND - MELAST` at `:1367`
+Related: `:274` computes `UZNEXT = MIN(UZNEXT, UZTEST)` and `UZTEST >=
+MELAST - UZNOW` always holds, so the subsequent `TEND - MELAST` at `:281`
 cannot go negative. Also correct by construction, also unasserted.
 
 One genuine hazard remains: `precip_read_loop` (`:601`) and the `MED` loops
@@ -489,15 +493,16 @@ and every subsequent record pays a 256 kB pad-and-scan.
 
 ### 2.4 Blanket `USE SGLOBAL`
 
-`:29` is an unqualified `USE SGLOBAL`, with the `ONLY` list commented out
-immediately below at `:30`. Every other `USE` in the module is qualified
-(`:31-49`). The unqualified import is what supplies `ZERO`, `ONE`, `UZNOW`,
+`:33` is an unqualified `USE SGLOBAL`, with the `ONLY` list commented out
+immediately below at `:34`. Every other `USE` in the module is qualified
+(`:35-53`). The unqualified import is what supplies `ZERO`, `ONE`, `UZNOW`,
 `ZGRUND`, `cellarea`, `NELEE`, `NVEE`, `total_no_elements`, `total_no_links`
 and `top_cell_no` — none of which is locally visible as such. (The error API
-now comes from an explicit `USE MOD_ERROR, ONLY:` at `:46`. Since
-2026-11-15 the timestep parameters and the first block of `TMSTEP` come from
-`USE mod_timestep_control, ONLY:`, which also replaced the former `sglobal`
-flags.)
+now comes from an explicit `USE MOD_ERROR, ONLY:` at `:49`. Since
+2026-11-15 the timestep rules used by `TMSTEP` (base selection with the
+component feedback, the `PMAX` arithmetic and the 1025 threshold test) come
+from `USE mod_timestep_control, ONLY:` at `:50`; the former `sglobal` flags
+are gone, replaced by the feedback the driver passes to `TMSTEP`.)
 
 The Debug build sets `-Wuse-without-only` (`CMakeLists.txt:835`), so this
 already emits a warning. Restoring the `ONLY` list would document the module's

@@ -8,9 +8,10 @@
 !> lists form its interface. The imported `I_P`, `R8P`, and `LENGTH_FILEPATH`
 !> parameters remain private.
 !>
-!> Error reporting itself now lives in [[mod_error]]. Only the two
-!> timestep-reduction request flags remain here, because `mod_error` uses
-!> `sglobal` and the dependency cannot run both ways.
+!> Error reporting itself now lives in [[mod_error]]. The former
+!> timestep-reduction flags are gone: [[ocmod2:ocfix]] and the VSS solvers
+!> return their status, and the timestep selection in [[mod_timestep_control]]
+!> acts on it.
 !>
 !> Compile-time limits are capacities, not the active problem size. The manual's
 !> array-size table describes their configured values; setup must keep every
@@ -80,7 +81,7 @@
 !> | 2026-08-22 | SvB | 4.6.4 | Removed `NXOCEE`; the OC row solver is sized from the active maximum row width established by [[ocmod:ocind]]. |
 !> | 2026-08-31 | SvB | - | Moved `ERROR`, `ALSTOP`, and the error-accounting state to [[mod_error]]; renamed the retained timestep-reduction flags. |
 !> | 2026-10-08 | SvB | - | Removed `error_mode`; the `-wait-on-error` request now lives in [[mod_error]]. |
-!> | 2026-11-15 | SvB | - | Removed the timestep-reduction flags; the request now lives in [[mod_timestep_control]]. |
+!> | 2026-11-15 | SvB | - | Removed the timestep-reduction flags; the components now return their status to the driver, which passes it to [[mod_timestep_control]]. |
 !> @endhistory
 MODULE sglobal
 

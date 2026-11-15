@@ -2,7 +2,7 @@
 
 Three independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
 the visualisation parser tests, the open-channel row-width test described
-under *OC row width*, and the timestep-request test described under
+under *OC row width*, and the timestep-control test described under
 *Timestep control* below.
 
 # Visualisation parser tests
@@ -122,21 +122,30 @@ are required.
 
 Status: implemented.
 
-`timestep_control.unit` covers `src/core/mod_timestep_control.f90`: the
-timestep reduction requests made by `OCFIX` and VSS, and
-`timestep_select_base`, the part of `TMSTEP` that selects the step before the
-rainfall-depth limit. The suite asserts that:
+`timestep_control.unit` covers `src/core/mod_timestep_control.f90`, the
+calculator behind `TMSTEP`: `timestep_init`, `timestep_select_base` with the
+component feedback (`timestep_feedback_t`), the rainfall-depth (`PMAX`)
+routines and `timestep_is_valid`. All inputs are passed in directly; no met
+files or model state are needed. The suite asserts that:
 
-- nothing is pending before the first request, each request is returned once,
-  the lowest-numbered reason wins when several are pending, all are cleared
-  by one take, and unknown reasons are ignored;
+- a cold start begins at `TMAX` and a hotstart keeps its `UZNEXT`;
 - the growth limit `PALFA` and the `TMAX` ceiling apply;
 - the soft start gives `0.05*TMAX*1.03**NSTEP`, ends after step 102, and is
   switched off by a hotstart;
 - the 0.5 h snowmelt cap applies only with the snow component on, a site
   above 0 °C and snow on a non-link element;
-- OC requests cut the step by 10 or 100 with the 0.0003 h floor, a VSS request
-  cuts nothing yet, and a request is used only once.
+- the feedback cuts: unmet OC criteria divide the step by 10, an OC depth
+  adjustment by 100, unmet criteria win when both are reported, the cut is
+  floored at 0.0003 h, VSS non-convergence cuts nothing yet and does not
+  displace an OC cut, and the defaults cut nothing (no state is carried from
+  one call to the next);
+- the `PMAX` limit, with expected values worked out by hand: no cut, a cut
+  inside the current window, a window that ends before the step, a newly read
+  window with and without a cut, and both routines driven by the same loop as
+  `TMSTEP` over a table of windows (total depth and number of windows read,
+  with and without a cut);
+- `timestep_is_valid` accepts `5.0D-5` h and `1.0` h and rejects `4.9D-5` h
+  and `0.0`.
 
 The module depends on nothing, so the executable links only that file and the
 shared assertion support. `build.sh --test` runs only the parser tests; run
