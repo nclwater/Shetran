@@ -458,7 +458,7 @@ them is checked with `≥` against `UZNOW` after the step:
 Nothing was changed. **Bold** labels mark the observations that are new or
 substantially corrected compared with `e7fb064`.
 
-1. **(corrected) A request to reduce the step can be lost.** Every
+1. **A request to reduce the step can be lost.** Every
    `RAISE_ERROR` clears both flags (section 5), so any diagnostic raised after
    `OCFIX` in the same step cancels the pending reduction. In the current code
    that can only come from the sediment input checks (`SYERR3`) or the nitrate
@@ -489,13 +489,13 @@ substantially corrected compared with `e7fb064`.
    (4.2).
 7. **`TMAX > 2 h` is silently capped.** The only notice is a line in the log
    (`FRmod.f90:5458-5461`).
-8. **(corrected) VSS convergence does not affect the step.** When the global
+8. **VSS convergence does not affect the step.** When the global
    iteration hits `NITMAX = 10` (column solver: 100), only error 1039 (or
    1036) is printed, capped at 1000 messages each (`errcntallowed`,
    `VSmod.f90:163`). The step continues with the partly converged solution.
 9. **Dead state.** `PREST` (`FRmod.f90:5463`) and `UZVAL`
    (`FRmod.f90:1400`) are set but never read.
-10. **(new) The first hotstart step gets extra rain, and its `PMAX` cut is
+10. **The first hotstart step gets extra rain, and its `PMAX` cut is
     offset.** On hotstart, `METIME`, `MELAST` and `PINP` start at 0
     (`rest.f90:55-57`). In the first `TMSTEP`, stage 1 of 4.5 therefore sees
     `PTOT = 0`. In stage 2, `METIN(1)` skips records until
@@ -517,12 +517,12 @@ substantially corrected compared with `e7fb064`.
     inside a 20 mm/h record. Its first step (0.0525 h) gets 7.716 mm instead
     of 1.05 mm. With `PMAX` = 1 mm the restart stops with error 1025 and
     `UZNEXT = −0.2833 h`. The record-end case was not run.
-11. **(new) Hotstart drops a pending OC reduction** (section 8). A restarted
+11. **Hotstart drops a pending OC reduction** (section 8). A restarted
     run can diverge from the continuous run from its first step. Confirmed by
     a run (section 11). In `foston100m`, the step ending at the 255.78 h dump
     raises warning 1024. The continuous run's next step is 0.01 h; the
     restarted run's is 1.0 h.
-12. **(new) In `BMETAL` mode, `TA` depends on local arrays that are not
+12. **In `BMETAL` mode, `TA` depends on local arrays that are not
     `SAVE`d.** `TA(1:NM) = (TAHIGH+TALOW)/2` (`rest.f90:850`) runs on every
     `METIN(2)` call. However, `TAHIGH`/`TALOW` are non-`SAVE` locals
     (`rest.f90:576`) that are refilled only when a new PE record is read. On
@@ -535,7 +535,7 @@ substantially corrected compared with `e7fb064`.
     would give random values. Confirmed for the gfortran release build
     (section 11). Without TAH/TAL files, the outputs are identical to a run
     with a constant −7.5 °C: no step is capped and no snow melts.
-13. **(new) The nitrate component overwrites `TA` with 10 °C.** `MNCONT` sets
+13. **The nitrate component overwrites `TA` with 10 °C.** `MNCONT` sets
     `TA(1:NV) = 10` at every contaminant step (`MNmod.f90:838-841`; also in
     `MNINITIALISE`, `:663`), using the global `TA` from `CMSIM`
     (`CMmod.f90:655`). The next `TMSTEP` snow test (4.2) runs before `METIN`
@@ -546,16 +546,16 @@ substantially corrected compared with `e7fb064`.
     (`1:NM`). Confirmed by a run (section 11). With a constant −7.5 °C,
     1458 of 1536 steps are capped at 0.5 h with MN on; without MN, 0 of 814
     are. No snow melts in either run.
-14. **(new) FR20 values are not range-checked** (`FRmod.f90:5453-5463`).
+14. **FR20 values are not range-checked** (`FRmod.f90:5453-5463`).
     `PMAX ≤ 0` turns the first rain into `UZNEXT ≤ 0` and fatal error 1025.
     `PALFA = 0` stops the step from ever growing after a cut (or after the
     soft start). `PALFA < 0` shrinks it every step until the 0.0003 h floor
     and `PMAX` interact. `TMAX ≤ 0` breaks the selector.
-15. **(new) The `TMSTEP` header is inaccurate** (`rest.f90:1024-1039`). It
+15. **The `TMSTEP` header is inaccurate** (`rest.f90:1024-1039`). It
     says the step is limited by "forcing-data record boundaries" (it is not;
     only by `PMAX`, see 4.5), and that the error reduction "retries"
     (observation 3).
-16. **(new) The snowmelt slug limit depends on the step.** Every step with
+16. **The snowmelt slug limit depends on the step.** Every step with
     melt (or rain on snow) adds one slug per element. Each slug stays until
     `TIMEUZ ≥ TMELT`, a travel time of about `(0.7448·d + 1.429)·d` hours for
     snow depth `d` in m (`SMmod.f90:483`). More than 400 slugs in transit stops
@@ -566,7 +566,7 @@ substantially corrected compared with `e7fb064`.
     and `TMAX` = 0.02 h, the run stops after 400 steps at 6.6 h with exit
     code 255. With `TMAX` = 1 h, the same model runs to the end. The message
     goes only to standard output, not to the PRI file.
-17. **(new) `OCSIM` is not iterated.** One linearised implicit solve per step
+17. **`OCSIM` is not iterated.** One linearised implicit solve per step
     with no convergence check. `OCFIX` and the next-step feedback are the only
     safeguards (section 5).
 
