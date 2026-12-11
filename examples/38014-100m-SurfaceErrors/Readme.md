@@ -1,61 +1,35 @@
-# Readme 
+# 38014-100m-SurfaceErrors: overland/channel error feedback
 
-This catchment has 1024,1030 and 1060 errors. Previously it crashed after about 828 hours. 
-There is now a reduction in timestep length if one of the above errors occurs and it runs OK.
+Water-flow-only catchment whose overland/channel solution repeatedly needs
+`OCFIX` corrections. It is the reference case for the timestep reduction after
+OC errors 1024/1030/1060. Before that feedback was added (2020-07), the run
+crashed after about 828 h. It now completes.
 
-## Code Changes
+## Set-up
 
+| Item | Value |
+|:-----|:------|
+| Domain | 94 × 70 grid, 100 m; 2456 grid elements, 1086 channel links |
+| Period | 2002-01-01 to 2003-01-01 (8760 h) |
+| Forcing | 6 rain/met stations, daily rain and measured PE (CSV, `BMETAL`) |
+| Components | Water flow only (SM, BK, SY, CM off) |
+| Boundary / initial conditions | Defaults (no boundary-condition files; VSD initial state) |
+| Timestep (FR20) | `PMAX` 0.5 mm, `PALFA` 0.05, `TMAX` 1 h, soft start |
+| Runtime | ≈ 800 s (release build); list `medium` |
 
-### sglobal.f90 
+## Tested
 
-L 147
+- OC error feedback (`docs/time_control/overview_current.md`, sections 4.4
+  and 5). The baseline has 89 × warning 1024 (no 1030/1060), and 772 of
+  12 959 steps are below 0.02 h. Each warning cuts the next step ÷100.
+- Robustness of a large 100 m grid with a dense channel network over a full
+  year.
 
-```fortran
-LOGICAL :: ISERROR
+## Notes
 
-LOGICAL :: ISERROR2
-```
-
-L326
-
-```fortran
-!**SB 07072020 reduce timestep if there are errors 1024,1030,1060
-ISERROR = .FALSE.
-
-ISERROR2 = .FALSE.
-```
-
-L401
-
-```fortran
-!**SB 07072020 reduce timestep if there are errors 1024,1030,1060
-IF ((ERRNUM.EQ.1024).OR.(ERRNUM.EQ.1030)) THEN
-    ISERROR=.TRUE.
-ENDIF
-IF (ERRNUM.EQ.1060) THEN
-    ISERROR2=.TRUE.
-ENDIF
-```
-
-### rest.f90
-
-L797
-
-```fortran
-!**SB 07072020 reduce timestep if there are errors 1024,1030,1060
-IF (ISERROR2) THEN
-    UZNEXT = max(0.0003,uznext/10.0)
-ELSEIF (ISERROR) THEN
-    UZNEXT = max(0.0003,uznext/100.0)
-ENDIF
-ISERROR2 = .FALSE.
-ISERROR = .FALSE.
-```
-
-### OCmod2.f90
-
-L1125
-
-```fortran
-IF(.not.aok) CALL ERROR(WWWARN, 1060, PPPRI, 0, 0, 'OC flow criteria could not be met')
-```
+- The current implementation of the feedback: `RAISE_ERROR` sets the flags
+  (`src/util/mod_error.f90:583-588`), and `TMSTEP` applies the cut
+  (`src/driver/rest.f90:1130-1133`). The errors are raised in `OCFIX`
+  (`src/overland_channel/OCmod2.f90:1864`, `:1884`, `:1896`).
+- `rundata_38014.txt` entry 15 points to `input_38014_smd.txt`, which is
+  empty. SM is off, so the file is not read.
