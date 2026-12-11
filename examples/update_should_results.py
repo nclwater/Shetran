@@ -125,13 +125,20 @@ def main():
         util.check_model_files(model_names)
 
     # if requested, run the simulations before copying over the results
-    data_overview = {model_name: {} for model_name in model_names}
+    data_overview = {
+        model_name: {
+            "expected_exit_code": settings.get_expected_exit_code(model_name)
+        }
+        for model_name in model_names
+    }
     if args.run_simulation:
         for model_name in model_names:
             # generate directory names
             dir_input = os.path.join(model_name, settings.dir_inputs)
             dir_simulation = os.path.join(model_name, settings.dir_compute)
             dir_diff = os.path.join(model_name, settings.dir_delta)
+            expected_exit_code = data_overview[model_name][
+                "expected_exit_code"]
             print(f"\nRunning model {model_name}...")
             try:
                 data_overview[model_name].update(
@@ -140,10 +147,11 @@ def main():
                         dir_input=dir_input,
                         dir_simulation=dir_simulation,
                         dir_diff=dir_diff,
+                        expected_exit_code=expected_exit_code,
                     ))
-                data_overview[model_name]["exit_code"] = 0
             except subprocess.CalledProcessError as e:
-                print(f"  SHETRAN failed with exit code {e.returncode}.")
+                print(f"  SHETRAN failed with exit code {e.returncode} "
+                      f"(expected {expected_exit_code}).")
                 data_overview[model_name]["exit_code"] = e.returncode
 
     # loop through the models, compare with and update the expected results
@@ -154,7 +162,9 @@ def main():
         dir_diff = os.path.join(model_name, settings.dir_delta)
 
         # don't overwrite the expected results with those of a failed run
-        if data_overview[model_name].get("exit_code", 0) != 0:
+        if args.run_simulation and (
+                data_overview[model_name].get("exit_code") !=
+                data_overview[model_name]["expected_exit_code"]):
             print(f"\nSkipping model {model_name} as its simulation failed.")
             continue
 
@@ -186,8 +196,9 @@ def main():
     print("\nSummary:")
     if args.run_simulation:
         n_success = sum(
-            res.get("exit_code") == 0 for res in data_overview.values())
-        print(f"  Finished successfully (exit code 0): "
+            res.get("exit_code") == res.get("expected_exit_code")
+            for res in data_overview.values())
+        print(f"  Finished as expected (exit code matches): "
               f"{n_success} of {n_models}")
     print(f"  No differences to expected results:  "
           f"{n_same} of {n_compared} compared")

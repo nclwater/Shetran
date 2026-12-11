@@ -38,7 +38,17 @@ list_long_running = [
     # "reservoir-ZQmodule-example",
     # "Slapton",
     # "Slapton-1D-1year-nitrate",
-    # "Slapton-3D-1year-nitrate"
+    # "Slapton-3D-1year-nitrate",
+    # "timestep-hotstart-ocflag-continuous",
+    # "timestep-hotstart-ocflag-restart",
+    # "timestep-hotstart-rain-continuous",
+    # "timestep-hotstart-rain-restart",
+    # "timestep-hotstart-rain-restart-fatal",
+    # "timestep-snow-slug-limit",
+    # "timestep-snow-ta-cold",
+    # "timestep-snow-ta-cold-nitrate",
+    # "timestep-snow-ta-missing",
+    # "timestep-snow-ta-warm",
 ]
 list_medium_runtime = [
     "38014-100m-SurfaceErrors",
@@ -56,7 +66,17 @@ list_medium_runtime = [
     "reservoir-ZQmodule-example",
     # "Slapton",
     # "Slapton-1D-1year-nitrate",
-    # "Slapton-3D-1year-nitrate"
+    # "Slapton-3D-1year-nitrate",
+    # "timestep-hotstart-ocflag-continuous",
+    # "timestep-hotstart-ocflag-restart",
+    # "timestep-hotstart-rain-continuous",
+    # "timestep-hotstart-rain-restart",
+    # "timestep-hotstart-rain-restart-fatal",
+    # "timestep-snow-slug-limit",
+    # "timestep-snow-ta-cold",
+    # "timestep-snow-ta-cold-nitrate",
+    # "timestep-snow-ta-missing",
+    # "timestep-snow-ta-warm",
 ]
 list_short_runtime = [
     # "38014-100m-SurfaceErrors",
@@ -75,7 +95,34 @@ list_short_runtime = [
     "Slapton",
     "Slapton-1D-1year-nitrate",
     "Slapton-3D-1year-nitrate",
+    # timestep-control findings, see docs/time_control/overview_current.md
+    "timestep-hotstart-ocflag-continuous",
+    "timestep-hotstart-ocflag-restart",
+    "timestep-hotstart-rain-continuous",
+    "timestep-hotstart-rain-restart",
+    "timestep-hotstart-rain-restart-fatal",
+    "timestep-snow-slug-limit",
+    "timestep-snow-ta-cold",
+    "timestep-snow-ta-cold-nitrate",
+    "timestep-snow-ta-missing",
+    "timestep-snow-ta-warm",
 ]
+
+# Models that are expected to end with a non-zero exit code. These document
+# known problems: a matching exit code counts as "finished as expected", and the
+# (partial) outputs are compared as usual. When a fix changes the exit code,
+# the run is reported as failing until this entry is updated.
+expected_exit_codes = {
+    # fatal error 1025 "INVALID TIMESTEP" on the first step after the hotstart
+    "timestep-hotstart-rain-restart-fatal": 1,
+    # ERR_STOP(255): more than max_no_snowmelt_slugs meltwater slugs
+    "timestep-snow-slug-limit": 255,
+}
+
+
+def get_expected_exit_code(model_name: str) -> int:
+    return expected_exit_codes.get(model_name, 0)
+
 
 # Indicators which files are for what comparison.
 # TODO replace with pulling that from the model config files
@@ -101,6 +148,7 @@ default_shetran_exe = fn_shetran = os.path.join(
 fn_model_analysis = "model_analysis.csv"
 fn_overall_analysis = "comparison_overview.csv"
 fn_setup_overview = "setup_overview.csv"
+fn_shetran_log = "shetran_stdout.log"  # console output, written to compute/
 
 # Other Settings
 files_too_large_threshold_text = 20 * 1024 * 1024

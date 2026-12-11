@@ -110,6 +110,7 @@ def main():
             dir_input=dir_input,
             dir_simulation=dir_simulation,
             dir_diff=None,
+            expected_exit_code=settings.get_expected_exit_code(model_name),
         )
 
         # copy over all the files starting with "output_" from the compute

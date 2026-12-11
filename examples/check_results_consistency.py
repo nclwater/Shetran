@@ -151,7 +151,9 @@ def do_comparison(
     dir_diff = os.path.join(dir_main, settings.dir_delta)
 
     # prep
-    res_model = {}
+    expected_exit_code = settings.get_expected_exit_code(
+        os.path.basename(os.path.normpath(dir_main)))
+    res_model = {"expected_exit_code": expected_exit_code}
 
     # run the model
     if run_simulation:
@@ -160,10 +162,14 @@ def do_comparison(
         # run the model
         try:
             res_model.update(
-                compute.run_model(fn_shetran, dir_model, dir_sim, dir_diff))
-            res_model["exit_code"] = 0
+                compute.run_model(fn_shetran,
+                                  dir_model,
+                                  dir_sim,
+                                  dir_diff,
+                                  expected_exit_code=expected_exit_code))
         except subprocess.CalledProcessError as e:
-            print(f"  SHETRAN failed with exit code {e.returncode}.")
+            print(f"  SHETRAN failed with exit code {e.returncode} "
+                  f"(expected {expected_exit_code}).")
             res_model["exit_code"] = e.returncode
 
             # the outputs of a failed run aren't worth comparing
@@ -368,9 +374,15 @@ def main() -> None:
     print("\nSummary:")
     if args.run_simulation:
         n_success = sum(
-            res.get("exit_code") == 0 for res in overview.values())
-        print(f"  Finished successfully (exit code 0): "
+            res.get("exit_code") == res.get("expected_exit_code")
+            for res in overview.values())
+        print(f"  Finished as expected (exit code matches): "
               f"{n_success} of {n_models}")
+        unexpected = sorted(
+            name for name, res in overview.items()
+            if res.get("exit_code") != res.get("expected_exit_code"))
+        if unexpected:
+            print(f"  Unexpected exit code: {unexpected}")
     if args.run_comparison:
         res_comparison = [
             res["any_differences"] for res in overview.values()

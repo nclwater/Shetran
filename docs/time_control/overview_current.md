@@ -2,8 +2,11 @@
 
 ## Status and provenance
 
-* **Source-only analysis.** Nothing was compiled or run. Every statement
-  is based on reading the code and gives a `file:line` reference.
+* **Source analysis.** Every statement is based on reading the code and
+  gives a `file:line` reference. Observations 10–13 and 16 were afterwards
+  confirmed by runs of the example models listed in
+  [section 11](#11-example-models) (gfortran 16.2.1 release build). Nothing
+  else was run.
 * **Starting point.** `docs/code_analysis/timestep_control.md` from commit
   `e7fb064` (branch `dev_timestep`). That document was checked line by line
   against the source at `cf9cd54` (branch `dev_tstep`). `e7fb064` only adds
@@ -510,9 +513,15 @@ substantially corrected compared with `e7fb064`.
       `UZNOW − MELAST` is then a full record length.
 
     PE does not have this problem (`rest.f90:750-751` starts at `UZNOW`).
-    Confidence: high from reading, but not confirmed by a run.
+    Confirmed by a run (section 11). `Cobres1D` was restarted at 120.3333 h,
+    inside a 20 mm/h record. Its first step (0.0525 h) gets 7.716 mm instead
+    of 1.05 mm. With `PMAX` = 1 mm the restart stops with error 1025 and
+    `UZNEXT = −0.2833 h`. The record-end case was not run.
 11. **(new) Hotstart drops a pending OC reduction** (section 8). A restarted
-    run can diverge from the continuous run from its first step.
+    run can diverge from the continuous run from its first step. Confirmed by
+    a run (section 11). In `foston100m`, the step ending at the 255.78 h dump
+    raises warning 1024. The continuous run's next step is 0.01 h; the
+    restarted run's is 1.0 h.
 12. **(new) In `BMETAL` mode, `TA` depends on local arrays that are not
     `SAVE`d.** `TA(1:NM) = (TAHIGH+TALOW)/2` (`rest.f90:850`) runs on every
     `METIN(2)` call. However, `TAHIGH`/`TALOW` are non-`SAVE` locals
@@ -523,7 +532,9 @@ substantially corrected compared with `e7fb064`.
     gives "last value read" or 0 °C. If that holds, the snow cap **never
     triggers** in `BMETAL` mode without temperature files, because `TA > 0` is
     never true. A stack-allocating build (`-frecursive`, `-fopenmp`, `-auto`)
-    would give random values.
+    would give random values. Confirmed for the gfortran release build
+    (section 11). Without TAH/TAL files, the outputs are identical to a run
+    with a constant −7.5 °C: no step is capped and no snow melts.
 13. **(new) The nitrate component overwrites `TA` with 10 °C.** `MNCONT` sets
     `TA(1:NV) = 10` at every contaminant step (`MNmod.f90:838-841`; also in
     `MNINITIALISE`, `:663`), using the global `TA` from `CMSIM`
@@ -532,7 +543,9 @@ substantially corrected compared with `e7fb064`.
     any snow, whatever the real temperature. In full-met mode the overwritten
     value persists until the next `MED` record. The loop also runs over the
     number of vegetation types `NV`, while `TA` is indexed by met station
-    (`1:NM`).
+    (`1:NM`). Confirmed by a run (section 11). With a constant −7.5 °C,
+    1458 of 1536 steps are capped at 0.5 h with MN on; without MN, 0 of 814
+    are. No snow melts in either run.
 14. **(new) FR20 values are not range-checked** (`FRmod.f90:5453-5463`).
     `PMAX ≤ 0` turns the first rain into `UZNEXT ≤ 0` and fatal error 1025.
     `PALFA = 0` stops the step from ever growing after a cut (or after the
@@ -549,6 +562,10 @@ substantially corrected compared with `e7fb064`.
     the run (`SMmod.f90:465-468`, `sglobal.f90:138`). With 1 m of snow the
     travel time is ≈ 2.2 h, so a sustained step below ≈ 0.0055 h (for example
     after a ÷100 cut from the 0.5 h snow cap) during melt would hit the limit.
+    Confirmed by a run (section 11). With 3 m of snow (travel time ≈ 11 h)
+    and `TMAX` = 0.02 h, the run stops after 400 steps at 6.6 h with exit
+    code 255. With `TMAX` = 1 h, the same model runs to the end. The message
+    goes only to standard output, not to the PRI file.
 17. **(new) `OCSIM` is not iterated.** One linearised implicit solve per step
     with no convergence check. `OCFIX` and the next-step feedback are the only
     safeguards (section 5).
@@ -557,9 +574,8 @@ substantially corrected compared with `e7fb064`.
 
 These cannot be resolved from the source alone:
 
-1. **Observation 10 (hotstart precipitation).** Should it be confirmed with a
-   hotstart test from a dump taken during rain, comparing the first-step
-   rainfall with the continuous run? This analysis did not run anything.
+1. **Observation 10 (hotstart precipitation).** Resolved: confirmed by the
+   examples in section 11.
 2. **Observation 2 (÷10 for 1060, ÷100 for 1024/1030).** Was the milder cut
    for the worse outcome intended in the 2020-07 change?
 3. **Observations 12 and 13** concern `TA` rather than the timestep logic
@@ -567,6 +583,29 @@ These cannot be resolved from the source alone:
    `docs/problems/`?
 4. **The `e7fb064` document and SVG.** Should they be corrected to match this
    file, or replaced by it?
+
+## 11. Example models
+
+Each new observation that a run can show has example models in `examples/`.
+Each model's `Readme.md` lists the exact changes from its base model and the
+expected signature. `examples/check_timestep_findings.py` reads their
+`compute/` outputs and reports per finding whether it still reproduces
+(`--run` runs the models first). After a fix, the finding's status should
+change to `NOT REPRODUCED`, and the model's expected results and expected exit
+code (`examples/_methods/settings.py`) need updating.
+
+| Observation | Models (`examples/`) | Signature |
+|:------------|:---------------------|:----------|
+| 10 | `timestep-hotstart-rain-continuous`, `timestep-hotstart-rain-restart` | First restarted step gets 7.716 mm instead of 1.05 mm |
+| 10 | `timestep-hotstart-rain-restart-fatal` | Error 1025 on the first restarted step, exit code 1 |
+| 11 | `timestep-hotstart-ocflag-continuous`, `timestep-hotstart-ocflag-restart` | Step after the dump: 0.01 h continuous, 1.0 h restarted |
+| 12 | `timestep-snow-ta-missing` (references `-ta-warm`, `-ta-cold`) | Same as −7.5 °C: no capped step, no melt |
+| 13 | `timestep-snow-ta-cold-nitrate` (reference `-ta-cold`) | 1458 steps capped at 0.5 h instead of 0 |
+| 16 | `timestep-snow-slug-limit` | 401 slugs at 6.6 h, exit code 255 |
+
+There are no examples for observations 1–9, which come from the original
+document, or for the new observations 14 (missing FR20 range checks), 15
+(header text) and 17 (no `OCSIM` iteration).
 
 ## Appendix A: corrections to the `e7fb064` document
 

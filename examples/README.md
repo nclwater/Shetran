@@ -13,11 +13,25 @@ You generate them locally and then compare fresh runs against them.
 Each model has its own subdirectory (for example, `Cobres/`), containing:
 
 - `model/`: input files used to run SHETRAN.
-- `compute/`: simulation run directory created/refreshed by scripts.
+- `compute/`: simulation run directory created/refreshed by scripts. The
+  console output of the run is saved there as `shetran_stdout.log`.
 - `output_should/`: expected output baseline.
 - `diff_delta/`: detailed comparison output for detected differences.
 
-Only `model/` is expected to exist initially.
+Only `model/` (and usually a `Readme.md` describing the model) is expected to
+exist initially.
+
+## Expected Exit Codes
+
+Most models are expected to finish with exit code 0. Models that reproduce a
+known failure are listed in `expected_exit_codes` in `_methods/settings.py`,
+with the exit code they are expected to stop with (for example 1 for a fatal
+SHETRAN error, 255 for `ERR_STOP(255)`). For all scripts:
+
+- a run counts as *finished as expected* if its exit code matches the expected
+  one. The outputs it wrote (possibly partial) are copied or compared as usual;
+- any other exit code (including 0 for a model that is expected to fail) is
+  reported as unexpected.
 
 ## Prerequisites
 
@@ -66,6 +80,7 @@ Important behavior:
   - `--use-release-exe` (uses `_methods/settings.py` default).
 - `-m/--model` can be repeated and overrides `-l/--list`.
 - Model list defaults to `short`.
+- Stops at the first model whose exit code differs from the expected one.
 - Writes runtime summary to `setup_overview.csv`.
 
 CLI options:
@@ -96,11 +111,12 @@ Important behavior:
 - `--skip-comparison` performs simulation only.
 - Writes per-model summary to `<model>/comparison_results.csv`.
 - Writes overall summary to `comparison_overview.csv`.
-- Models whose simulation fails (non-zero exit code) are reported and not
-  compared; the remaining models still run.
+- Models whose exit code differs from the expected one (see above) are
+  reported and not compared; the remaining models still run.
 - `output_*` files produced but missing from `output_should/` count as a difference.
-- Prints a summary of how many runs finished successfully and how many show
-  no differences to the expected results.
+- Prints a summary of how many runs finished as expected (exit code matches),
+  lists the models with an unexpected exit code, and how many show no
+  differences to the expected results.
 
 CLI options:
 
@@ -142,13 +158,14 @@ Use this only when you intentionally accept new outputs as the new baseline.
 Important behavior:
 
 - Can optionally run simulations first with `--run-simulation`.
-- Models whose simulation fails (non-zero exit code) are reported and not copied.
+- Models whose exit code differs from the expected one (see above) are
+  reported and not copied.
 - Before copying, `compute/` is compared against the existing `output_should/`
   (same logic as `check_results_consistency.py`, details in `diff_delta/`).
-- Prints a summary of how many runs finished successfully and how many show
-  no differences to the expected results.
-- An overview `update_results_overview.csv` (exit code, runtime, comparison
-  result per model) is written.
+- Prints a summary of how many runs finished as expected (exit code matches)
+  and how many show no differences to the expected results.
+- An overview `update_results_overview.csv` (expected and actual exit code,
+  runtime, comparison result per model) is written.
 
 CLI options:
 
@@ -171,6 +188,54 @@ CLI options:
 - `-m`, `--model <name>`: Select model(s) explicitly (repeatable).
 - `-l`, `--list {all,long,medium,short}`: Predefined model set (default: `all`).
 - `--remove-expected-results`: Also remove `output_should/`.
+
+### `check_timestep_findings.py`
+
+Checks whether the timestep-control findings of
+`docs/time_control/overview_current.md` (section 9) still reproduce. It reads
+the `compute/` outputs of the `timestep-*` models (see below) and prints one of
+`REPRODUCED`, `NOT REPRODUCED`, `PRECONDITION NOT MET` (the example no longer
+sets up the situation, e.g. after an input change) or `NOT RUN` (outputs
+missing) per finding, with the numbers behind it. After a fix, the status of
+the corresponding finding should change to `NOT REPRODUCED`.
+
+CLI options:
+
+- `-f`, `--finding <name>`: Finding to check (repeatable, default: all).
+- `--run`: Run the required models first (with their expected exit codes).
+- `--shetran-exe <path>`: Path to SHETRAN executable (used with `--run`).
+
+Examples:
+
+```bash
+python check_timestep_findings.py --run
+python check_timestep_findings.py -f 11-hotstart-ocflag
+```
+
+## Timestep-Control Examples
+
+The `timestep-*` models each reproduce one finding of
+`docs/time_control/overview_current.md`. Each has a `Readme.md` with the
+exact changes from its base model and the expected signature. They are in the
+`short` list.
+
+| Model | Base | Observation | Expected exit code |
+|:------|:-----|:------------|:-------------------|
+| `timestep-hotstart-rain-continuous` | `Cobres1D` | 10: reference run, writes the hot file | 0 |
+| `timestep-hotstart-rain-restart` | `Cobres1D` | 10: first hotstart step gets extra rain | 0 |
+| `timestep-hotstart-rain-restart-fatal` | `Cobres1D` | 10: offset `PMAX` cut gives error 1025 | 1 |
+| `timestep-hotstart-ocflag-continuous` | `foston100m` | 11: reference run, writes the hot file (≈2 min) | 0 |
+| `timestep-hotstart-ocflag-restart` | `foston100m` | 11: hotstart drops a pending OC step reduction | 0 |
+| `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12: no temperature files, snow cap never triggers | 0 |
+| `timestep-snow-ta-warm` | `Slapton-1D-1year-nitrate` | 12/13: reference, +5 °C | 0 |
+| `timestep-snow-ta-cold` | `Slapton-1D-1year-nitrate` | 12/13: reference, −7.5 °C | 0 |
+| `timestep-snow-ta-cold-nitrate` | `Slapton-1D-1year-nitrate` | 13: nitrate component sets `TA` = 10 °C | 0 |
+| `timestep-snow-slug-limit` | `Slapton-1D-1year-nitrate` | 16: small steps overflow the meltwater slug store | 255 |
+
+The restart models use a hot file that is committed in their `model/`
+directory. It holds one dump record taken from the corresponding continuous
+model's `compute/` output; the continuous model's `Readme.md` shows how to
+regenerate it.
 
 ## Model Selection Lists
 
