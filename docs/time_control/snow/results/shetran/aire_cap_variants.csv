@@ -1,0 +1,7 @@
+run,runtime_s_sequential,n_steps,steps_cap_binding,capped_steps_without_melt_or_slug,steps_with_melt_or_slug,active_steps_longer_than_cap,melt_in_those_mm,total_melt_mm,max_swe_mm,max_transit_mm,max_slugs,max_stranded_mm,discharge_total_mm,q_peak_snowwindow_m3s,nse_snowwindow_vs_cap0.1,max_abs_dq_snowwindow_m3s
+aire-cap-off,133.73,14161,0,0,1161,0,0,22.7973,9.99133,0.535532,1,0,1223.52,49.4913,0.999461,1.53775
+aire-cap-1.0,,14294,342,209,1189,2,0,22.8755,9.99133,0.353762,1,0,1223.57,49.4929,0.999564,1.20751
+aire-cap-0.5,135.74,14696,1079,427,1373,3,0.0684791,22.8948,9.99133,0.223691,1,0,1223.58,49.4841,0.999818,0.75126
+aire-cap-0.25,,15816,2376,953,2046,4,0.0687884,22.9448,10.0285,0.175125,1,0,1223.6,49.409,0.999974,0.36322
+aire-cap-0.1,178.75,19768,6916,2387,4534,5,0.0725402,22.9465,10.0448,0.15084,1,0,1223.62,49.3869,1,0
+aire-cap-0.5-elem,134.26,14484,791,139,1371,5,0.122878,22.8442,9.99133,0.223691,1,0,1223.54,49.4833,0.999774,0.75217

@@ -1,0 +1,355 @@
+--- a/src/snow/SMmod.f90
++++ b/src/snow/SMmod.f90
+@@ -88,8 +88,32 @@
+    DOUBLEPRECISION, PARAMETER :: LVW = 2500000.0d0  !! Latent heat of vaporisation (J/kg).
+    DOUBLEPRECISION, PARAMETER :: HFG = 2.0d0        !! Ground heat flux to snow (W/m^2).
+ 
++   ! --- SNOWEXP: experimental diagnostics for docs/time_control/snow (not for production) ---
++   DOUBLE PRECISION :: dg_melt = 0.0d0    !! SNOWEXP melt this step (m3 water)
++   DOUBLE PRECISION :: dg_slugin = 0.0d0  !! SNOWEXP water put into the slug store this step (m3)
++   DOUBLE PRECISION :: dg_release = 0.0d0 !! SNOWEXP water released from the slug store this step (m3)
++   INTEGER :: dg_nmelt = 0, dg_nslug = 0  !! SNOWEXP elements with melt / with a new slug this step
++   DOUBLE PRECISION :: dg_tsnow = 0.0d0   !! SNOWEXP TSNOW chosen by TMSTEP (h)
++   LOGICAL :: dg_capbind = .FALSE.        !! SNOWEXP .TRUE. if TSNOW was the binding limit in TMSTEP
++   INTEGER :: dg_unit = -1
++   LOGICAL :: dg_open = .FALSE.
++   ! --- SNOWEXP v2: state that the SMET path leaves from earlier calls ---
++   LOGICAL :: dg_sm_called = .FALSE.       !! SNOWEXP v2 .TRUE. if SM ran for the current element
++   DOUBLE PRECISION :: dg_stale_pnet = 0.0d0 !! SNOWEXP v2 PNETTO volume not set in this element/step (m3)
++   DOUBLE PRECISION :: dg_stale_eruz = 0.0d0 !! SNOWEXP v2 root extraction left in ERUZ while ET was skipped (m3)
++   DOUBLE PRECISION :: dg_subl = 0.0d0     !! SNOWEXP v2 snow evaporation/sublimation ESM (m3 water)
++   LOGICAL :: dg_fix_stale = .FALSE.       !! SNOWEXP v2 SHETRAN_SNOWFIX_STALE=1: zero PNET/DRAIN/ERUZ in the SMET path
++   LOGICAL :: dg_fix_init = .FALSE.
++   ! --- SNOWEXP v3: experimental fixes for issues 12-14 ---
++   DOUBLE PRECISION :: dg_fix_umin = 0.0d0 !! SNOWEXP v3 SHETRAN_SNOWFIX_UMIN: wind floor (m/s) in DN and RICH; 0 = off
++   INTEGER :: dg_fix_vapour = 0            !! SNOWEXP v3 SHETRAN_SNOWFIX_VAPOUR: 1 = PO in hPa; 2 = also Magnus ESAT (water)
++   LOGICAL :: dg_fix_hot = .FALSE.         !! SNOWEXP v3 SHETRAN_SNOWFIX_HOT=1: allocate slug arrays before the hotstart read
++
+    PRIVATE
+    PUBLIC :: SMIN, rhos, head, binsmp, ddf, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, initialise_smmod
++   PUBLIC :: dg_tsnow, dg_capbind, snow_diag_step
++   PUBLIC :: dg_sm_called, dg_stale_pnet, dg_stale_eruz, dg_fix_stale, snowexp_fix_init   ! SNOWEXP v2
++   PUBLIC :: dg_fix_hot   ! SNOWEXP v3
+ CONTAINS
+ 
+ !> Allocates snowmelt slug storage arrays.
+@@ -314,10 +338,12 @@
+       DOUBLE PRECISION :: e, dn, rich, esat, po, q, esata, ea, qa, ts2, ee, tsm
+       DOUBLE PRECISION :: hfc, hfr, hfe, hft
+       DOUBLE PRECISION :: EFFDEP, TEMP_RATIO
++      DOUBLE PRECISION :: snowexp_u   ! SNOWEXP v3 wind speed used by the energy budget
+ 
+       !----------------------------------------------------------------------*
+ 
+       EFFDEP = 0.0D0
++      dg_sm_called = .TRUE.                                                    ! SNOWEXP v2
+ 
+       MR = NRAINC(IEL)
+       MS = NMC(IEL)
+@@ -354,11 +380,12 @@
+          ! CALCULATE HEAT GAINED BY CONVECTION
+          ! EFFDEP (snowpack depth at anemometer site) removed from calculation of DN
+          ! to prevent ln of 0 or negative no. SPA, 05/11/92.
+-         DN = ((0.4d0/LOG((ZUS - ZDS)/ZOS))**2)*U(MS)
++         snowexp_u = MAX(U(MS), dg_fix_umin)                                    ! SNOWEXP v3
++         DN = ((0.4d0/LOG((ZUS - ZDS)/ZOS))**2)*snowexp_u                       ! SNOWEXP v3 (was U(MS))
+ 
+          ! CORRECT DN USING RICHARDSON NUMBER (SD - MM; ZUS,ZDS,ZOS - M)
+          RICH = 9.81d0*(ZUS - EFFDEP/1000.0d0 - ZDS)*(TA(MS) - TS(IEL)) &
+-                /((TA(MS) + 273.0d0)*U(MS)*U(MS))
++                /((TA(MS) + 273.0d0)*snowexp_u*snowexp_u)                       ! SNOWEXP v3 (was U(MS)*U(MS))
+ 
+          IF (TA(MS) > TS(IEL)) THEN
+             DN = DN/(1.0d0 + 10.0d0*RICH)
+@@ -383,12 +410,15 @@
+          TEMP_RATIO = (TS(IEL)/five) - three
+          ESAT = (17.044d0 + TEMP_RATIO*(5.487d0 + TEMP_RATIO*(0.776d0 + TEMP_RATIO*(0.1063d0 + TEMP_RATIO*0.003d0))))
+ 
++         IF (dg_fix_vapour == 2) ESAT = 6.112d0*EXP(17.62d0*TS(IEL)/(243.12d0 + TS(IEL)))   ! SNOWEXP v3
+          PO = 1012.0d0*(one - 0.0065d0*ZGRUND(IEL)/288.0d0)*100.0d0
++         IF (dg_fix_vapour >= 1) PO = PO/100.0d0                                ! SNOWEXP v3
+          Q = (0.62197d0*ESAT)/((PO/1.0045d0) - (0.37803d0*ESAT))
+ 
+          TEMP_RATIO = (TA(MS)/five) - three
+          ESATA = (17.044d0 + TEMP_RATIO*(5.487d0 + TEMP_RATIO*(0.776d0 + TEMP_RATIO*(0.1063d0 + TEMP_RATIO*0.003d0))))
+ 
++         IF (dg_fix_vapour == 2) ESATA = 6.112d0*EXP(17.62d0*TA(MS)/(243.12d0 + TA(MS)))   ! SNOWEXP v3
+          EA = ESATA - VPD(MS)
+          QA = (0.62197d0*EA)/((PO/1.0045d0) - (0.37803d0*EA))
+ 
+@@ -452,6 +482,7 @@
+       ELSE
+          SD(IEL) = SD(IEL) - TSM
+       END IF
++      dg_subl = dg_subl + ESM*RHOS*cellarea(IEL)*1.0d-3                        ! SNOWEXP v2
+ 
+       ! ROUTE SNOWMELT THROUGH SNOWPACK
+       ! -------------------------------
+@@ -477,7 +508,13 @@
+          SF(IEL) = zero
+       END IF
+ 
++      IF (GTZERO(USM)) THEN                                                  ! SNOWEXP
++         dg_nmelt = dg_nmelt + 1                                                ! SNOWEXP
++         dg_melt = dg_melt + USM*RHOS*cellarea(IEL)*1.0d-3                       ! SNOWEXP
++      END IF                                                                    ! SNOWEXP
+       IF (GTZERO(SMELT(NNC, IEL))) THEN
++         dg_nslug = dg_nslug + 1                                                ! SNOWEXP
++         dg_slugin = dg_slugin + SMELT(NNC, IEL)*cellarea(IEL)*1.0d-3            ! SNOWEXP
+          ! CALCULATE TIME TM AT WHICH MELTWATER SLUG WILL REACH
+          ! BOTTOM OF SNOWPACK (TM - HR, SD - MM OF SNOW)
+          tmelt(NNC, IEL) = (0.7448d0*SD(IEL)/1000.0d0 + 1.429d0)*SD(IEL)/1000.0d0 + TIMEUZ
+@@ -518,6 +555,8 @@
+          END IF
+       END IF
+ 
++      dg_release = dg_release + pnsnow*cellarea(IEL)*1.0d-3                     ! SNOWEXP
++
+       ! CONVERT SF TO MM OF SNOW / HOUR
+       SF(IEL) = (SF(IEL)/DTUZ)*3600.0d0
+ 
+@@ -753,4 +792,75 @@
+       RETURN
+    END SUBROUTINE SMIN
+ 
++   !> SNOWEXP: writes one line of per-step snow diagnostics to snow_diag.csv
++   !> (current directory). Experimental build only.
++   SUBROUTINE snow_diag_step(t_start, dt_h)
++      DOUBLE PRECISION, INTENT(IN) :: t_start, dt_h
++      INTEGER :: iel, k, nsnow, nstrand, maxslug, nnan
++      DOUBLE PRECISION :: swe, transit, strand, area, a, w
++      IF (.NOT. dg_open) THEN
++         dg_open = .TRUE.
++         OPEN (NEWUNIT=dg_unit, FILE='snow_diag.csv', STATUS='REPLACE', ACTION='WRITE')
++         area = 0.0d0
++         DO iel = total_no_links + 1, total_no_elements
++            area = area + cellarea(iel)
++         END DO
++         WRITE (dg_unit, '(A,ES16.8)') '# land_area_m2=', area
++         WRITE (dg_unit, '(A)') 't_start_h,dt_h,tsnow_h,cap_binding,n_snow,n_melt,n_newslug,'// &
++            'melt_m3,slugin_m3,release_m3,swe_m3,transit_m3,max_nslug,n_stranded,stranded_m3,'// &
++            'stale_pnet_m3,stale_eruz_m3,subl_m3,n_nan_sd'
++      END IF
++      nsnow = 0; nstrand = 0; maxslug = 0; nnan = 0
++      swe = 0.0d0; transit = 0.0d0; strand = 0.0d0
++      DO iel = total_no_links + 1, total_no_elements
++         a = cellarea(iel)*1.0d-3
++         IF (SD(iel) > 0.0d0) nsnow = nsnow + 1
++         IF (SD(iel) /= SD(iel)) nnan = nnan + 1
++         swe = swe + SD(iel)*RHOSAR(iel)*a
++         w = 0.0d0
++         DO k = 1, NSMC(iel)
++            w = w + SMELT(k, iel)
++         END DO
++         transit = transit + w*a
++         maxslug = MAX(maxslug, NSMC(iel))
++         IF (SD(iel) <= 0.0d0 .AND. NSMC(iel) > 0) THEN
++            nstrand = nstrand + 1
++            strand = strand + w*a
++         END IF
++      END DO
++      WRITE (dg_unit, '(3(ES14.7,","),I1,",",3(I0,","),5(ES14.7,","),I0,",",I0,",",4(ES14.7,","),I0)') &
++         t_start, dt_h, dg_tsnow, MERGE(1, 0, dg_capbind), nsnow, dg_nmelt, dg_nslug, &
++         dg_melt, dg_slugin, dg_release, swe, transit, maxslug, nstrand, strand, &
++         dg_stale_pnet, dg_stale_eruz, dg_subl, nnan
++      dg_stale_pnet = 0.0d0; dg_stale_eruz = 0.0d0; dg_subl = 0.0d0
++      dg_melt = 0.0d0; dg_slugin = 0.0d0; dg_release = 0.0d0
++      dg_nmelt = 0; dg_nslug = 0
++   END SUBROUTINE snow_diag_step
++
++   !> SNOWEXP v2: reads SHETRAN_SNOWFIX_STALE once (1 = zero PNET, DRAIN and
++   !> ERUZ when the SMET path skips ET). Experimental build only.
++   SUBROUTINE snowexp_fix_init()
++      CHARACTER(LEN=16) :: buf
++      INTEGER :: ist, v
++      IF (dg_fix_init) RETURN
++      dg_fix_init = .TRUE.
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_SNOWFIX_STALE', buf, STATUS=ist)
++      IF (ist == 0) THEN
++         READ (buf, *) v
++         dg_fix_stale = v == 1
++      END IF
++      WRITE (*, '(A,L2)') 'SNOWEXP: fix stale SMET state = ', dg_fix_stale
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_SNOWFIX_UMIN', buf, STATUS=ist)   ! SNOWEXP v3
++      IF (ist == 0) READ (buf, *) dg_fix_umin
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_SNOWFIX_VAPOUR', buf, STATUS=ist)
++      IF (ist == 0) READ (buf, *) dg_fix_vapour
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_SNOWFIX_HOT', buf, STATUS=ist)
++      IF (ist == 0) THEN
++         READ (buf, *) v
++         dg_fix_hot = v == 1
++      END IF
++      WRITE (*, '(A,F6.2,A,I0,A,L2)') 'SNOWEXP: wind floor (m/s) = ', dg_fix_umin, &
++         ', vapour fix = ', dg_fix_vapour, ', early slug allocation = ', dg_fix_hot
++   END SUBROUTINE snowexp_fix_init
++
+ END MODULE SMmod
+--- a/src/driver/rest.f90
++++ b/src/driver/rest.f90
+@@ -35,7 +35,7 @@
+    USE AL_D, ONLY: flerrc, balanc, syerrc, cmerrc, nstep, carea, DTMET2, BHOTRD, &
+       BHOTTI, EPD, NM, PRD, NRAIN, DTMET3, PE, DTMET, MED, RN, OBSPE, &
+       U, TA, VPD, TMAX, VHT, TIMEUZ, SD, PALFA, BEXSM, PMAX, precip_m_per_s, NRAINC, &
+-      tah, tal, ista
++      tah, tal, ista, NMC   ! SNOWEXP NMC
+    USE ETmod, ONLY: MODECS, CSTCAP, RELCST, TIMCST, NCTCST, CSTCA1, MODEPL, RELPLA, TIMPLA, NCTPLA, &
+       PLAI1, MODECL, RELCLA, TIMCLA, NCTCLA, CLAI1, MODEVH, RELVHT, TIMVHT, NCTVHT, &
+       VHT1, BMETP, BMETAL, BMETDATES, MEASPE, del
+@@ -46,6 +46,7 @@
+    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, FID_logfile, ERR_STOP
+ 
+    USE OCmod2, ONLY: GETHRF
++   USE SMmod, ONLY: dg_tsnow, dg_capbind   ! SNOWEXP
+ 
+ !USE PERTURBATIONS, ONLY : GETSPACETIME1
+    IMPLICIT NONE
+@@ -1083,6 +1084,12 @@
+       INTEGER             :: I, IEL, IFLAG, IOS
+       DOUBLE PRECISION    :: TEND, TSNOW, TSOFT, UZTEST, PTOT(NRAIN)
+       LOGICAL             :: EXITT, SMFLAG
++      LOGICAL, SAVE       :: snowexp_init = .FALSE.           ! SNOWEXP
++      DOUBLE PRECISION, SAVE :: snowexp_cap = 0.5d0           ! SNOWEXP cap value (h); <= 0 disables
++      INTEGER, SAVE       :: snowexp_mode = 0                 ! SNOWEXP 0 stock test, 1 per element
++      CHARACTER(LEN=64)   :: snowexp_buf                      ! SNOWEXP
++      INTEGER             :: snowexp_ist                      ! SNOWEXP
++      DOUBLE PRECISION    :: snowexp_grow                     ! SNOWEXP
+       LOGICAL             :: PRDFIRST = .TRUE., PRDFIRST1 = .TRUE.
+       LOGICAL             :: EPDFIRST = .TRUE., EPDFIRST1 = .TRUE.
+       LOGICAL             :: TAHFIRST = .TRUE., TAHFIRST1 = .TRUE.
+@@ -1105,25 +1112,48 @@
+ 
+       IF (BSOFT .AND. NSTEP <= 102) TSOFT = TMAX*0.05d0*1.03d0**NSTEP
+ 
++      ! SNOWEXP: read the experiment settings once
++      IF (.NOT. snowexp_init) THEN
++         CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_SNOWCAP_H', snowexp_buf, STATUS=snowexp_ist)
++         IF (snowexp_ist == 0) READ (snowexp_buf, *) snowexp_cap
++         CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_SNOWCAP_MODE', snowexp_buf, STATUS=snowexp_ist)
++         IF (snowexp_ist == 0) READ (snowexp_buf, *) snowexp_mode
++         WRITE (*, '(A,F8.4,A,I0)') 'SNOWEXP: snow cap (h) = ', snowexp_cap, ', mode = ', snowexp_mode
++         snowexp_init = .TRUE.
++      END IF
++
+       ! CALCULATE REDUCED TIMESTEP FOR SNOWMELT
+       TSNOW = TMAX
+-      IF (BEXSM) THEN
+-         SMFLAG = .FALSE.
+-         DO I = 1, NM
+-            IF (TA(I) > 0.0d0) SMFLAG = .TRUE.
+-         END DO
++      IF (BEXSM .AND. snowexp_cap > 0.0d0) THEN
++         IF (snowexp_mode == 0) THEN
++            SMFLAG = .FALSE.
++            DO I = 1, NM
++               IF (TA(I) > 0.0d0) SMFLAG = .TRUE.
++            END DO
+ 
+-         IF (SMFLAG) THEN
+-            snowmelt_check: DO IEL = total_no_links + 1, total_no_elements
+-               IF (SD(IEL) > 0.0d0) THEN
+-                  TSNOW = 0.5d0
+-                  EXIT snowmelt_check
++            IF (SMFLAG) THEN
++               snowmelt_check: DO IEL = total_no_links + 1, total_no_elements
++                  IF (SD(IEL) > 0.0d0) THEN
++                     TSNOW = snowexp_cap
++                     EXIT snowmelt_check
++                  END IF
++               END DO snowmelt_check
++            END IF
++         ELSE
++            ! SNOWEXP mode 1: snow on the element AND its own met station above 0 C
++            snowmelt_check1: DO IEL = total_no_links + 1, total_no_elements
++               IF (SD(IEL) > 0.0d0 .AND. TA(NMC(IEL)) > 0.0d0) THEN
++                  TSNOW = snowexp_cap
++                  EXIT snowmelt_check1
+                END IF
+-            END DO snowmelt_check
++            END DO snowmelt_check1
+          END IF
+       END IF
+ 
+       ! SET TIMESTEP LENGTH
++      snowexp_grow = MIN(UZNEXT*(1.0d0 + PALFA), TSOFT)                   ! SNOWEXP
++      dg_tsnow = MIN(TSNOW, TMAX)                                           ! SNOWEXP
++      dg_capbind = TSNOW < snowexp_grow                                     ! SNOWEXP
+       UZNEXT = MIN(UZNEXT*(1.0d0 + PALFA), TSOFT, TSNOW)
+ 
+       ! SB 07072020 reduce timestep if there are errors 1024,1030,1060
+--- a/src/driver/run_sim.f90
++++ b/src/driver/run_sim.f90
+@@ -97,6 +97,8 @@
+       rlgprv, rlfprv, rwelin, rbhtim, wltime, rlhdum, rbhnxt, rlhtim, rlgdum, rlhnxt, rbftim, rlgtim, &
+       wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow
+    USE SMmod, ONLY: rhos, smelt, tmelt
++   USE SMmod, ONLY: snow_diag_step   ! SNOWEXP
++   USE AL_D, ONLY: bexsm   ! SNOWEXP
+    USE al_c, ONLY: qh, qvswli, vsthe, vspsi, qvsh, qvsv, qbkb, qbkf, esoila, eruz
+    USE ETmod, ONLY: rc, ra, cstcap, del, &
+       nctcst, nctvht, nctcla, nctpla !these here only for AD
+@@ -270,6 +272,7 @@
+          !         ET COMPONENT
+          !-----------------------------------
+          CALL ETSIM
++         IF (BEXSM) CALL snow_diag_step(UZNOW, UZNEXT)   ! SNOWEXP
+          !-----------------------------------
+          !         VSS COMPONENT
+          !-----------------------------------
+--- a/src/evapotranspiration/ETmod.f90
++++ b/src/evapotranspiration/ETmod.f90
+@@ -80,6 +80,7 @@
+    USE UTILSMOD, ONLY: DCOPY
+    USE SMmod, ONLY: SMIN, &
+                     smelt, tmelt !THESE NEEDED ONLY FOR AD
++   USE SMmod, ONLY: dg_sm_called, dg_stale_pnet, dg_stale_eruz, dg_fix_stale, snowexp_fix_init   ! SNOWEXP v2
+ !NEEDED ONLY FOR AD
+    USE SMmod, ONLY: rhos
+    USE OCMOD2, ONLY: GETHRF
+@@ -798,6 +799,8 @@
+       ! CHECK FOR SNOWMELT CALCULATIONS, & SOLVE ET IF NECESSARY.
+       ! NSMT IS AUTOMATICALLY SET TO 1 IF ET-CALCS FOR TEMP > 0 ARE NEEDED
+       NSMT = 0
++      CALL snowexp_fix_init()                                                  ! SNOWEXP v2
++      dg_sm_called = .FALSE.                                                   ! SNOWEXP v2
+       IF (BEXSM) CALL SMIN(IEL)
+ 
+       ! Modernized logic to eliminate GOTO 10
+@@ -806,6 +809,19 @@
+          IF (BEXSM) CALL SMIN(IEL)
+       END IF
+ 
++      ! SNOWEXP v2: SMET path (ET skipped). ERUZ keeps the last ET value of this
++      ! element; PNET/DRAIN keep the value of the last element that set them
++      IF (BEXSM .AND. NSMT == 0) THEN                                          ! SNOWEXP v2
++         IF (dg_fix_stale) THEN                                                ! SNOWEXP v2
++            ERUZ(IEL, :) = ZERO                                                ! SNOWEXP v2
++            DRAIN = ZERO                                                       ! SNOWEXP v2
++            IF (.NOT. dg_sm_called) PNET = ZERO                                ! SNOWEXP v2
++         END IF                                                                ! SNOWEXP v2
++         dg_stale_eruz = dg_stale_eruz + SUM(ERUZ(IEL, :))*cellarea(IEL)*DTUZ  ! SNOWEXP v2
++         IF (.NOT. dg_sm_called) dg_stale_pnet = dg_stale_pnet + &             ! SNOWEXP v2
++            PNET*1.0D-3*cellarea(IEL)*DTUZ                                     ! SNOWEXP v2
++      END IF                                                                   ! SNOWEXP v2
++
+       !-----Calculate potential evapotranspiration
+       PE = PE - EINT/DTUZ
+ 
+--- a/src/frame/FRmod.f90
++++ b/src/frame/FRmod.f90
+@@ -93,6 +93,7 @@
+                         RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
+ 
+    USE SMmod, ONLY: head, binsmp, ddf, rhos, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt
++   USE SMmod, ONLY: initialise_smmod, snowexp_fix_init, dg_fix_hot   ! SNOWEXP v3
+    USE ETmod, ONLY: BAR, BMETP, BINETP, BMETAL, BMETDATES, CSTCAP, CSTCA1, CK, CB, CLAI1, FET, &
+                     MEASPE, MODE, MODECS, MODEVH, MODEPL, MODECL, NCTCLA, NCTVHT, NCTCST, NF, NCTPLA, &
+                     PS1, PLAI1, RELPLA, RELCST, RA, RC, RCF, RELCLA, RELVHT, RTOP, TIMCST, TIMPLA, TIMVHT, TIMCLA, VHT1, &
+@@ -1354,6 +1355,8 @@
+       HOTIME = zero
+ 
+       IF (BHOTRD) THEN
++         CALL snowexp_fix_init()                          ! SNOWEXP v3
++         IF (dg_fix_hot) CALL initialise_smmod()          ! SNOWEXP v3 fix for issue 13
+ 
+          hotstart_read: DO
+             READ (HOT, *, IOSTAT=ios, IOMSG=emsg) atemp, HOTIME, UZNEXT, top_cell_no, atemp, &

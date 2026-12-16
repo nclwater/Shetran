@@ -1,0 +1,10 @@
+run,precip_mm,transpiration_mm,evap_total_mm,discharge_mm,aquifer_flow_mm,subsurface_change_mm,residual_end_mm,residual_absmax_mm,stale_pnet_mm,stale_eruz_mm,steps_with_stale_eruz,nse_discharge_vs_aire-cap-0.5,max_abs_dq_m3s
+col-stale-eruz,0,14.159,14.159,0,48.662,-37.041,71.544,71.544,0,71.2436,601,,
+col-stale-eruz-fix,0,14.159,14.159,0,11.811,-2.385,0.037,0.099,0,0,0,,
+col-stale-eruz-nosnow,0,85.179,85.179,0,48.564,-36.914,0.299,0.31,,,,,
+col-stale-pnet,24,0,0,0,-44.839,170.154,-192.506,192.506,216,0,0,,
+col-stale-pnet-fix,24,0,0,0,-8.706,12.85,0.931,1,0,0,0,,
+col-stale-pnet-nosnow,24,0,0,0,-9.336,13.92,0.915,1,,,,,
+aire-cap-0.5,1393.37,114.552,482.011,1223.58,73.616,-239.673,-7.146,14.666,0,0.85249,1021,,
+aire-fix-stale,1393.37,114.552,482.04,1224.29,73.616,-239.562,-7.997,15.313,0,0,0,0.999996,0.16484
+aire-nosnow,1393.37,115.031,491.002,1216.09,73.616,-240.333,-7.97,15.27,,,,,

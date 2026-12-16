@@ -1,0 +1,3 @@
+run,exit_code,slug_message,last_step_end_h,median_dt_in_rain_h,max_slugs
+rainonsnow-sd2000,0,False,72.1537,0.02,292
+rainonsnow-sd3000,255,True,32,0.02,400

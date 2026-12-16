@@ -1,0 +1,6 @@
+run,max_transit_at_mb_rows_mm,residual_jump_when_pack_gone_mm,transit_before_pack_gone_mm,max_abs_residual_mm,max_abs_residual_incl_transit_mm
+col200-t0.02,0.33696,-0.239,0.11232,0.773,0.771596
+col200-cap0.5,0.702,-0.828,0.702,0.825,0.7548
+col200-capoff-t2,2.808,-2.833,2.808,2.07,0.6226
+col1000-cap0.5,3.51,-0.702,0.702,3.246,1.7948
+col1000-capoff-t2,4.19808,-2.809,2.808,3.761,2.3406

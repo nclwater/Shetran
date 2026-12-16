@@ -1,0 +1,9 @@
+model,n_steps,sim_h,min_dt_h,p01_dt_h,median_dt_h,max_steps_in_travel_250mm,max_steps_in_travel_500mm,max_steps_in_travel_1000mm,max_steps_in_travel_2000mm,max_steps_in_travel_3000mm
+38014-100m-SurfaceErrors,12959,8760.18,0.00823,0.01102,1,26,39,55,74,87
+foston100m,2382,1440.93,0.00602,0.01031,0.80731,31,44,61,80,93
+dunsop,1894,1416.26,0.05,0.0777899,1,8,15,28,51,69
+Cobres,2128,1464.2,0.0496,0.05,1,9,19,44,117,171
+Slapton,792,720.637,0.05,0.0631744,1,8,15,28,51,68
+reservoir-ZQmodule-example,160987,67920.4,0.01953,0.03012,0.26309,21,47,103,236,392
+Aire_at_Kildwick_Bridge-simple,9056,8784.54,0.05,0.2765,1,8,15,28,51,68
+Aire_at_Kildwick_Bridge-AllOptions-withdates,14696,8804.31,0.07804,0.07805,0.37209,6,12,28,75,141

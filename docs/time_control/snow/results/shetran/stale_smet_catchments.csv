@@ -1,0 +1,5 @@
+catchment,steps,steps_with_stale_eruz,stale_eruz_mm,stale_pnet_mm,melt_mm,precip_mm,snow_max_mm,et_current_mm,et_fix_mm,et_nosnow_mm,discharge_current_mm,discharge_fix_mm,discharge_nosnow_mm,residual_end_current_mm,residual_end_fix_mm,residual_end_nosnow_mm,nse_q_fix_vs_current,max_abs_dq_m3s,peak_q_m3s
+Aire,14696,1021,0.85249,0,22.8948,1393.37,9.951,482.011,482.04,491.002,1223.58,1224.29,1216.09,-7.146,-7.997,-7.97,0.999996,0.16484,49.4841
+Aire -2 degC,14970,805,0.50122,0,127.274,1393.37,68.415,459.036,459.091,491.002,1243.04,1243.46,1216.09,-7.291,-7.804,-7.97,0.999999,0.0407,62.0686
+Aire -4 degC,15835,364,0.552938,0,272.034,1393.37,169.174,411.456,411.501,491.002,1283.55,1283.94,1216.09,-6.738,-7.297,-7.97,0.999998,0.11355,46.6638
+Slapton -6 degC,826,320,3.79543,0,6.94134,135.454,6.078,24.082,24.131,33.875,197.014,198.07,192.935,6.097,2.305,2.275,0.999499,0.00368,0.23522

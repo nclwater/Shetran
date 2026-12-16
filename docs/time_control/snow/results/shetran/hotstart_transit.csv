@@ -1,0 +1,4 @@
+case,write_exit_code,dump_time_h,nsmc_in_dump,read_exit_code,sigsegv,crash_in_frinit,normal_completion_message
+slugs,0,48.0501,4,-11,True,True,False
+"slugs, fix",0,48.0501,4,0,False,False,True
+noslugs,0,48.3151,0,0,False,False,True

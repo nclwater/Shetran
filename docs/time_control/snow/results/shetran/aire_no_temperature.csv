@@ -1,0 +1,4 @@
+run,n_steps,precip_mm,discharge_mm,evap_total_mm,snow_storage_end_mm,snow_storage_max_mm
+aire-cap-0.5,14696,1393.37,1223.58,482.011,0,9.951
+aire-noTA,14161,1393.37,582.288,1.796,1388.22,1388.22
+aire-nosnow,14161,1393.37,1216.09,491.002,0,0

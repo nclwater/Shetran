@@ -1,0 +1,6 @@
+run,restart_h,exit_code,sigsegv,normal_completion_message,max_abs_dq_vs_continuous_m3s,slugs_in_dump,slugs_in_records_read,nse_vs_continuous,peak_q_continuous_m3s
+aire-hot-read72,72,-11,True,False,,498,996,,
+aire-hot-read72-fix,72,0,False,True,0.82855,498,996,0.999796,49.4841
+aire-hot-read288,288,-11,True,False,,0,1755,,
+aire-hot-read288-fix,288,0,False,True,1.83997,0,1755,0.998002,49.4841
+aire-hot-read288-nosnow,288,0,False,True,1.76418,0,0,0.997823,47.1823

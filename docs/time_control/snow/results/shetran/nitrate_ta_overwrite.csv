@@ -1,0 +1,7 @@
+run,exit_code,n_steps,steps_capped_0.5,melt_mm,released_mm,swe_start_mm,swe_end_mm,discharge_mm
+bmetal-nomn,0,814,0,0,0,130.004,172.026,0
+bmetal-mn,0,1536,1458,0,0,130.004,172.004,0
+fullmet-nomn-dt1,0,814,0,0,0,130.004,192.026,0
+fullmet-mn-dt1,0,1400,778,166.312,191.91,130.004,0.094,0
+fullmet-nomn-dt24,0,814,0,0,0,130.004,192.026,0
+fullmet-mn-dt24,0,861,70,132.467,136.587,130.004,0.083,0

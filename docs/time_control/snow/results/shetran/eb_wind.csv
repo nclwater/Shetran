@@ -1,0 +1,5 @@
+run,exit_code,normal_completion_message,n_steps,first_nan_step_end_h,melt_mm,released_mm,precip_mm,swe_mb_start_mm,swe_mb_end_mm,max_nan_elements,discharge_mm,discharge_degree_day_mm,et_mm,residual_end_mm,nse_q_vs_degree_day
+eb-calm,0,True,190,2.03548,0,0,0,300,,,,,,,
+eb-bmetal-warm,0,True,1536,,18.2962,60.2453,42.004,60,41.704,,,,,,
+eb-bmetal-cold,0,True,814,0.05,0,0,42.026,,,,,,,,
+aire-eb-bmetal,0,True,14161,24.6154,0,0,1393.37,0,,498,1199.32,1223.58,486.931,,0.992031
