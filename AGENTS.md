@@ -1,0 +1,13 @@
+- Python: use the `shetran` conda/miniforge env or venv; otherwise any env whose name contains `shetran`. If not on PATH, search the standard install paths:
+  - *nix: `~/miniforge3`, `~/miniconda3`, `~/anaconda3`, `/opt/conda`, `.venv`
+  - Windows: `%USERPROFILE%\miniforge3`, `%USERPROFILE%\miniconda3`, `%USERPROFILE%\anaconda3`, `%ProgramData%\miniforge3`, `%ProgramData%\anaconda3`, `.venv\Scripts`
+- Responses: terse, technical; audience holds an engineering doctorate.
+- Fortran: follow `CODING.md`. Bring touched code up to standard, limited to the code actually changed (some routines are thousands of lines).
+- Build (executable in `build/release/bin/`):
+  - *nix: `./build.sh -c gfortran -t Release`
+  - Windows: `build.bat -t Release` (ifx only; sources oneAPI `setvars.bat` itself if `ifx` is not on PATH)
+- Test changes with the models in `examples/` where feasible (see `examples/README.md`). From `examples/`: `python check_results_consistency.py -l short` (default exe is the release build above).
+- Never regenerate `output_should/` (`setup_results_check.py`, `update_should_results.py`) unless told to. Exception: if it does not exist yet, create it first, from the unmodified code.
+- Compilers: develop with gfortran (stricter) where available. At the end of a change, also build and test with the other compiler if available:
+  - *nix: `./build.sh -c ifx --clean` (shared build dir; use `--clean` again when switching back).
+  - Windows: `build.bat` supports ifx only; gfortran check only via *nix/WSL.
