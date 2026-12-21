@@ -1,0 +1,10 @@
+SM01: snow print control
+      T
+SM03: ddf, rhos, tsin, nsd, msm
+2.0E-04 0.3000  -1.00      0      2
+SM05: zos, zds, zus
+0.001000.000002.00000
+SM06: imet
+      1
+SM07: uniform depth (mm of snow)
+  150.0

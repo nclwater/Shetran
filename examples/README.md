@@ -212,6 +212,23 @@ python check_timestep_findings.py --run
 python check_timestep_findings.py -f 11-hotstart-ocflag
 ```
 
+### `check_changes_findings.py`
+
+Same as `check_timestep_findings.py`, for the results-changing findings of
+`docs/code_analysis/_changes_results.md` (code reviews and the snow
+analysis). It reads the `compute/` outputs of the `change-*` models, the new
+`timestep-snow-*` models, and `Cobres1D`. Where a finding has no invariant
+(for example "two identical contaminants give the same result"), the check
+compares with the value measured for the current code. The models' Readmes
+give those values.
+
+Same CLI options (`-f`, `--run`, `--shetran-exe`). Examples:
+
+```bash
+python check_changes_findings.py --run
+python check_changes_findings.py -f cm-history -f zq-derivative
+```
+
 ## Timestep-Control Examples
 
 The `timestep-*` models each reproduce one finding of
@@ -236,6 +253,49 @@ The restart models use a hot file that is committed in their `model/`
 directory. It holds one dump record taken from the corresponding continuous
 model's `compute/` output; the continuous model's `Readme.md` shows how to
 regenerate it.
+
+
+## Results-Changing Findings Examples
+
+The `change-*` models and the snow models below each reproduce one finding
+of `docs/code_analysis/_changes_results.md`. They are small (≤ 112 kB of
+input, ≤ 30 s run time each) and are in the `short` list. Each has a
+`Readme.md` with the exact changes from its base model and the expected
+signature, with and without the fix.
+
+| Model | Base | Finding | Expected exit code |
+|:------|:-----|:--------|:-------------------|
+| `timestep-snow-stale-eruz` | `timestep-snow-ta-warm` | F9: root extraction continues on cold days, residual 71.6 mm | 0 |
+| `timestep-snow-stale-pnet` | `timestep-snow-ta-warm` | F9: net rain continues on cold days, residual −193.5 mm | 0 |
+| `timestep-snow-et-snowfree` | `timestep-snow-ta-warm` | D7: no ET at −2 °C on snow-free ground | 0 |
+| `timestep-snow-eb-thin-1h` | `timestep-snow-ta-warm` | F3: thin-pack melt depends on the step (with `-002h`) | 0 |
+| `timestep-snow-eb-thin-002h` | `timestep-snow-ta-warm` | F3: as above, `TMAX` 0.02 h | 0 |
+| `timestep-snow-eb-calm` | `timestep-snow-ta-warm` | F10: calm hour gives a NaN pack | 0 |
+| `timestep-snow-eb-bmetal` | `timestep-snow-ta-cold` | F10: energy budget in `BMETAL` mode, NaN pack | 0 |
+| `timestep-snow-eb-vapour` | `timestep-snow-ta-warm` | F12/F4: vapour flux units, sublimation | 0 |
+| `timestep-snow-eb-condensation` | `timestep-snow-ta-warm` | smmod C6: condensation mass dropped (with F12) | 0 |
+| `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2: pack melts at −7.5 °C in full-met mode | 0 |
+| `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 255 |
+| `timestep-snow-hotstart-write` | `timestep-snow-ta-warm` | F11: reference, writes the hot file | 0 |
+| `timestep-snow-hotstart-transit` | `timestep-snow-ta-warm` | F11: restart with water in transit crashes | −11 |
+| `change-cm-history` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.3: two identical contaminants differ | 0 |
+| `change-cm-freundlich` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.14: wrong `FCPSW1` index | 0 |
+| `change-cm-freundlich-nan` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | N1: Freundlich exponent < 1 gives NaN | 0 |
+| `change-sy-boundary` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1: boundary sediment inflow ignored | 0 |
+| `change-sy-boundary-zero` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1: reference, zero inflow | 0 |
+| `change-et-no-roots` | `Cobres1D` | ETmod C2: soil evaporation stale without roots | 0 |
+| `change-met-vegetation` | `Slapton-1D-1year-nitrate` | rest 1.7: vegetation tables ignored in full-met mode | 0 |
+| `change-met-bad-record` | `Slapton-1D-1year-nitrate` | rest 1.4: unreadable MED record accepted | 0 |
+| `change-met-bad-record-ref` | `Slapton-1D-1year-nitrate` | rest 1.4: reference | 0 |
+| `change-met-date-gap` | `Cobres1D` | rest 1.5: dates ignored, a gap shifts the series | 0 |
+| `change-met-blank-line` | `Cobres1D` | rest 1.6: blank last line is fatal error 4820 | 1 |
+| `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6: constant ZQ derivative | 0 |
+| `change-zq-interpolation` | `reservoir-ZQmodule-example` | ZQ table used without interpolation | 0 |
+| `change-zq-above-table` | `reservoir-ZQmodule-example` | N2: level above the table gives −999 m³/s; obs. 2 | 0 |
+
+The hot file of `timestep-snow-hotstart-transit` is committed in its
+`model/` directory. It comes from `timestep-snow-hotstart-write`
+(`compute/hot.txt`).
 
 ## Model Selection Lists
 

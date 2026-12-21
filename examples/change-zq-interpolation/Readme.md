@@ -1,0 +1,26 @@
+# Code review finding: reservoir outflow: no interpolation in the ZQ table
+
+Covers A6 in `docs/code_analysis/analysis_ocmod2.md` and the notes in
+`docs/code_analysis/_changes_results.md`. Check it with
+`check_changes_findings.py`.
+
+The ZQ table is used as a step function. With coarse rows this matters.
+
+Base model: `reservoir-ZQmodule-example`.
+
+## Changes from the base
+
+| File | Change |
+|:-----|:-------|
+| `input_cockeratscalehill-500m_customZQs.txt` | Every 500th row (500 mm between rows) |
+| `input_cockeratscalehill-500m_frd_hollow.txt` FR20 | `TMAX` 1 → 0.1 h, so that the derivative (`change-zq-derivative`) does not mask the effect |
+| `input_cockeratscalehill-500m_frd_hollow.txt` FR6 | End time → 2010-01-21 (480 h) |
+| `timeseries-P.csv`, `timeseries-PE.csv` | Cut to the simulated period |
+| `temporary.txt` | Removed (not used) |
+
+## Expected signature
+
+* Cumulative discharge at 480 h: 0.556 mm. With linear interpolation 0.492 mm,
+  with interpolation and the correct slope 0.458 mm.
+
+The run finishes normally (exit code 0).
