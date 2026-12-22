@@ -391,12 +391,21 @@ are:
 |:-------|:-----|:-----|
 | `OCSIM` after `OCFIX` | 1029 `QMAX` exceeded (`OCmod.f90:2426`) | Fatal, so irrelevant |
 | `SYMAIN` → `SYERR3` | `ALCHK`/`ALCHKI` diagnostics and 2003 (`SYmod.f90:2664`) | Every `ISSYOK` steps, and only if a time-varying input check fails (`SYmod.f90:3451-3458`) |
+| `SYMAIN` → `SYREAD` | Warning 2011, SY data file version mismatch (`SYmod.f90:4108`); warning 2, unexpected section header (`mod_load_filedata.f90:1180`) | Once, on the first active sediment step (`SYmod.f90:3414`) |
+| `INCM` → `CMRD` | Warning 2 (`mod_load_filedata.f90:1480`, `:1571`, `:1684`, `:1776`) | Once, on the first active contaminant step (`FRmod.f90:4414`) |
+| `CMSIM` → MN | Warning 2 (same places and `:1180`) | When nitrate input is read: in `MNINITIALISE` (`CMmod.f90:688`), on the first `MNRED2` call and at every fertiliser addition (`MNmod.f90:3403`) |
 | `CMSIM` → MN | Warnings 3015–3018 (`MNmod.f90:330`, `:3164`, `:3310`, `:3598`) | Convergence or limit failures inside the nitrate component |
 | Output (`BALWAT`, `FRMB`, `FRRESP`, `FROUTPUT`, hotstart dump) | Only `errstat_*` I/O failures | Fatal, so irrelevant |
 | Next `TMSTEP`, lines 1101–1128 | – | **No calls**. `METIN` is called only after line 1130 |
 
-So a reduction can only be lost in runs with sediment or nitrate enabled,
-and only when those components raise a diagnostic in the same step.
+Sediment, contaminant and nitrate input is read inside the main loop, after
+`OCFIX`, which is why warnings 2 and 2011 belong in this list. The other input
+checks of these components (`SYERR0`–`SYERR2`, `MNERR0`–`MNERR4`) end in a fatal
+error.
+
+So a reduction can only be lost in runs with sediment, contaminants or nitrate
+enabled, and only when those components raise a nonfatal diagnostic in the same
+step.
 
 ## 6. What each component does with the step
 
@@ -461,8 +470,9 @@ substantially corrected compared with `e7fb064`.
 1. **A request to reduce the step can be lost.** Every
    `RAISE_ERROR` clears both flags (section 5), so any diagnostic raised after
    `OCFIX` in the same step cancels the pending reduction. In the current code
-   that can only come from the sediment input checks (`SYERR3`) or the nitrate
-   warnings 3015–3018. Nothing in `TMSTEP` before line 1130 can raise an
+   that can only come from the sediment input checks (`SYERR3`), the nitrate
+   warnings 3015–3018, or warnings 2 and 2011 while sediment, contaminant or
+   nitrate input is read. Nothing in `TMSTEP` before line 1130 can raise an
    error. This is documented in `sglobal.f90:51-56`.
 2. **The worse OC outcome gets the milder cut.** If `OCFIX` fails to converge
    (1060), the step is cut ÷10. If it converges but created depth (1024/1030),
@@ -679,7 +689,7 @@ document, or for the new observations 14 (missing FR20 range checks), 15
 | 5, OC row | "One implicit step" | A single **linearised** implicit solve with no iteration | `OCmod.f90:2232-2357` |
 | 5, `QMAX` row | "any channel face flow" | Only if `QMAX > 0`; only channel links | `OCmod.f90:2413-2427` |
 | 5, Output row | "`FROUTPUT` splits steps at hour boundaries" | At regular `TOUTPUT` intervals, which are not necessarily hourly | `FRmod.f90:2642-2652` |
-| 7.1 | Flags can be cleared by "the next step's `TMSTEP`/`METIN` before line 1130" | `TMSTEP` makes no calls before line 1130, and `METIN` is called after it. Realistic sources are `SYERR3` and the MN warnings 3015–3018 | `rest.f90:1101-1137`, `:1354`, `:1386` |
+| 7.1 | Flags can be cleared by "the next step's `TMSTEP`/`METIN` before line 1130" | `TMSTEP` makes no calls before line 1130, and `METIN` is called after it. Realistic sources are `SYERR3`, the MN warnings 3015–3018, and the input warnings 2 and 2011 (section 5) | `rest.f90:1101-1137`, `:1354`, `:1386` |
 | 7.8 | "capped at 1000 messages" | Correct, and the cap applies to each of 1036 and 1039 separately | `VSmod.f90:1176`, `:4567` |
 | 1, `UZNOW`/`OCNOW` | "Advanced by `UZNEXT`" | Only `UZNOW` is advanced. `OCNOW` is copied from it; `TIMEUZ` is advanced separately in `ETSIM` | `run_sim.f90:277`, `:296`; `ETmod.f90:932` |
 | – | Not covered | Hotstart effects (section 8), dead `UZVAL`, missing FR20 range checks, slug limit, header inaccuracies (observations 9–16) | – |
