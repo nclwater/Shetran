@@ -248,7 +248,7 @@ value left by the **previous** step:
 | Full met (`BMETAL=.FALSE.`) | Value from the last `MED` record read, which is the record covering the end of the previous step | `rest.f90:877`, `:928` |
 | Separate files (`BMETAL=.TRUE.`) with max/min temperature files (`ISTA`) | `(TAHIGH+TALOW)/2` from the PE-interval record covering the end of the previous step | `rest.f90:850` |
 | Separate files without `ISTA` | **Never read from data.** Set from local arrays that are never assigned (observation 12) | `rest.f90:576`, `:850` |
-| Any mode with the nitrate component active | `TA(1:NV)` overwritten with 10 °C by MN at every contaminant step (observation 13) | `src/nitrate/MNmod.f90:663`, `:840` |
+| Any mode with the nitrate component active | 10 °C at least at station 1: MN sets `TA(1:NV)` at every contaminant step (`NV` = number of vegetation types), so the test always passes (observation 13) | `src/nitrate/MNmod.f90:663`, `:840` |
 
 ### 4.3 Growth limit and combination
 
@@ -537,15 +537,66 @@ substantially corrected compared with `e7fb064`.
     with a constant −7.5 °C: no step is capped and no snow melts.
 13. **The nitrate component overwrites `TA` with 10 °C.** `MNCONT` sets
     `TA(1:NV) = 10` at every contaminant step (`MNmod.f90:838-841`; also in
-    `MNINITIALISE`, `:663`), using the global `TA` from `CMSIM`
-    (`CMmod.f90:655`). The next `TMSTEP` snow test (4.2) runs before `METIN`
-    refreshes `TA`, so with MN active the snow cap triggers whenever there is
-    any snow, whatever the real temperature. In full-met mode the overwritten
-    value persists until the next `MED` record. The loop also runs over the
-    number of vegetation types `NV`, while `TA` is indexed by met station
-    (`1:NM`). Confirmed by a run (section 11). With a constant −7.5 °C,
+    `MNINITIALISE`, `:663`, where no MN code reads it). The array is the
+    global, station-indexed `TA` that `CMSIM` passes in (`CMmod.f90:655`).
+    MN itself reads only `TA(1)` (`MNTEMP`, `:5065`). Consequences:
+    * the next `TMSTEP` snow test (4.2) runs before `METIN` refreshes `TA`,
+      so with MN active the snow cap triggers whenever there is any snow,
+      whatever the real temperature;
+    * in full-met mode the overwritten value persists until the next `MED`
+      record, so the snow model itself runs at 10 °C (`METIN(2)` returns at
+      `rest.f90:865`). In `BMETAL` mode only the cap test is affected;
+    * the overwrite has no other reader. Without the snow component it has
+      no effect outside MN.
+
+    **The `NV` bound.** The loop runs over the vegetation types `NV`
+    (`AL_C`), while `TA` is indexed by met station (`1:NM`). The bound is
+    not a separate slip. It fills the dummy as declared, `TA(NV)`
+    (`MNmod.f90:627`, `:824`), and the MN interface specification lists `TA(NV)`
+    as an input (`docs/module_docs/Nitrate Component MNmod.md:63`). The
+    likely origin is SHETRAN's shared capacity: `TA` is sized `NVEE`, which
+    covers vegetation types *and* met/rain stations (`sglobal.f90:125`,
+    `FRmod.f90:5374`). MN checks `NV ≤ NVEE` (error 3026, `MNmod.f90:1366`)
+    and has no `NM` in its argument list. Nothing in SHETRAN gives a
+    temperature per vegetation type. MN treats air temperature as one
+    catchment-wide scalar (one `SAVE`d soil profile for all elements).
+    Effect of the bound alone:
+    * on the cap: none. `NV ≥ 1` is checked (error 3030, `:1394`), so
+      `TA(1) = 10 > 0` always sets `SMFLAG`;
+    * on MN: none (`TA(1)` only);
+    * on the snow model in full-met mode: with `NV ≥ NM` every station is set
+      to 10 °C. With `NV < NM` only stations `1..NV` are, so the elements
+      that melt at 10 °C depend on station numbering. Entries `NM+1..NV` are
+      written but never read; they lie within `NVEE`, so there is no overrun.
+
+    The `NV < NM` case is untested: the nitrate examples have `NM = 1`.
+    The examples with `NV < NM` (`NM`/`NV`:
+    `Aire_at_Kildwick_Bridge-AllOptions-withdates` 24/7, `foston100m` 9/7)
+    use `BMETAL` mode, where the bound has no effect.
+
+    **Provenance.** The loop is marked `temp code (sb 1/3/01)` in the
+    original source (`2ead33d`). Birkinshaw and Ewen (2000) drive the soil
+    temperature from air temperature data, so the 10 °C was a stopgap. It is
+    not the design. A plausible reason is that `BMETAL` mode had no air
+    temperature before the TAH/TAL files (CHANGELOG `130215`). This cannot
+    be confirmed from the source. `TA = 10` gives a surface boundary of
+    10 + 2 = 12 °C, equal to the initial profile (`MNmod.f90:5057`). The soil
+    therefore stays at 12 °C throughout, and the MN temperature factors
+    (`:1082`, `:1246`) are constant. The side effect on the global `TA`
+    became reachable when MN was coupled through `USE AL_D, ONLY: TA` in
+    v4.5.3 (CHANGELOG `071025`). Neither Slapton nitrate example runs the
+    snow component, so the tests could not show it.
+
+    Confirmed by runs (section 11). With a constant −7.5 °C in `BMETAL` mode,
     1458 of 1536 steps are capped at 0.5 h with MN on; without MN, 0 of 814
-    are. No snow melts in either run.
+    are. No snow melts in either run. In full-met mode with daily `MED`
+    records (`timestep-snow-nitrate-fullmet`), the 130 mm pack melts at
+    −7.5 °C (`snow/analysis.md`, issue 2).
+
+    What the fixed 12 °C soil does to MN itself (temperature input has no
+    effect; with a real temperature, monthly rates change by −90 to +75 %),
+    what `Z2` does in `MNTEMP`, and the other MN assumptions are in
+    [`mn/analysis.md`](mn/analysis.md) and [`mn/proposal.md`](mn/proposal.md).
 14. **FR20 values are not range-checked** (`FRmod.f90:5453-5463`).
     `PMAX ≤ 0` turns the first rain into `UZNEXT ≤ 0` and fatal error 1025.
     `PALFA = 0` stops the step from ever growing after a cut (or after the
@@ -583,6 +634,11 @@ These cannot be resolved from the source alone:
    `docs/problems/`?
 4. **The `e7fb064` document and SVG.** Should they be corrected to match this
    file, or replaced by it?
+5. **Observation 13 (MN temperature).** Was the 2001 10 °C a stand-in for a
+   mean air temperature, or chosen so that the soil profile stays at 12 °C?
+   Did the v4.2 coupling also pass the global `TA`? The v4.2 source is not in
+   the repository. Further questions for the MN author are listed at the end
+   of [`mn/proposal.md`](mn/proposal.md).
 
 ## 11. Example models
 

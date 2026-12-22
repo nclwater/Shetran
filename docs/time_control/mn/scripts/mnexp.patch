@@ -1,0 +1,137 @@
+--- a/src/nitrate/MNmod.f90
++++ b/src/nitrate/MNmod.f90
+@@ -156,6 +156,14 @@
+    LOGICAL :: MN_INITIALISED = .FALSE.
+    INTEGER :: MN_ALLOCATED_NEL = 0, MN_ALLOCATED_NCETOP = 0
+ 
++   ! MNEXP: experimental switches read from the environment (not for production).
++   ! SHETRAN_MN_TA   = 0: TA overwritten with 10 degC (current code); 1: TA left as read.
++   ! SHETRAN_MN_FERT = 0: event test UZNOW + DTUZ > event (current); 1: UZNOW > event.
++   INTEGER :: MNEXP_TA = 0
++   INTEGER :: MNEXP_FERT = 0
++   INTEGER :: MNEXP_DIAG = -1
++   LOGICAL :: MNEXP_DIAG_ON = .FALSE.
++
+ CONTAINS
+ 
+ !> @brief Updates dissolved ammonium concentration for all active soil cells.
+@@ -596,6 +604,7 @@
+ 
+       MN_ALLOCATED_NEL = NEL
+       MN_ALLOCATED_NCETOP = NCETOP
++      CALL MNEXP_NANFILL()
+    END SUBROUTINE MNALLOCATE
+ 
+ !> @brief Performs the explicit one-time setup for the mineral-nitrogen component.
+@@ -659,8 +668,9 @@
+       IF (MN_INITIALISED) CALL RAISE_ERROR(ERRLVL_fatal, 3002, MNPR, 0, 0, &
+          'MNINITIALISE was called more than once')
+ 
++      CALL MNEXP_INIT()
+       CALL MNALLOCATE(NEL, NCETOP)
+-      TA(1:NV) = 10.0D0
++      IF (MNEXP_TA == 0) TA(1:NV) = 10.0D0
+       CALL MNPLANTINITIALISE(MNPL, MNOUTPL, NEL, NLF, NV, NVC, RHOPL, DELONE, DXQQ, DYQQ, PLAI, CLAI)
+ 
+       ALLOCATE (CELEM(NELEE), STAT=ios, ERRMSG=emsg)
+@@ -836,9 +846,11 @@
+          'MNCONT called before MNINITIALISE')
+ 
+       ! Retained MN behaviour: use a fixed 10 deg C temperature input.
+-      DO I = 1, NV
+-         TA(I) = 10.0D0
+-      END DO
++      IF (MNEXP_TA == 0) THEN
++         DO I = 1, NV
++            TA(I) = 10.0D0
++         END DO
++      END IF
+ 
+       CALL MNPLANT(NCETOP, NEL, NLF, NV, NCOLMB, NRD, RHOPL, DELONE, DXQQ, DYQQ, DELTAZ, RDF, DTUZ, UZNOW, CLAI)
+ 
+@@ -3452,6 +3464,25 @@
+       CALL MNNIT(LLEE, MN_CONFIG%NBOTCE, NCETOP, NEL, NELEE, NLF, NCOLMB, D0, MN_CONFIG%KPLNIT, MN_CONFIG%KUNIT, MN_CONFIG%MNCREF, &
+          Z2, DTUZ, VSTHE, VSTHEO, MN_CONFIG%ISBOTC, SSS1, SSS2)
+ 
++      ! MNEXP: one diagnostic line per MN step for the first land element
++      IF (MNEXP_DIAG_ON) THEN
++         ASSOCIATE (E => NLF + 1, B => NCOLMB(NLF + 1))
++            WRITE (MNEXP_DIAG, '(F14.6,",",F12.3,3(",",F10.4),2(",",L1),11(",",ES14.6))') &
++               UZNOW, DTUZ, TA(1), TEMP(E, NCETOP), TEMP(E, B), ISADDN, ISADDC, &
++               SUM(NANIT(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(NAAMM(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(MINER(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM((IMAMM(E, B:NCETOP) + IMNIT(E, B:NCETOP))*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(NTRF(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(DENIT(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM((PLAMM(E, B:NCETOP) + PLNIT(E, B:NCETOP))*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(VOL(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(CDORT(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               SUM(PLUP(E, B:NCETOP)*DELTAZ(B:NCETOP, E))*DTUZ, &
++               EMT(E, NCETOP)
++         END ASSOCIATE
++      END IF
++
+       ! * extra output that may be required that is printed in this subroutine
+       CALL MNOUT(MNOUT1, MNOUT2, MN_CONFIG%NBOTCE, NCETOP, NEL, NLF, NS, NCOLMB, NLYR, NLYRBT, NTSOIL, MN_CONFIG%CNRHUM, &
+          MN_CONFIG%GNN, MN_CONFIG%MNCREF, DELTAZ, MN_CONFIG%KDDSOL, PPHI, DTUZ, UZNOW, DXQQ, DYQQ, MN_WORK%CNRALT, &
+@@ -4900,7 +4931,8 @@
+ 
+       ! 2. read nitrogen data file if fertilization occurs in this timestep
+       ! -------------------------------------------------------------------
+-      IF ((UZNOW + DTUZ/3.6D3) > INTIMN) THEN
++      IF (((MNEXP_FERT == 0) .AND. ((UZNOW + DTUZ/3.6D3) > INTIMN)) .OR. &
++          ((MNEXP_FERT == 1) .AND. (UZNOW > INTIMN))) THEN
+          ISADDN = .TRUE.
+ 
+          ! * total nitrogen fertilizer in each element (kg n m-2)
+@@ -4925,7 +4957,8 @@
+ 
+       ! 3. read carbon data file if fertilization occurs in this timestep
+       ! -----------------------------------------------------------------
+-      IF ((UZNOW + DTUZ/3.6D3) > INTIMC) THEN
++      IF (((MNEXP_FERT == 0) .AND. ((UZNOW + DTUZ/3.6D3) > INTIMC)) .OR. &
++          ((MNEXP_FERT == 1) .AND. (UZNOW > INTIMC))) THEN
+          ISADDC = .TRUE.
+ 
+          ! * total carbon fertilizer in each element (kg n m-2)
+@@ -5136,4 +5169,39 @@
+ 
+    END SUBROUTINE MNTEMP
+ 
++   SUBROUTINE MNEXP_NANFILL()
++      ! SHETRAN_MN_NANINIT = 1: fill every real MN work array with NaN after allocation,
++      ! so that any read before the first assignment shows up in the outputs.
++      USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_VALUE, IEEE_QUIET_NAN
++      CHARACTER(LEN=32) :: val
++      INTEGER :: ln, st, inan
++      DOUBLE PRECISION :: xnan
++      inan = 0
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_MN_NANINIT', val, ln, st)
++      IF (st == 0 .AND. ln > 0) READ (val, *) inan
++      IF (inan /= 1) RETURN
++      xnan = IEEE_VALUE(xnan, IEEE_QUIET_NAN)
++      cahum = xnan; calit = xnan; caman = xnan; cdort = xnan; chum = xnan; chum1 = xnan
++      clit = xnan; clit1 = xnan; cman = xnan; cman1 = xnan; denit = xnan; dummy4 = xnan
++      dummy6 = xnan; edeth = xnan; emph = xnan; emt = xnan; enph = xnan; ent = xnan
++      gam = xnan; gamtmp = xnan; imamm = xnan; imdiff = xnan; imnit = xnan; kd1 = xnan
++      kd2 = xnan; khum = xnan; klit = xnan; kman = xnan; knit = xnan; kvol = xnan
++      miner = xnan; naamm = xnan; namm = xnan; namm1 = xnan; nanit = xnan; ndnit = xnan
++      ndsnt = xnan; nlit = xnan; nlit1 = xnan; nman = xnan; nman1 = xnan; ntrf = xnan
++      plamm = xnan; plnit = xnan; plup = xnan; pphi = xnan; snit = xnan; temp = xnan
++      vol = xnan
++   END SUBROUTINE MNEXP_NANFILL
++
++   SUBROUTINE MNEXP_INIT()
++      CHARACTER(LEN=32) :: val
++      INTEGER :: ln, st
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_MN_TA', val, ln, st)
++      IF (st == 0 .AND. ln > 0) READ (val, *) MNEXP_TA
++      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_MN_FERT', val, ln, st)
++      IF (st == 0 .AND. ln > 0) READ (val, *) MNEXP_FERT
++      OPEN (NEWUNIT=MNEXP_DIAG, FILE='mn_diag.csv', STATUS='REPLACE', ACTION='WRITE')
++      MNEXP_DIAG_ON = .TRUE.
++      WRITE (MNEXP_DIAG, '(A)') 'uznow_h,dtuz_s,ta1_c,temp_top_c,temp_bot_c,isaddn,isaddc,nanit,naamm,miner,immob,nitrif,denit,plupt,volat,co2,plpot,emt_top'
++   END SUBROUTINE MNEXP_INIT
++
+ END MODULE MNmod

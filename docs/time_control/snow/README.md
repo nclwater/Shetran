@@ -13,6 +13,7 @@ all of them.
 | [`analysis.md`](analysis.md) | Method, the fourteen issues with mechanism, measurements and severity, comparison with the code reviews in `docs/code_analysis/`, side observations, how to reproduce |
 | [`proposal.md`](proposal.md) | Fixes F1–F13 in four stages, tests, order, decisions needed |
 | [`history.md`](history.md) | When each issue entered the code (git history) |
+| [`slug_approaches.md`](slug_approaches.md) | Meltwater routing through the pack: field evidence, the approaches of other snow models and of land surface models (Noah-MP, CLM, JULES, ISBA-ES, ECLand, VIC, CLASS, SUMMA), delay line against linear reservoir (D3) |
 | `scripts/` | Python port of the snow routine, SHETRAN experiment driver, analysis, and the patch for the experimental build |
 | `results/port/` | Tables from the Python port (P1–P10) |
 | `results/shetran/` | Tables from 75 SHETRAN runs (Aire and Slapton catchments, 1-D columns) |

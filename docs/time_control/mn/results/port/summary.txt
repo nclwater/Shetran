@@ -1,0 +1,8 @@
+# MNTEMP port experiments (Aire daily (TAH+TAL)/2, station 1, 1980-2001, hourly steps)
+T0 max |T-12| after 10000 h at TA=10: 0.000e+00 degC
+
+T1: see T1_soil_temperature.csv
+T2: see T2_diffusivity.csv
+T3: see T3_station_spread.csv
+T4: see T4_monthly_factors.csv
+T5: see T5_grid_resolution.csv (D_eff = 8.00e-07 m2/s)

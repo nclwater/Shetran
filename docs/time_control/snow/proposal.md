@@ -34,7 +34,7 @@ Nothing in `src/` has been changed.
 | Fix | Issues | Change | Results change for | Depends on |
 |:----|:-------|:-------|:-------------------|:-----------|
 | F1 | 1 | Keep TAH/TAL and PE values between calls; fatal input error for snow without temperature in `BMETAL` mode | Only models that are misconfigured today (they now stop at input) | – |
-| F2 | 2 | MN uses its own 10 °C array, not the global `TA` | Snow + MN models; large in full-met mode | – |
+| F2 | 2 | MN uses its own 10 °C scalar, not the global `TA` | Snow + MN models; large in full-met mode | – |
 | F3 | 3 | The thin-pack limiter may limit a heat loss but never turn it into a gain | Energy-budget models with packs ≤ 100 mm | – |
 | F4 | 6, 14 | Count water in transit as snow storage in the mass balance; report snow evaporation | Mass-balance output only | – (adapt after F7) |
 | F5 | 10 | Release all slugs when the pack disappears; remove released slugs by flag, not by position | None in practice | – (built into F7) |
@@ -68,16 +68,37 @@ Nothing in `src/` has been changed.
 
 ### F2: nitrate must not write the global `TA` (issue 2)
 
-* `MNINITIALISE`/`MNCONT` fill a local or MN-module array `TA_MN(1:NV) = 10`
-  and pass it to `MNMAIN`/`MNTEMP` instead of `TA` (`MNmod.f90:663`,
-  `:838-841`). This keeps MN's results unchanged. It removes the side effect
-  on snow (and on ET in full-met mode) and the mix of the `NV` index with
-  station-indexed `TA`.
-* Example: `timestep-snow-ta-cold-nitrate` then has 0 capped steps, as
-  `-ta-cold` does. A new full-met snow + MN example (as `fullmet-mn-dt24` in
-  this analysis) must keep its pack.
+* MN reads only `TA(1)` (`MNTEMP`, `MNmod.f90:5065`). Its `TA(NV)` dummy is
+  an artefact: `NV` is the number of vegetation types, `TA` is indexed by met
+  station, and the extent most likely comes from the shared `NVEE` capacity
+  (`overview_current.md`, observation 13). The fix therefore removes the
+  array rather than copying it:
+  * a scalar air temperature in `MNMAIN`/`MNTEMP`, set to 10 °C in MN
+    (module parameter or MN-module variable);
+  * `TA` removed from the `MNINITIALISE`/`MNCONT` argument lists and from the
+    `USE AL_D, ONLY: TA` in `CMSIM` (`CMmod.f90:655`, `:691`, `:696`);
+  * the writes at `MNmod.f90:663` and `:838-841` deleted.
+* This keeps MN's results unchanged. It removes the side effect on the snow
+  cap and, in full-met mode, on the snow model and the snow/frozen ET switch
+  (`SMmod.f90:739`).
+* Correct the MN comments that call `NV` "vegetation/meteorological entries"
+  (`MNmod.f90:744`, `:786`, `:3353`, `:3372`, `:5034`).
+* Examples:
+  * `timestep-snow-ta-cold-nitrate` then has 0 capped steps, as `-ta-cold`
+    does;
+  * `timestep-snow-nitrate-fullmet` keeps its pack (192.0 mm water
+    equivalent at the end instead of 0.08 mm).
 * Whether MN should use the real air temperature is a separate decision
-  (D2).
+  (D2). If it should, the scalar needs a defined source and a guard:
+  * which station to use (station 1, an area-weighted mean, or per element
+    through `NMC` with one soil profile per station);
+  * a guard against `BMETAL` mode without TAH/TAL files (issue 1). Without
+    one, MN would get 0 °C or undefined values, giving a 2 °C soil surface;
+  * a note that results change: MN currently runs at a constant 12 °C soil
+    temperature, because 10 + 2 °C equals the initial profile.
+
+  This fix is N6 in [`../mn/proposal.md`](../mn/proposal.md); the real
+  temperature is N8 there (decision DM1), with the measured effect on MN.
 
 ### F3: energy-budget thin-pack limiter (issue 3)
 
@@ -413,7 +434,7 @@ show the expected signatures before the real fixes are written.
 | # | Question | Recommendation |
 |:--|:---------|:---------------|
 | D1 | Snow without temperature input in `BMETAL` mode: fatal error or warning plus fallback? | Fatal error |
-| D2 | MN temperature: keep MN's fixed 10 °C internally, or let MN use the real air temperature? | Keep 10 °C internally (no change to MN results); decide the physics separately |
+| D2 | MN temperature: keep MN's fixed 10 °C internally, or let MN use the real air temperature? | Keep 10 °C internally (no change to MN results); decide the physics separately (`../mn/proposal.md`, DM1) |
 | D3 | Routing: delay line (keeps the pure-delay concept) or linear reservoir (simpler, changes the response shape)? | Delay line |
 | D4 | Snow cap: replace with the per-element water-input limit (F8), or keep a cap that is configurable and tested per element (F8′)? | F8′ now (cheap), F8 together with the general time-control rework |
 | D5 | Thin-pack limiter when the air is warmer than the pack: no cooling (minimal fix) or full radiative cooling? | Minimal fix now; a snow-physics review later |

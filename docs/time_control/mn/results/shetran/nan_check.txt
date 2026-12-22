@@ -1,0 +1,4 @@
+# base-nan: every real MN work array = NaN after ALLOCATE
+HDF5 datasets differing from base: none
+MN nitrogen totals equal to base: True
+mn_diag.csv columns with NaN (diagnostic sums run over NCOLMB:NCETOP, MN computes NBOTCE:NCETOP): ['miner', 'immob', 'nitrif', 'denit', 'plupt', 'volat', 'co2']

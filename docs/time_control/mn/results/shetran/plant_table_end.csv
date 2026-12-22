@@ -1,0 +1,3 @@
+variant,uptake_kgNha,uptake_day_lt_140,uptake_day_ge_140.1,potential_kgNha,max_potential_step,day_of_max
+base,369.33,299.73,69.45,27280,12750,365.013
+plant-table-140d,299.78,299.73,0.00,13031,3004,140.013
