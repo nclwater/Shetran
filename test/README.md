@@ -180,6 +180,18 @@ the given error.
 | `dated_not_increasing` | A time stamp is not later than the one before: 1079 |
 | `dated_blank_line` | A blank line before a record of a dated file: 24 |
 
+# State store tests
+
+`state_store.*` covers `src/util/mod_state_store.f90`, which writes and reads the hotstart file. The dumps are written
+by the tests, so no input files are required. The case is the argument of the executable; all cases but `all` must stop
+the program with error 1080.
+
+| Case | Asserts |
+|:-----|:--------|
+| `all` | Integer, logical and real items, scalar to rank 3, come back without a change, also the largest and smallest numbers, −0 and 20000 random values over the range of the exponent; text of a dump, repeated values, length of the lines; an array without elements; a missing item keeps its value and is listed; items in another order; several dumps in a file, the last one not complete; dumps of the format before version 2 and a first line that cannot be read; writing after the dump that was read |
+| `wrong_shape`, `wrong_type` | An item with another shape or type than the variable |
+| `damaged` | An item with too few values |
+
 # Shared assertion support
 
 `test/support` holds the assertion code used by every test executable, split

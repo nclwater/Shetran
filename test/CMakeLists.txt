@@ -199,6 +199,49 @@ set_tests_properties(time_control.tmax_zero time_control.tmax_large time_control
     PASS_REGULAR_EXPRESSION "error number 1070"
 )
 
+set(STATE_STORE_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_state_store")
+file(MAKE_DIRECTORY "${STATE_STORE_TEST_MODULE_DIR}")
+
+add_executable(state_store_tests
+    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_state_store.f90"
+    ${SHETRAN_TEST_SUPPORT_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/state_store/test_state_store.f90"
+)
+
+target_link_libraries(state_store_tests PRIVATE
+    fortran_stdlib::fortran_stdlib_strings
+)
+
+set_target_properties(state_store_tests PROPERTIES
+    Fortran_MODULE_DIRECTORY "${STATE_STORE_TEST_MODULE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+
+target_include_directories(state_store_tests PRIVATE
+    "${STATE_STORE_TEST_MODULE_DIR}"
+)
+
+apply_shetran_fortran_options(state_store_tests)
+
+foreach(case all wrong_shape wrong_type damaged)
+    add_test(
+        NAME state_store.${case}
+        COMMAND $<TARGET_FILE:state_store_tests> ${case}
+    )
+    set_tests_properties(state_store.${case} PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LABELS "state_store;unit"
+    )
+endforeach()
+
+# these cases must stop the program with the given error
+set_tests_properties(state_store.wrong_shape state_store.wrong_type state_store.damaged PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1080"
+)
+
 set(TIME_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_series")
 file(MAKE_DIRECTORY "${TIME_SERIES_TEST_MODULE_DIR}")
 
