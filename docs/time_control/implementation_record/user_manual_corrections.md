@@ -88,4 +88,4 @@ Files without dates have no gaps: the records follow each other.
 * If met files have no dates and begin before the new start, only mode 2 reads them at the right place.
 * A run in mode 1 or 2 that writes dumps writes them to a new file with `_new` at the end of its name,
   because its times are not those of the first run.
-* `docs/Hotstart.md` is replaced in commit 4.9.
+* More details are in `docs/Hotstart.md`.

@@ -75,7 +75,7 @@ build and test that `AGENTS.md` requires are done elsewhere, outside this plan.
 | 1072 | Questionable step settings (warning) | | 1079 | Time stamps invalid; gap or skipped addition (warning) |
 | 1073 | Smallest step failed | | 1080 | Hotstart not possible |
 | 1074 | Level outside the ZQ table | | 1081 | Hotstart not exact (warning) |
-| 1075 | Series or table too short, or value missing | | 1082 | Hotstart of a component not supported (interim) |
+| 1075 | Series or table too short, or value missing | | 1082 | Not used (interim, until 4.7) |
 | 1076 | Array size exceeded | | | |
 
 ## Status
@@ -122,7 +122,7 @@ Tick when the commit is done.
 | [x] | [4.6](4.06_hotstart_contaminants.md) | Hotstart: contaminants |
 | [x] | [4.7](4.07_hotstart_nitrate.md) | Hotstart: nitrate |
 | [x] | [4.8](4.08_hotstart_modes.md) | Hotstart: use as an initial state |
-| [ ] | [4.9](4.09_hotstart_docs.md) | Hotstart: documentation |
+| [x] | [4.9](4.09_hotstart_docs.md) | Hotstart: documentation |
 | [ ] | [A](4.99_final_check_A.md) | Final check, first merge request |
 | [ ] | [5.1](5.01_output_exact_times.md) | Output at exactly reached times |
 | [ ] | [5.2](5.02_factor_two_steps.md) | Steps in factors of two |

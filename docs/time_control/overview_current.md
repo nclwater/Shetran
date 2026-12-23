@@ -755,8 +755,14 @@ the end of a step. The design is in [`changes_hotstart.md`](changes_hotstart.md)
 * **Old files** contain only water and snow. They can still be read, with warning 1081; the
   soft start and a pending cut are then lost, as before, and the totals start at zero. The output
   times are those of the continuous run.
-* **Checks.** No complete dump at or after `BHOTTI`, or a dump that does not fit the model, is
-  fatal (1080).
+* **Modes.** Mode 0 continues a run as described above. In modes 1 and 2 (end of the `:FR26` line) the
+  water and the snow of a dump are the initial state of a new run, which starts at `:FR4` or at a given
+  date. The step then starts as in every run, with the soft start if it is set. `first_time`
+  (`mod_time_control`) is the start of the run (commit 4.8).
+* **Checks.** No complete dump at or after `BHOTTI`, a dump that does not fit the model, or a time that
+  was edited by hand is fatal (1080).
+
+For users, `docs/Hotstart.md` describes the hot file and the modes.
 
 ## Appendix A: corrections to the `e7fb064` document
 

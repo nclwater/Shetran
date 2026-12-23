@@ -1,82 +1,116 @@
-# Example for hotstarting a SHETran run
-To run go to program folder and double click on sv4.4.6.exe. then select the rundata file in examples/dunsop-hot1 or examples/dunsop-hot2.
+# Hotstart
 
-There are two stages to using the hotstart.
+A run can write its state to a hotstart file ("hot file") at regular times. A later run can start from such a dump:
 
-## Stage 1: Writing the hotstart file.
-See the example dunsop-hot1.
+* to **continue** the first run, for example over a longer period or after it was stopped;
+* to use the water and the snow as the **initial state** of another run, for example after a spin-up period.
 
-The file needs to be present in the rundata file:
+## Set-up
 
-    28: hostart file			-------INITIAL CONDITIONS                                    
-    input_output_dunsop_hot.txt                                                                 
+Both need the file in the rundata file:
 
-The writing of the hotstart information then needs setting in the `frd` file:
+```
+28: hostart file
+input_output_dunsop_hot.txt
+```
 
-    :FR26 - HOTSTART PARAMETERS                                                     
-          F      T     0.   168.
+and the settings in the `frd` file:
 
-In this case the data is written every 168 hours to the `input_output_dunsop_hot.txt` file.
+```
+:FR26 - HOTSTART PARAMETERS
+      T      F 480.00   0.00      2   1977     10     26      0      0
+```
 
-The start of every output time has `time=` and each variable is named before being output. The code is:
+| Column | Value | Meaning |
+|:-------|:------|:--------|
+| 1–7 | T or F | Start from a dump |
+| 8–14 | T or F | Write dumps |
+| 15–21 | Hours | Start from the first dump at or after this time |
+| 22–28 | Hours | Interval between dumps. With 0, there is only a dump at the end of the run |
+| From 29 | 0, 1 or 2 | Mode, see below. Without a number here, the mode is 0 |
+| After the mode | Year, month, day, hour, minute | Start date, only for mode 2 |
 
+## Writing dumps
 
-    IF (BHOTPR) THEN  
-        IF (UZNOW.GE.HOTIME) THEN  
-    ! uznow=current time (hours)
-    ! uznext-= next time(hours)
-    ! cstore = canopy storage (mm)
-    ! gethrf = surface water elevation(m)
-    ! QSAzz = overland flow?
-    ! QOC = overland flow
-    ! DQ0ST = flow derivatives
-    ! DQIST = flow derivatives
-    ! DQIST2 = flow derivatives
-    ! SD = snow pack depth
-    ! TS = snow temperature
-    ! NSMC = COUNTER USED IN ROUTING MELTWATER THROUGH SNOWPACK
-    ! SMELT = water in meltwater slug?
-    ! TMELT = temperature of eltwater slug?
-    ! vspsi = soil water potentials
-         WRITE (HOT,*) "time= ",UZNOW, UZNEXT, top_cell_no,"cstore= ", (CSTORE (IEL), IEL = NGDBGN, &
-         total_no_elements),"HRF= ", (getHRF (IEL), IEL = 1, total_no_elements),"QSA= ", ( (QSAzz (IEL, K), IEL = 1, &
-         total_no_elements), K = 1, 4),"QOC= ", ( (QOC (IEL, K), IEL = 1, total_no_elements), K = 1, 4), &
-         "DQ0ST= ",( (DQ0ST (IEL, K), IEL = 1, total_no_elements), K = 1, 4),"DQIST= ", ( (DQIST (IEL, &
-         K), IEL = 1, total_no_elements), K = 1, 4),"DQIST2= ", ( (DQIST2 (IEL, K), IEL = 1, &
-         NGDBGN - 1), K = 1, 3),"SD= ", (SD (IEL), IEL = NGDBGN, total_no_elements), &
-         "TS= ", (TS (IEL), IEL = NGDBGN, total_no_elements),"NSMC= ", (NSMC (IEL), IEL = NGDBGN, &
-         total_no_elements),"SMELT= ", ( (SMELT (K, IEL), K = 1, NSMC (IEL) ), IEL = NGDBGN, &
-         total_no_elements),"TMELT= ", ( (TMelt (K, IEL), K = 1, NSMC (IEL) ), IEL = NGDBGN, &
-         total_no_elements),"vspsi= ", ( (VSPSI (j, iel), j = 1, top_cell_no), IEL = 1, total_no_elements)
-            HOTIME = HOTIME+BHOTST  
-        ENDIF  
-    ENDIF  
+A dump is written at the end of the first step that reaches a multiple of the interval, and at the end of the run. The time
+of a dump is therefore a little later than the multiple. Writing does not change the results.
 
+Example: `examples/dunsop-hot1`.
 
-## Stage 2: Reading the hotstart file
-See example dunsop-hot2.
+## Starting from a dump
 
-The file needs to be present in the rundata file:
+| Mode | Purpose | Read from the dump | The run starts | Totals of the water balance |
+|:-----|:--------|:-------------------|:---------------|:----------------------------|
+| 0 | Continue the run | Everything | At the time of the dump | Continue |
+| 1 | Initial state at the start of a run | Water levels, pressure heads, canopy storage, snow | At the start of the simulation (FR4) | From zero |
+| 2 | Initial state at a date within the simulation | As mode 1 | At the date on the FR26 line | From zero |
 
-    28: hostart file			-------INITIAL CONDITIONS                                    
-    input_output_dunsop_hot.txt                                                                 
+### Mode 0: continue a run
 
-but in this case it needs to be copied from dunsop-hot1.
+The restarted run gives **exactly** the results of the first run after the dump, if both have the same input. This includes sediment,
+contaminants and nitrate.
 
-The reading of the hotstart information then needs setting in the `frd` file:
+* To run longer, change only the end of the simulation (FR6). FR4 must not change.
+* The output files contain only the time after the restart. Run it in another folder, or it overwrites the results of the
+  first run.
+* The first record of the visualisation file is the state at the restart, with flows of 0.
+* If the run also writes dumps, it writes to the same hot file: the dumps up to the one that was read stay, later ones are removed.
 
-    :FR26 - HOTSTART PARAMETERS                                                     
-          T      F  500.0    0.0
+Example: `examples/dunsop-hot2`, but with a hot file in the old format.
 
-In this case the data is read from the `input_output_dunsop_hot.txt` file at the next time after 500 hours, which is 504.77 hours.
+### Modes 1 and 2: initial state
 
-The meteorological data will start from this time as well.
+The time of the dump does not matter here, only its state. All else is as in a run without a hotstart: the soft
+start, the output times, and the start of sediment, contaminants and nitrate, which use their own input files (warning 1081).
 
-This means the results from the simulation in dunsop-hot2 (which only starts after 504 hours) should be the same as from 504 hours in dunsop-hot1 (which runs for 1460 hours). Tests show that although they are very similar they are not identical.
+Which one to use depends on the input files:
 
+| Input | Mode 1 with a new FR4 | Mode 2 |
+|:------|:----------------------|:-------|
+| Met files with dates, boundary series, nitrate additions | Read at the right place | Read at the right place |
+| Met files without dates | Read **from the first record**: only right if the file begins at the new start | Read at the right place |
+| Vegetation tables, visualisation plan | Begin again at 0 | Continue at the right place |
 
-Note that the hotstart file (e.g `input_output_dunsop_hot.txt`) can be edited. So for example, the output from a particular time can be selected and the time changed. So you could select the data from final time in the file and make a new hotstart file containing just this data and change the time=1 hour. Then set the hotstart to start after 0.5 hours and this data will then be used for the entire simulation. 
+If the run also writes dumps, it writes them to a new file with `_new` at the end of its name (`hot.txt` → `hot_new.txt`), because they
+do not belong to the first run.
 
+Examples: `examples/timestep-hotstart-initial-write` (spin-up), `-date` (mode 2) and `-start` (mode 1).
 
- 
+## Checks
 
+| Message | Reason |
+|:--------|:-------|
+| Error 1080 | No complete dump at or after the given time; another grid, or other numbers of soils, vegetation types, sediment sizes or contaminants; in mode 0, another start date or a dump at or after the end of the run; in mode 2, no date or one outside the simulation |
+| Warning 1081 | In mode 0, the run is not an exact continuation: other components or step settings (FR20, FR24), another output interval, a file in the old format, or one with missing values. In modes 1 and 2, something is not taken from the dump |
+
+**Changed parameter values are not detected,** for example of soils or vegetation. This is allowed, but the results are then those of another
+simulation.
+
+## The file
+
+The hot file is a text file. Each dump begins with its time and the last step (both in hours), the number of cells in a column and the version of the format. Each value
+has a name, a type and its shape, and `end_dump` closes the dump:
+
+```
+ time=  4.8019805516333997E+002  5.0000000000000000E-001 24 version= 2
+item run/time real
+ 4.8019805516333997E+002
+...
+end_dump
+```
+
+* `n*value` stands for *n* equal values.
+* A dump without `end_dump` is incomplete, for example after a crash, and is not used.
+* **Do not change the time of a dump by hand.** This was the way to use a dump at another date. Many values now belong to
+  this time, so mode 0 rejects such a dump. Use mode 1 or 2.
+* Values can be changed by hand, for example a water level (`oc/water_level`).
+
+### Files in the old format
+
+Files without `version=` hold only the water and the snow. They can still be used in all modes. In mode 0 the run is close to the
+continuous run, but not exact (warning 1081): the totals start at zero, and sediment, contaminants and nitrate start from their input files.
+
+## Tests
+
+`examples/check_hotstart.py` compares restarted runs with the continuous run, without a tolerance, for all components, and modes 1 and 2 with
+each other.
