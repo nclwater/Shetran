@@ -86,7 +86,7 @@ MODULE FRmod
    USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
    USE mod_load_filedata, ONLY: ALINTP, ALCHK, ALCHKI
 
-   USE tolerance_testing, ONLY: idimje, notzero
+   USE tolerance_testing, ONLY: idimje, iszero, notzero
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, LENGTH_FILEPATH, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_fileopen, &
                         errstat_rewind, errstat_read, errstat_write, &
@@ -4966,6 +4966,7 @@ CONTAINS
 !> | 2007-04-30 | SB | - | Added `DTMET2`/`DTMET3` to convert breakpoint meteorological data to regularly spaced data. |
 !> | 2026-03 | SB | 4.6 | Added date-aware meteorological input and allocatable ET tables. |
 !> | 2026-12-23 | SvB | - | Moved the four copies of the vegetation table input to [[read_vegetation_table]], which also checks the tables. |
+!> | 2026-12-23 | SvB | - | Fatal error 1077 for combinations of options that cannot work. |
 !> @endhistory
    SUBROUTINE INET
 
@@ -5046,6 +5047,18 @@ CONTAINS
       READ (ETD, '(10I7)', IOSTAT=ios, IOMSG=emsg) (MEASPE(IIMEAS), IIMEAS=1, NM)
       CALL errstat_read(ios, location, emsg)
 
+      IF (BMETDATES .AND. .NOT. BMETAL) CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, &
+         'Dated met files (ET1, BMETDATES) need separate files for rain and PE (ET1, BMETAL).')
+      IF (BMETAL) THEN
+         check_station_loop: DO IIMEAS = 1, NM
+            IF (MEASPE(IIMEAS) == 0) THEN
+               WRITE (message, '(A,I0,A)') 'Met station ', IIMEAS, &
+                  ': separate files for rain and PE (ET1, BMETAL) need measured PE (ET5, MEASPE = 1).'
+               CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+            END IF
+         END DO check_station_loop
+      END IF
+
       !  LOOP ON VEGETATION TYPES....
       veg_type_loop: DO I = 1, NV
 
@@ -5061,6 +5074,12 @@ CONTAINS
             BAR(I), RA(I), ZU(I), ZD(I), ZO(I), RC(I), MODE(I), NF(I), &
             PLAI(I), CSTCAP(I), CK(I), CB(I), NRD(I), CLAI(I), VHT(I), RDL(I)
          CALL errstat_read(ios, location, emsg)
+
+         IF (BMETAL .AND. MODE(I) /= 3) THEN
+            WRITE (message, '(2(A,I0),A)') 'Vegetation type ', I, ': separate files for rain and PE (ET1, BMETAL)'// &
+               ' need ET mode 3 (ET7), but the mode is ', MODE(I), '.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+         END IF
 
          IF (BINETP) WRITE (FID_logfile, "('0', 1X, 'ET COMPONENT WITH MODE', I6, 2X, 'OPERATION')") MODE(I)
 
@@ -5819,6 +5838,11 @@ CONTAINS
 !> After either snowpack branch, `NSMC` is reset to zero, `TS` is set to the
 !> effective `TSIN`, and snowfall `SF` is set to zero for every non-link element.
 !>
+!> The run stops with error 1077 for options that cannot work: `MSM` or `NSD`
+!> outside their range, a positive initial temperature, and separate files for
+!> rain and PE (`BMETAL`) without temperature files or with the energy budget,
+!> which needs wind, radiation and vapour pressure from the `MED` file.
+!>
 !> @history
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
@@ -5826,6 +5850,7 @@ CONTAINS
 !> | 1989-09 | GP | 2.1 | SHE88 implementation on Newcastle AMDAHL. |
 !> | 1990-06 | GP | 2.2 | Variable snowpack, low-temp correction, shallow pack, SHETRAN amendments. |
 !> | 1992-11 | SPA | 3.x | Removed incorrect snowpack temperature control, further low-temp correction. |
+!> | 2026-12-23 | SvB | - | Fatal error 1077 for combinations of options that cannot work; warning for elements without snow density. |
 !> @endhistory
    SUBROUTINE INSM
 
@@ -5834,6 +5859,7 @@ CONTAINS
       ! Locals
       INTEGER :: N, IEL, I, ios
       DOUBLE PRECISION :: TSIN, UNIFSD
+      CHARACTER(LEN=LENGTH_LINE)  :: message !! Text of an error or warning.
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER :: location = 'FRmod:INSM' !! Location string for read-error reports.
 
@@ -5850,6 +5876,25 @@ CONTAINS
       READ (SMD, '(2F7.5,F7.2,2I7)', IOSTAT=ios, IOMSG=emsg) DDF, RHOS, TSIN, NSD, MSM
       CALL errstat_read(ios, location, emsg)
       RHODEF = RHOS
+
+      IF (MSM /= 1 .AND. MSM /= 2) THEN
+         WRITE (message, '(A,I0,A)') 'Snow model MSM = ', MSM, ' is not valid; it must be 1 (degree-day) or 2 (energy budget).'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+      END IF
+      IF (NSD /= 0 .AND. NSD /= 1) THEN
+         WRITE (message, '(A,I0,A)') 'Initial snow depth option NSD = ', NSD, ' is not valid; it must be 0 (uniform) or 1 (spatial).'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+      END IF
+      IF (MSM == 2 .AND. TSIN > ZERO) THEN
+         WRITE (message, '(A,F0.2,A)') 'Initial snow temperature TSIN = ', TSIN, ' degC is not valid; it must not be above 0.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+      END IF
+      IF (BMETAL .AND. MSM == 2) CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, &
+         'The energy budget (MSM = 2) needs wind, radiation and vapour pressure from the MED file,'// &
+         ' but separate files are used for rain and PE (ET1, BMETAL).')
+      IF (BMETAL .AND. .NOT. ISTA) CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, &
+         'The snow component needs files for maximum and minimum air temperature (rundata entries 45 and 46),'// &
+         ' because separate files are used for rain and PE (ET1, BMETAL).')
 
       ! Added by spa, 05/11/92.  Snowpack temp no longer needed
       ! for degree day method.  Therefore if msm=1, tsin=0.
@@ -5904,6 +5949,13 @@ CONTAINS
          IF (BINSMP) I = 1
          CALL AREADR(SD, I, SMD, FID_logfile)
          CALL AREADR(rhosar, I, SMD, FID_logfile)
+
+         I = COUNT(ISZERO(rhosar(ngdbgn:total_no_elements)))
+         IF (I > 0) THEN
+            WRITE (message, '(A,I0,A,F0.3,A)') 'The snow density is 0 for ', I, ' elements. The default ', RHODEF, &
+               ' is used there for melt, but not in the water balance.'
+            CALL RAISE_ERROR(ERRLVL_warn, 1077, FID_logfile, 0, 0, TRIM(message))
+         END IF
       END IF
 
       ! Epilogue Element Processing

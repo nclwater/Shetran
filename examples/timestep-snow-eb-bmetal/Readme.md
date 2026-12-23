@@ -18,10 +18,9 @@ Base model: `timestep-snow-ta-cold`.
 
 ## Expected signature
 
-* Snow storage is NaN from the first mass-balance row with snow on, exit code
-  0.
-* The proposed fix is a fatal input error. When it is in place, the expected
-  exit code in `_methods/settings.py` must change to 1. A wind floor alone
-  gives 102.0 mm.
+* The run stops at input with fatal error 1077: the energy budget needs wind,
+  radiation and vapour pressure from the MED file.
+* Before the fix, snow storage was NaN from the first mass-balance row with snow
+  on, and the run ended normally.
 
-The run finishes normally (exit code 0).
+The run stops with an error (exit code 1).

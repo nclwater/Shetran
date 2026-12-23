@@ -3,8 +3,9 @@
 Covers 1.1 in `docs/code_analysis/analysis_symod.md`. Check it with
 `check_changes_findings.py`.
 
-`QSEDB` is read in the transport equation but never assigned. A specified
-sediment flux at the boundary is read from the input and then ignored.
+Fixed: a sediment flux at the boundary is a fatal error until it is implemented.
+Before, it was read from the input and then ignored, because `QSEDB` is used in
+the transport equation but never assigned.
 
 Base model: `Aire_at_Kildwick_Bridge-AllOptions-withdates`.
 
@@ -18,8 +19,9 @@ Base model: `Aire_at_Kildwick_Bridge-AllOptions-withdates`.
 
 ## Expected signature
 
-* All sediment and contaminant outputs are identical to
-  `change-sy-boundary-zero`, which specifies no inflow.
-* With an implemented boundary condition the two must differ.
+* The run stops with fatal error 1077 in the first sediment step.
+* Before the fix, all sediment and contaminant outputs were identical to
+  `change-sy-boundary-zero`, which specifies no inflow. With an implemented
+  boundary condition the two must differ.
 
-The run finishes normally (exit code 0).
+The run stops with an error (exit code 1).

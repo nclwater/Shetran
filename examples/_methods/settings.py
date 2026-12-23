@@ -216,6 +216,12 @@ expected_exit_codes = {
     "change-veg-end-early": 1,
     # fatal error 1074, level above the ZQ table
     "change-zq-above-table": 1,
+    # fatal error 1077, snow without temperature files
+    "timestep-snow-ta-missing": 1,
+    # fatal error 1077, energy budget without wind and radiation
+    "timestep-snow-eb-bmetal": 1,
+    # fatal error 1077, sediment boundary flux is not implemented
+    "change-sy-boundary": 1,
     # fatal error 4820, blank line at the end of a dated met file
     "change-met-blank-line": 1,
 }

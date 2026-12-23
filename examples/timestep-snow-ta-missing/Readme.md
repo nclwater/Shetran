@@ -1,4 +1,4 @@
-# Timestep finding: snow cap never triggers without temperature files
+# Timestep finding: snow without temperature files
 
 Covers observation 12 in `docs/time_control/overview_current.md`. Check it
 with `python check_timestep_findings.py -f 12-snow-ta-missing` (this also
@@ -22,20 +22,12 @@ temperature files and without the nitrate component.
 
 ## Expected signature
 
-Without TAH/TAL files `ISTA` is false. `METIN` still sets
-`TA = (TAHIGH + TALOW)/2` (`rest.f90:850`), but these local, non-`SAVE`d
-arrays are never filled. With gfortran they sit in static, zero-filled
-storage, so `TA` = 0 °C throughout, and:
+* The run stops at input with fatal error 1077: the snow component needs files for
+  maximum and minimum air temperature.
+* Before the fix, the run ended normally with `TA` = 0 °C throughout, because the
+  arrays for `TAH` and `TAL` were never filled. The snow cap never triggered, no
+  snow melted (130.0 → 172.0 mm water equivalent), and the outputs were identical
+  to `timestep-snow-ta-cold` (constant −7.5 °C). `timestep-snow-ta-warm` (constant
+  +5 °C) shows the expected behaviour.
 
-* the snow cap (`TA > 0` and snow present → step ≤ 0.5 h) never triggers.
-  The steps grow to `TMAX` = 1 h, with no step at 0.5 h;
-* no snow melts. All precipitation is added to the snow store (130.0 →
-  172.0 mm water equivalent);
-* the outputs are identical to `timestep-snow-ta-cold` (constant −7.5 °C),
-  814 steps.
-
-`timestep-snow-ta-warm` (constant +5 °C) shows the expected behaviour for
-comparison. A build that puts these locals on the stack would give undefined
-results here.
-
-The run finishes normally (exit code 0).
+The run stops with an error (exit code 1).

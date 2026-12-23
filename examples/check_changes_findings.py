@@ -160,6 +160,9 @@ def check_eb_calm() -> tuple[str, str]:
 
 
 def check_eb_bmetal() -> tuple[str, str]:
+    time = _fatal_error("timestep-snow-eb-bmetal", 1077)
+    if time is not None:
+        return NOT_REPRODUCED, f"stopped with error 1077 at {time:.2f} h"
     return _nan_snow("timestep-snow-eb-bmetal")
 
 
@@ -233,6 +236,9 @@ def check_cm_freundlich_nan() -> tuple[str, str]:
 
 
 def check_sy_boundary() -> tuple[str, str]:
+    time = _fatal_error("change-sy-boundary", 1077)
+    if time is not None:
+        return NOT_REPRODUCED, f"stopped with error 1077 at {time:.2f} h"
     files = []
     for model in ("change-sy-boundary", "change-sy-boundary-zero"):
         fn = _model_file(

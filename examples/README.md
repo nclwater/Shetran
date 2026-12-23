@@ -259,7 +259,7 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-hotstart-rain-restart-fatal` | `Cobres1D` | 10: offset `PMAX` cut gives error 1025 | 1 |
 | `timestep-hotstart-ocflag-continuous` | `foston100m` | 11: reference run, writes the hot file (≈2 min) | 0 |
 | `timestep-hotstart-ocflag-restart` | `foston100m` | 11: hotstart drops a pending OC step reduction | 0 |
-| `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12: no temperature files, snow cap never triggers | 0 |
+| `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12 (fixed): snow without temperature files is a fatal error | 1 |
 | `timestep-snow-ta-warm` | `Slapton-1D-1year-nitrate` | 12/13: reference, +5 °C | 0 |
 | `timestep-snow-ta-cold` | `Slapton-1D-1year-nitrate` | 12/13: reference, −7.5 °C | 0 |
 | `timestep-snow-ta-cold-nitrate` | `Slapton-1D-1year-nitrate` | 13: nitrate component sets `TA` = 10 °C | 0 |
@@ -287,7 +287,7 @@ signature, with and without the fix.
 | `timestep-snow-eb-thin-1h` | `timestep-snow-ta-warm` | F3: thin-pack melt depends on the step (with `-002h`) | 0 |
 | `timestep-snow-eb-thin-002h` | `timestep-snow-ta-warm` | F3: as above, `TMAX` 0.02 h | 0 |
 | `timestep-snow-eb-calm` | `timestep-snow-ta-warm` | F10: calm hour gives a NaN pack | 0 |
-| `timestep-snow-eb-bmetal` | `timestep-snow-ta-cold` | F10: energy budget in `BMETAL` mode, NaN pack | 0 |
+| `timestep-snow-eb-bmetal` | `timestep-snow-ta-cold` | F10 (fixed): energy budget in `BMETAL` mode is a fatal error | 1 |
 | `timestep-snow-eb-vapour` | `timestep-snow-ta-warm` | F12/F4: vapour flux units, sublimation | 0 |
 | `timestep-snow-eb-condensation` | `timestep-snow-ta-warm` | smmod C6: condensation mass dropped (with F12) | 0 |
 | `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2: pack melts at −7.5 °C in full-met mode | 0 |
@@ -297,7 +297,7 @@ signature, with and without the fix.
 | `change-cm-history` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.3: two identical contaminants differ | 0 |
 | `change-cm-freundlich` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.14: wrong `FCPSW1` index | 0 |
 | `change-cm-freundlich-nan` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | N1: Freundlich exponent < 1 gives NaN | 0 |
-| `change-sy-boundary` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1: boundary sediment inflow ignored | 0 |
+| `change-sy-boundary` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1 (fixed): boundary sediment inflow is a fatal error | 1 |
 | `change-sy-boundary-zero` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1: reference, zero inflow | 0 |
 | `change-et-no-roots` | `Cobres1D` | ETmod C2: soil evaporation stale without roots | 0 |
 | `change-met-vegetation` | `Slapton-1D-1year-nitrate` | rest 1.7: vegetation tables updated only at each `MED` record in full-met mode | 0 |

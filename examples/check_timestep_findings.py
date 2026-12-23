@@ -253,6 +253,9 @@ def check_snow_ta_missing() -> tuple[str, str]:
     """Observation 12: without TAH/TAL files TA is never read (acts as <= 0)."""
 
     model = "timestep-snow-ta-missing"
+    time = _fatal_error(model, 1077)
+    if time is not None:
+        return NOT_REPRODUCED, f"stopped with error 1077 at {time:.2f} h"
     mb = _mass_balance(model)
     snow = [r["Snow_Storage"] for r in mb]
     precip = mb[-1]["Cumulative_Precipitation"] - mb[0][

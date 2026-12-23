@@ -267,6 +267,7 @@ CONTAINS
          CALL errstat_alloc(ios, "QSDWAT", location, emsg)
          ALLOCATE (QSEDB(NSEDEE, NSYBEE), STAT=ios, ERRMSG=emsg)
          CALL errstat_alloc(ios, "QSEDB", location, emsg)
+         QSEDB = 0.0D0
          ALLOCATE (QWATB(NSYBEE), STAT=ios, ERRMSG=emsg)
          CALL errstat_alloc(ios, "QWATB", location, emsg)
          ALLOCATE (SLOPEJ(NELEE, 4), STAT=ios, ERRMSG=emsg)
@@ -2090,10 +2091,11 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
 !> | Initial state | `DLS >= 0`, all `FBETA >= 0` with each element summing to 1, and all mobile concentrations `FDEL >= 0`. |
 !> | Boundary metadata | If sediment boundary records exist, category storage is large enough, boundary elements and faces are valid external faces, category numbers are in range, `GBC >= 0`, `ABC >= 0`, `BBC > 0`, and selected boundary file/unit references are non-negative. |
 !>
-!> The manual notes that sediment boundary-condition routines are not yet
-!> implemented; this routine still validates `SY61`-`SY64` metadata and rating
-!> coefficients so invalid input is caught consistently. If any failures are
-!> found, fatal error 2000 is raised before returning.
+!> The sediment boundary-condition routines are not implemented; this routine
+!> still validates `SY61`-`SY64` metadata and rating coefficients so invalid
+!> input is caught consistently. If any failures are found, fatal error 2000 is
+!> raised before returning. A valid boundary that would bring sediment into the
+!> model stops the run with error 1077; only type 1 with zero fluxes is accepted.
 !>
 !> @note The workspace check labelled `NELEE` compares the required sediment
 !> workspace with `NXEE*NYEE` stored in `IDUM`, not directly with the `NELEE`
@@ -2107,6 +2109,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
 !> | 2026-05-04 | SvB | 4.6.1 | Changed the local `RDUM` workspace from an automatic array sized `NXEE*NYEE` to `ALLOCATABLE`, to reduce stack usage. |
 !> | 2026-05-03 | SvB | 4.6.1 | Replaced an uninitialised local `IUNDEF` "don't care" argument to `ALCHK`/`ALCHKI` with an explicit `PARAMETER = 0`. |
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
+!> | 2026-12-23 | SvB | - | Fatal error 1077 for a boundary with a sediment flux; before, it was ignored. |
 !> @endhistory
    SUBROUTINE SYERR2(NXEE, NYEE, NEL, NELEE, NLF, NLFEE, NS, NSEE, NSED, NSEDEE, NV, NSYB, NSYBEE, &
                      NSYC, NSYCEE, SPR, ICMREF, ISUSED, NEPS, NFINE, SFB, SRB, ALPHA, DCBEDO, &
@@ -2176,6 +2179,8 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       DOUBLE PRECISION, PARAMETER :: TOL = 1.0D-10
 
       INTEGER :: BB, COUNT, FACE, ICAT, IEL, ITYPE, NERR
+      LOGICAL :: has_flux !! A boundary brings sediment into the model.
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
       INTEGER, PARAMETER :: IUNDEF = 0
       INTEGER :: SED, SOIL, jedumdum
       INTEGER :: IDUM1(1)
@@ -2427,6 +2432,18 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       ! -----------
       !
       IF (NERR > 0) CALL RAISE_ERROR(ERRLVL_fatal, 2000, SPR, 0, 0, 'Error(s) detected while checking SY input data')
+
+      ! the boundary flux is not implemented (see SYBC)
+      DO BB = 1, NSYB
+         has_flux = NSYBCD(BB, 2) /= 1
+         IF (.NOT. has_flux) has_flux = ANY(GTZERO(GBC(1:NSED, NSYBCD(BB, 3))))
+         IF (has_flux) THEN
+            WRITE (message, '(2(A,I0),A)') 'Sediment boundary ', BB, ' (SY62, type ', NSYBCD(BB, 2), &
+               ') would be ignored: sediment fluxes at boundaries are not implemented. Use type 1 with zero fluxes.'// &
+               ' Found at the start of the sediment component.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, NSYBCD(BB, 1), 0, TRIM(message))
+         END IF
+      END DO
 
    END SUBROUTINE SYERR2
 
