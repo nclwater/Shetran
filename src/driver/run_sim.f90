@@ -71,7 +71,7 @@ MODULE run_sim
       psi4, uzalfa !TH,ESE NEEDED ONLY FOR AD
    USE rest, ONLY: BALWAT, TMSTEP
    !start_impact_window, end_impact_window, per_rain, mx_cnt_rain, cnt_rain !these here only for AD
-   USE FRmod, ONLY: INCM, FRINIT
+   USE FRmod, ONLY: FRINIT, start_contaminants, cm_has_started
    USE mod_hotstart, ONLY: start_from_hotstart, write_hotstart
    USE OCmod, ONLY: OCSIM
    USE OCQDQMOD, ONLY: STRXX, STRYY
@@ -94,7 +94,7 @@ MODULE run_sim
       nctcst, nctvht, nctcla, nctpla !these here only for AD
    USE SYmod, ONLY: issyok_symain  !"JE"
    USE CONT_CC, ONLY: initialise_cont_cc
-   USE COLM_CG, ONLY: initialise_colm_cg, deallocate_colm_cg
+   USE COLM_CG, ONLY: initialise_colm_cg
    USE COLM_CO, ONLY: initialise_colm_co
 !USE PERTURBATIONS, ONLY : LOAD_PERTURBATIONS, spatial1
    IMPLICIT NONE
@@ -125,7 +125,7 @@ CONTAINS
 !> | Land hydrology | `ETSIM` runs first, then `VSSIM`; only after both does `UZNOW` advance. |
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
 !> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
-!> | Sediment and contaminants | `FRSORT` refreshes ordering; [[symod:sy_step]] runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
+!> | Sediment and contaminants | `FRSORT` refreshes ordering; [[symod:sy_step]] runs when sediment is active; [[frmod:start_contaminants]] runs only on the first active contaminant step, with `CMSIM` on later active steps. |
 !> | Output | Water balance, monthly balance, optional sediment balance, result output, visualisation, `FROUTPUT('main ')` and progress are written. |
 !> | Hotstart | [[mod_hotstart:write_hotstart]] at the end of the step, after all output. |
 !>
@@ -160,7 +160,7 @@ CONTAINS
 !> | 2026-09-06 | SvB | - | Checked the `OUTPUT_UNIT` open through [[mod_error:errstat_fileopen]]. |
 !> | 2026-09-07 | SvB | - | Status-checked the hotstart state-dump `WRITE` through [[mod_error:errstat_write]]. |
 !> | 2026-12-23 | SvB | - | The hotstart is in [[mod_hotstart]]. It is read after the initialisation, and written at the end of the step instead of before the last output. |
-!> | 2026-12-23 | SvB | - | The call of `SYMAIN` is in [[symod:sy_step]], which the hotstart also uses. |
+!> | 2026-12-23 | SvB | - | The first step of sediment and contaminants is in [[symod:sy_step]] and [[frmod:start_contaminants]], for the hotstart. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -170,7 +170,7 @@ CONTAINS
       INTEGER :: ptub, j, iel, k
       REAL(KIND=4), PARAMETER :: rzero = 0.0e0
       INTEGER, PARAMETER :: niosto = 50
-      LOGICAL :: bsy, bcm, cmfrst, syfrst
+      LOGICAL :: bsy, bcm
       CHARACTER(LEN=niosto) :: aiosto
       INTEGER, SAVE :: icounter3 = 0
       INTEGER :: c(6)
@@ -187,9 +187,6 @@ CONTAINS
       ! Open standard output (Unit 6 is conventionally OUTPUT_UNIT)
       OPEN (UNIT=OUTPUT_UNIT, FORM='formatted', IOSTAT=ios, IOMSG=emsg)
       CALL errstat_fileopen(ios, 'standard output', emsg)
-
-      syfrst = .TRUE.
-      cmfrst = .TRUE.
 
       CALL FRINIT
       CALL RECORD_VISUALISATION_DATA(rzero) ! Visualisation data record
@@ -282,12 +279,10 @@ CONTAINS
          IF (BCM) THEN
             IF (BEXSY .AND. (.NOT. BSY)) CALL RAISE_ERROR(ERRLVL_fatal, 1041, CMP, 0, 0, &
                'Start-time for sediment is later than for contaminants', UZNOW)
-            IF (CMFRST) THEN
-               CALL INCM(BEXSY)
-               CMFRST = .FALSE.
+            IF (.NOT. cm_has_started) THEN
+               CALL start_contaminants()
                AIOSTO = '00000000000000000000000000000001111111111'
                IF (BSTORE) CALL FRRESP(AIOSTO, ZERO, .FALSE.)
-               call deallocate_colm_cg()
             ELSE
                CALL CMSIM(BEXSY, MAX(TCH - TIH, zero))
             END IF

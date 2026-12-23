@@ -74,6 +74,8 @@ CASES = {
     "pending-cut": Case("timestep-hotstart-ocflag-continuous", 255.5, [255.5]),
     "snow": Case("timestep-snow-hotstart-transit", 24.0, [24.0, 48.0]),
     "sediment": Case("Cobres", 42.0, [126.0, 294.0]),  # 126 h: flood
+    "contaminants": Case("Slapton", 100.0, [100.0, 300.0]),
+    "two-contaminants": Case("change-cm-history", 72.0, [72.0, 144.0]),
 }
 
 

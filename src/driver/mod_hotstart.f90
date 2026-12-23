@@ -57,7 +57,8 @@ MODULE mod_hotstart
    USE OCmod, ONLY: oc_state
    USE OCmod2, ONLY: SETHRF
    USE SYmod, ONLY: sy_state
-   USE FRmod, ONLY: FRSORT, start_output_schedule, output_state
+   USE CMmod, ONLY: cm_state
+   USE FRmod, ONLY: FRSORT, start_output_schedule, output_state, start_contaminants, cm_has_started, TSH, TCH
    USE rest, ONLY: balance_error_state
    USE VISUALISATION_METADATA, ONLY: visualisation_state
 
@@ -78,6 +79,7 @@ MODULE mod_hotstart
       INTEGER(KIND=I_P) :: dimensions(7) = 0 !! See `DIMENSION_NAMES`.
       LOGICAL :: components(5) = .FALSE. !! See `COMPONENT_NAMES`.
       REAL(KIND=R8P) :: step_settings(3) = 0.0_R8P !! See `STEP_NAMES`.
+      REAL(KIND=R8P) :: component_starts(2) = 0.0_R8P !! Start of sediment and contaminants [h]; 0 if they are off.
    END TYPE run_info
 
    CHARACTER(LEN=*), PARAMETER :: DIMENSION_NAMES(7) = [CHARACTER(LEN=20) :: 'columns (NX)', 'rows (NY)', 'elements', &
@@ -183,11 +185,27 @@ CONTAINS
       CALL vss_state(store)
       CALL oc_state(store)
       IF (BEXSY) CALL sy_state(store)
+      IF (BEXCM) CALL contaminant_state(store)
       CALL balance_error_state(store)
       CALL output_state(store)
       CALL visualisation_state(store)
 
    END SUBROUTINE model_state
+
+   !> Writes or reads the state of the contaminants. If they had started before the dump, reading
+   !> initialises them first.
+   SUBROUTINE contaminant_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store
+
+      LOGICAL :: has_started
+
+      has_started = cm_has_started
+      CALL store%item('contaminants/has_started', has_started)
+      IF (.NOT. has_started) RETURN
+      IF (store%is_reading()) CALL start_contaminants()
+      CALL cm_state(store)
+
+   END SUBROUTINE contaminant_state
 
    !> Starts the totals of the balance at zero.
    SUBROUTINE reset_totals()
@@ -215,6 +233,7 @@ CONTAINS
       CALL store%item('run/dimensions', run%dimensions)
       CALL store%item('run/components', run%components)
       CALL store%item('run/step_settings', run%step_settings)
+      CALL store%item('run/component_starts', run%component_starts)
       IF (.NOT. store%is_reading()) RETURN
 
       IF (PRESENT(header_time)) THEN
@@ -246,6 +265,14 @@ CONTAINS
             CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
       END DO
+      DO i = 1, 2 ! sediment and contaminants
+         IF (.NOT. (run%components(i + 1) .AND. this%components(i + 1))) CYCLE
+         IF (ABS(run%component_starts(i) - this%component_starts(i)) > 0.0_R8P) THEN
+            WRITE (message, '(3A,2(F0.2,A))') 'The run is not an exact continuation. The start of ', TRIM(COMPONENT_NAMES(i + 1)), &
+               ' was at ', run%component_starts(i), ' h in the first run and is at ', this%component_starts(i), ' h now.'
+            CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, TRIM(message), UZNOW)
+         END IF
+      END DO
 
    END SUBROUTINE run_state
 
@@ -261,6 +288,8 @@ CONTAINS
       run%dimensions = [NX, NY, total_no_elements, total_no_links, top_cell_no, NS, NV]
       run%components = [BEXSM, BEXSY, BEXCM, BEXCM .AND. ISMN, iszq]
       run%step_settings = [TMAX, PALFA, PMAX]
+      IF (BEXSY) run%component_starts(1) = TSH - TIH
+      IF (BEXCM) run%component_starts(2) = TCH - TIH
 
    END FUNCTION current_run
 
@@ -393,18 +422,11 @@ CONTAINS
 
    END FUNCTION find_dump
 
-   !> Stops a restart with components whose state is not in the file.
+   !> Stops a restart with nitrate, whose state is not in the file.
    SUBROUTINE stop_if_unsupported()
 
-      CHARACTER(LEN=LENGTH_LINE) :: names
-
-      IF (.NOT. BEXCM) RETURN
-
-      names = 'contaminants'
-      IF (ISMN) names = 'contaminants, nitrate'
-      CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
-         'Hotstart is not possible with these components, because their state is not in the hotstart file: '// &
-         TRIM(names)//'.', UZNOW)
+      IF (BEXCM .AND. ISMN) CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
+         'Hotstart is not possible with nitrate, because its state is not in the hotstart file.', UZNOW)
 
    END SUBROUTINE stop_if_unsupported
 

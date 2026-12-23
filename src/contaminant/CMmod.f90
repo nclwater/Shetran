@@ -65,6 +65,7 @@ MODULE CMmod
    USE mod_load_filedata, ONLY: ALALLI, ALREDC, ALREDF, ALREDI, ALREDL, ALRED2
    USE UTILSMOD, ONLY: DCOPY
    USE MNMOD, only: MNCONT, MNINITIALISE, MNISINITIALISED
+   USE mod_state_store, ONLY: state_store
    IMPLICIT NONE
 
    INTEGER :: JBK       !! Current bank side, 1 or 2, shared by the column preparation and solve paths.
@@ -90,8 +91,90 @@ MODULE CMmod
    DOUBLEPRECISION :: bank_flow_concentration = 0.0D0
 
    PRIVATE
-   PUBLIC :: CMSIM, CMRD, start_nitrate
+   PUBLIC :: CMSIM, CMRD, start_nitrate, cm_state
 CONTAINS
+
+   !> Writes or reads the state of the contaminant component, which must be initialised.
+   !>
+   !> Most of it are values of the previous step, because the solution uses their change over the step.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE cm_state(store)
+      USE MOD_PARAMETERS, ONLY: I_P
+      USE CONT_CC, ONLY: NCON, CCCC, CCCCO, SSSS, SSSSO, CCAPIO, IIICFO, CCCCW, RSW, RSWC, RSWT, FSF, FSFC, FSFT, FCPBKO, GCPBKO
+      USE COLM_CO, ONLY: DSWO, QIO, QQRFO, RSZWLO, ZONEO, GGAMMO, QQQSWO, QQO, UUAJPO, VSTHEO
+      USE SED_CS, ONLY: NSED
+      USE SED_CO, ONLY: DLSO, GNUO, FBETAO, FDELO, FBBEDO, FBTSDO
+      USE LINK_CW, ONLY: ACPBDO, ACPSFO, THBED, THBEDO
+      USE PLANT_CC, ONLY: BCPAA, BCPBB, GMCBBO, PFONE, NPL
+
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      INTEGER(KIND=I_P) :: i
+      CHARACTER(LEN=8) :: suffix !! Number of the contaminant.
+
+      ! concentrations
+      DO i = 1, NCON
+         WRITE (suffix, '(A,I0)') '_', i
+         CALL store%item('contaminants/dynamic'//TRIM(suffix), CCCC(1:NEL, :, i))
+         CALL store%item('contaminants/dynamic_previous'//TRIM(suffix), CCCCO(1:NEL, :, i))
+         CALL store%item('contaminants/dead_space'//TRIM(suffix), SSSS(1:NEL, :, i))
+         CALL store%item('contaminants/dead_space_previous'//TRIM(suffix), SSSSO(1:NEL, :, i))
+         CALL store%item('contaminants/bank_factor_dynamic'//TRIM(suffix), FCPBKO(:, :, :, i))
+         CALL store%item('contaminants/bank_factor_dead_space'//TRIM(suffix), GCPBKO(:, :, :, i))
+      END DO
+      CALL store%item('contaminants/rain_previous', CCAPIO(1:NCON))
+      CALL store%item('contaminants/dry_deposition_previous', IIICFO(1:NCON))
+      CALL store%item('contaminants/well_water', CCCCW(1:NEL, 1:NCON))
+      CALL store%item('contaminants/bank_flow', bank_flow_concentration)
+
+      ! retardation factors of the surface water and their derivatives
+      CALL store%item('contaminants/surface_factor', RSW(1:NEL, 1:NCON))
+      CALL store%item('contaminants/surface_factor_by_concentration', RSWC(1:NEL, 1:NCON))
+      CALL store%item('contaminants/surface_factor_by_time', RSWT(1:NEL, 1:NCON))
+      CALL store%item('contaminants/stream_factor', FSF(1:NLF, 1:NCON))
+      CALL store%item('contaminants/stream_factor_by_concentration', FSFC(1:NLF, 1:NCON))
+      CALL store%item('contaminants/stream_factor_by_time', FSFT(1:NLF, 1:NCON))
+
+      ! water in the columns, previous step
+      CALL store%item('contaminants/surface_depth', DSWO)
+      CALL store%item('contaminants/net_rain_flow', QIO)
+      CALL store%item('contaminants/base_flow', QQRFO)
+      CALL store%item('contaminants/well_flow', RSZWLO)
+      CALL store%item('contaminants/column_depth', ZONEO)
+      CALL store%item('contaminants/exchange_rate', GGAMMO)
+      CALL store%item('contaminants/surface_flow', QQQSWO)
+      CALL store%item('contaminants/lateral_flow', QQO)
+      CALL store%item('contaminants/vertical_flow', UUAJPO)
+      CALL store%item('contaminants/theta', VSTHEO)
+
+      ! sediment and river bed, previous step
+      CALL store%item('contaminants/loose_depth', DLSO(1:NEL))
+      CALL store%item('contaminants/erosion_rate', GNUO(1:NEL))
+      CALL store%item('contaminants/loose_fractions', FBETAO(1:NEL, 1:NSED))
+      CALL store%item('contaminants/mobile_fractions', FDELO(1:NEL, 1:NSED))
+      CALL store%item('contaminants/bed_fractions', FBBEDO(1:NLF, 1:NSED))
+      CALL store%item('contaminants/deposited_fractions', FBTSDO(1:NLF, 1:NSED))
+      CALL store%item('contaminants/bed_area', ACPBDO(1:NLF))
+      CALL store%item('contaminants/stream_area', ACPSFO(1:NLF))
+      CALL store%item('contaminants/bed_theta', THBED(1:NLF))
+      CALL store%item('contaminants/bed_theta_previous', THBEDO(1:NLF))
+
+      IF (.NOT. ISPLT) RETURN
+      DO i = 1, NCON
+         WRITE (suffix, '(A,I0)') '_', i
+         CALL store%item('contaminants/plant_a'//TRIM(suffix), BCPAA(1:NEL, :, i))
+         CALL store%item('contaminants/plant_b'//TRIM(suffix), BCPBB(1:NEL, :, i))
+      END DO
+      CALL store%item('contaminants/plant_mass_previous', GMCBBO(1:NEL, :))
+      CALL store%item('contaminants/plant_cover', PFONE(1:NEL, :))
+      CALL store%item('contaminants/plant_types', NPL(1:NEL))
+
+   END SUBROUTINE cm_state
 
 !> @brief Reads the contaminant data file and initialises contaminant controls.
 !>

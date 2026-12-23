@@ -122,6 +122,7 @@ MODULE FRmod
    LOGICAL :: BPHSZ  !! Print phreatic-surface-level arrays.
    LOGICAL :: BPBAL  !! Print water-balance arrays.
    LOGICAL :: BPSD   !! Print snow-depth arrays.
+   LOGICAL, PROTECTED :: cm_has_started = .FALSE. !! The contaminant component is initialised.
 
    CHARACTER(LEN=80) :: TITLE !! Current run title or input-section heading.
    CHARACTER(256)    :: msg   !! Shared formatted diagnostic message.
@@ -146,7 +147,8 @@ MODULE FRmod
    PRIVATE
 
    PUBLIC :: FROPEN, FRINIT, FRSORT, FROUTPUT, FRMB, FRRESP, FRIND, FRLTL, INCM, & !REST NEEDED FOR AD ONLY
-             tsh, tch, bstore, btime, DATE_FROM_HOUR, start_output_schedule, output_state
+             tsh, tch, bstore, btime, DATE_FROM_HOUR, start_output_schedule, output_state, &
+             start_contaminants, cm_has_started
 
 CONTAINS
 
@@ -4920,6 +4922,22 @@ CONTAINS
       IF (ISPLT) CALL INPL
 
    END SUBROUTINE INCM
+
+   !> Initialises the contaminant component. This is its first step.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Separated from [[run_sim:simulation]], for the hotstart. |
+   !> @endhistory
+   SUBROUTINE start_contaminants()
+      USE COLM_CG, ONLY: deallocate_colm_cg
+
+      CALL INCM(BEXSY)
+      CALL deallocate_colm_cg()
+      cm_has_started = .TRUE.
+
+   END SUBROUTINE start_contaminants
 
 !> @brief Reads evapotranspiration input and initialises ET state.
 !>

@@ -29,7 +29,7 @@ The end of the simulation (FR6) must be after its start (FR4).
 | Vegetation tables, PSI/RCF/FET tables, boundary categories, soil curves, cells per column and soil zone, MN canopy table | Limited by fixed array sizes; the message gives the limit | 1076 |
 | Combinations of options that leave input undefined or unread | See the record of commit 1.5 | 1077 |
 | Hotstart file | Must have a complete record at or after the start time | 1080 |
-| Hotstart with contaminants or nitrate | Not possible yet | 1082 |
+| Hotstart with nitrate | Not possible yet | 1082 |
 | Missing value in a met file (`,,`) | Not allowed in a record that the run needs | 1075 |
 | Dated met file | Must start at the start of the run or earlier; stamps must increase | 1079 |
 
