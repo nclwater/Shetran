@@ -200,8 +200,6 @@ list_short_runtime = [
 # (partial) outputs are compared as usual. When a fix changes the exit code,
 # the run is reported as failing until this entry is updated.
 expected_exit_codes = {
-    # fatal error 1025 "INVALID TIMESTEP" on the first step after the hotstart
-    "timestep-hotstart-rain-restart-fatal": 1,
     # segmentation fault in FRINIT (signal 11; subprocess returns the negative
     # signal number on Linux/macOS)
     "timestep-snow-hotstart-transit": -11,

@@ -4,13 +4,11 @@
 !> process-specific modules. [[extra_output]] writes the end-of-run error
 !> summary and spatially averaged water-balance totals to the `.pri` output.
 !> [[balwat]] maintains the per-column/link cumulative water-balance
-!> diagnostic `WBERR`. [[metin]] reads or interpolates the meteorological
-!> forcing (precipitation, potential evaporation, radiation, wind,
-!> temperature, and time-varying vegetation/canopy parameters) needed as the
-!> simulation clock advances. [[tmstep]] computes the next model timestep,
-!> subject to soft-start, snowmelt, meteorological record-boundary, and
-!> runtime-error-driven limits, and calls [[metin]] to keep forcing data
-!> current for the chosen step.
+!> diagnostic `WBERR`. [[tmstep]] computes the next model timestep, subject to
+!> soft-start, snowmelt, rain depth, and runtime-error-driven limits, and reads
+!> the meteorological forcing for it (precipitation, potential evaporation,
+!> radiation, wind, temperature, and time-varying vegetation parameters). The
+!> met files are series of [[mod_time_series]].
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -35,18 +33,18 @@ MODULE rest
    USE AL_C, ONLY: ARXL, CWIDTH, CLAI, DELTAZ, EEVAP, ERUZ, &
       NLYRBT, NV, &
       PLAI, PNETTO, QVSBF, QVSWEL, QBKF, QOC, QVSH, VSTHE, WBERR
-   USE AL_D, ONLY: flerrc, balanc, syerrc, cmerrc, carea, DTMET2, BHOTRD, &
-      BHOTTI, EPD, NM, PRD, NRAIN, DTMET3, PE, DTMET, MED, RN, OBSPE, &
+   USE AL_D, ONLY: flerrc, balanc, syerrc, cmerrc, carea, DTMET2, &
+      EPD, NM, PRD, NRAIN, DTMET3, PE, DTMET, MED, RN, OBSPE, &
       U, TA, VPD, VHT, SD, BEXSM, precip_m_per_s, NRAINC, &
       tah, tal, ista
    USE ETmod, ONLY: MODECS, CSTCAP, RELCST, TIMCST, NCTCST, CSTCA1, MODEPL, RELPLA, TIMPLA, NCTPLA, &
       PLAI1, MODECL, RELCLA, TIMCLA, NCTCLA, CLAI1, MODEVH, RELVHT, TIMVHT, NCTVHT, &
       VHT1, BMETP, BMETAL, BMETDATES, MEASPE, del, NROWCST, NROWPLA, NROWCLA, NROWVHT
-   USE UTILSMOD, ONLY: HOUR_FROM_DATE, TERPO1, TIME_TOLERANCE
-   USE stdlib_system, ONLY: base_name
+   USE UTILSMOD, ONLY: TERPO1
+   USE mod_time_series, ONLY: time_series, SERIES_DEPTH, SERIES_STATE, SERIES_RATE
 
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, LENGTH_FILEPATH, I_P, R8P, LENGTH_LINEVERYLONG, LENGTH_TEXT_R8P
-   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, FID_logfile, ERR_STOP
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
+   USE MOD_ERROR, ONLY: errstat_alloc, FID_logfile
 
    USE OCmod2, ONLY: GETHRF
 
@@ -55,33 +53,24 @@ MODULE rest
 
    LOGICAL :: FIRST_balwat = .TRUE. !! `.TRUE.` until `BALWAT` has initialised `STORW_balwat` and `WBERR` on its first call.
    DOUBLEPRECISION :: STORW_balwat(NELEE) = zero !! Water storage depth for each element/link at the previous `BALWAT` call (m).
-   DOUBLEPRECISION :: pinp(nvee + 10) = zero !! Current precipitation input by rain station, used by `METIN` and `TMSTEP` (mm/hr).
-   DOUBLEPRECISION :: METIME = zero !! End time of the current precipitation/full-meteorological record window (h).
-   DOUBLEPRECISION :: MELAST = zero !! Start time of the current precipitation/full-meteorological record window (h).
-   DOUBLEPRECISION :: EPTIME = zero !! End time of the current potential-evaporation record window (h).
+   DOUBLE PRECISION :: METIME = zero !! End of the current precipitation or full-met record (h).
+   DOUBLE PRECISION :: MELAST = zero !! Start of the current precipitation or full-met record (h).
 
-   ! Met files that have ended, see check_met_file_end. They are not read again: a second
-   ! read after the end of a file is an error in Fortran.
-   LOGICAL :: has_prd_ended = .FALSE. !! `.TRUE.` once `PRD` has ended.
-   LOGICAL :: has_epd_ended = .FALSE. !! `.TRUE.` once `EPD` has ended.
-   LOGICAL :: has_tah_ended = .FALSE. !! `.TRUE.` once `TAH` has ended.
-   LOGICAL :: has_tal_ended = .FALSE. !! `.TRUE.` once `TAL` has ended.
-   LOGICAL :: has_med_ended = .FALSE. !! `.TRUE.` once `MED` has ended.
-
-   ! Dated meteorological record buffer, see READ_DATED_RECORD -----------------
-   INTEGER, PARAMETER :: RECORD_HEADROOM = 10 !! Characters kept free at the end of `MET_RECORD`; a record reaching into them is treated as too long for the buffer.
-   INTEGER, PARAMETER :: IOSTAGE_NONE = 0 !! `READ_DATED_RECORD` completed without an error.
-   INTEGER, PARAMETER :: IOSTAGE_RECORD = 1 !! `READ_DATED_RECORD` failed while reading the timestamp and record text.
-   INTEGER, PARAMETER :: IOSTAGE_VALUES = 2 !! `READ_DATED_RECORD` failed while parsing the values of the record.
-   INTEGER, PARAMETER :: IOS_SHORT_RECORD = 1 !! `IOS` reported by `READ_DATED_RECORD` for a record holding fewer values than expected.
-
-   CHARACTER(LEN=:), ALLOCATABLE :: MET_RECORD !! Reusable buffer holding the value part of the dated meteorological record currently being read.
-   LOGICAL :: MET_RECORD_SIZED = .FALSE. !! `.TRUE.` once `MET_RECORD` has been resized from its initial capacity to fit the first data line read.
+   ! Met series, see open_met_series -------------------------------------------
+   INTEGER(KIND=I_P), PARAMETER :: N_MED_STATES = 6 !! Values for each met station in a `MED` record, see [[read_med_record]].
+   LOGICAL           :: is_met_open = .FALSE. !! `.TRUE.` once the met series are open.
+   TYPE(time_series) :: series_rain !! `PRD`, or `MED` with all met values.
+   TYPE(time_series) :: series_pe !! `EPD`.
+   TYPE(time_series) :: series_ta_high !! `TAH`.
+   TYPE(time_series) :: series_ta_low !! `TAL`.
+   REAL(KIND=R8P), ALLOCATABLE :: pinp(:) !! Current rain by rain station (mm/h).
+   REAL(KIND=R8P), ALLOCATABLE :: pein(:) !! PE at the end of the step by met station (mm/h); only for printing.
+   REAL(KIND=R8P), ALLOCATABLE :: ta_high(:) !! Maximum temperature at the end of the step by met station (C).
+   REAL(KIND=R8P), ALLOCATABLE :: ta_low(:) !! Minimum temperature at the end of the step by met station (C).
 
    PRIVATE
 
-   PUBLIC :: BALWAT, TMSTEP, EXTRA_OUTPUT, &
-      metime, melast, eptime, pinp
+   PUBLIC :: BALWAT, TMSTEP, EXTRA_OUTPUT
 
 CONTAINS
 
@@ -331,656 +320,226 @@ CONTAINS
 
    END SUBROUTINE BALWAT
 
-   !> Reads one dated meteorological record: its timestamp and `NVALUES` values.
+   !> Opens the met series at the start of the run.
    !>
-   !> The record text is read into the module buffer `MET_RECORD`, whose capacity
-   !> is proportional to the number of values actually expected rather than to a
-   !> fixed worst case. The buffer starts at `LENGTH_LINEVERYLONG` characters and
-   !> is resized once the first data line has been read successfully, to
+   !> | `BMETAL` | Series |
+   !> |:---------|:-------|
+   !> | `.TRUE.` | `PRD`, `EPD`, and `TAH` and `TAL` if `ISTA`; with time stamps if `BMETDATES` |
+   !> | `.FALSE.` | `MED` with all values, see [[read_med_record]] |
    !>
-   !> \[
-   !> capacity = \max(NVALUES \cdot LENGTH\_TEXT\_R8P,\; len\_trim(record)) +
-   !>            RECORD\_HEADROOM .
-   !> \]
-   !>
-   !> Because all dated files (`PRD`, `EPD`, `TAH`, `TAL`) share the buffer, a
-   !> later call needing more room grows it again; the capacity therefore
-   !> converges to the widest record in use and no per-record allocation occurs.
-   !>
-   !> A record whose text reaches into the last `RECORD_HEADROOM` characters may
-   !> have been truncated. The buffer is then grown (doubled, capped at
-   !> `LENGTH_LINEVERYLONG`), the record is re-read after a `BACKSPACE`, and the
-   !> run stops with a diagnostic if even `LENGTH_LINEVERYLONG` characters are
-   !> not enough.
-   !>
-   !> The timestamp is parsed once per record into `DATEHOUR` using
-   !> [[utilsmod:hour_from_date]]; the seconds field is consumed but not used.
-   !> `DATEHOUR` and `VALUES` are left unchanged when the read fails, so an
-   !> end-of-file caller keeps whatever fallback it has already set.
-   !>
-   !> `IOS` follows the usual convention (`<0` end of file, `>0` error) and
-   !> `IOSTAGE` reports which step failed, so callers can keep their own
-   !> file-specific messages. Only the record read reports end of file: a record
-   !> that exists but carries fewer than `NVALUES` values is reported as the
-   !> error `IOS_SHORT_RECORD` instead, because it is a data problem rather than
-   !> the end of the series.
-   !>
-   !> @history
-   !> | Date | Author | Version | Description |
-   !> |:-----|:-------|:--------|:------------|
-   !> | 2026-08-22 | SvB | - | Initial version, replacing the fixed 100000-character record buffer in [[metin]]. |
-   !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
-   !> @endhistory
-   SUBROUTINE READ_DATED_RECORD(UNIT, NVALUES, DATEHOUR, VALUES, IOS, IOSTAGE)
-      IMPLICIT NONE
-
-      ! Arguments
-      INTEGER, INTENT(IN)             :: UNIT     !! Unit of the dated meteorological file to read from.
-      INTEGER, INTENT(IN)             :: NVALUES  !! Number of values expected after the timestamp.
-      DOUBLE PRECISION, INTENT(INOUT) :: DATEHOUR !! Record timestamp in SHETRAN hours; unchanged when the record could not be read.
-      DOUBLE PRECISION, INTENT(INOUT) :: VALUES(:)!! Receives `VALUES(1:NVALUES)`; unchanged when the record could not be read.
-      INTEGER, INTENT(OUT)            :: IOS      !! Status of the read: `0` success, `<0` end of file, `>0` error.
-      INTEGER, INTENT(OUT)            :: IOSTAGE  !! Step that failed: `IOSTAGE_NONE`, `IOSTAGE_RECORD`, or `IOSTAGE_VALUES`.
-
-      ! Locals
-      INTEGER :: YEAR, MONTH, DAY, HOUR, MINUTE, SECOND
-      INTEGER :: NEEDED, TRIMMED
-
-      INTEGER(KIND=I_P) :: status
-      CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG= text from the failed (de)allocation.
-      !----------------------------------------------------------------------*
-
-      IOSTAGE = IOSTAGE_NONE
-      NEEDED = NVALUES*LENGTH_TEXT_R8P + RECORD_HEADROOM
-
-      IF (.NOT. ALLOCATED(MET_RECORD)) THEN
-         ! start from the reserved capacity; the first data line sets the real size
-         ALLOCATE (CHARACTER(LEN=LENGTH_LINEVERYLONG) :: MET_RECORD, STAT=status, ERRMSG=emsg)
-         CALL errstat_alloc(status, "MET_RECORD", "rest:READ_DATED_RECORD", emsg, sim_time=UZNOW)
-         MET_RECORD_SIZED = .FALSE.
-      ELSE IF (MET_RECORD_SIZED .AND. LEN(MET_RECORD) < NEEDED) THEN
-         ! a wider file than the one that sized the buffer
-         CALL RESIZE_MET_RECORD(MIN(NEEDED, LENGTH_LINEVERYLONG))
-      END IF
-
-      read_record: DO
-         READ (UNIT, 9000, IOSTAT=IOS) YEAR, MONTH, DAY, HOUR, MINUTE, SECOND, MET_RECORD
-
-         IF (IOS /= 0) THEN
-            IOSTAGE = IOSTAGE_RECORD
-            RETURN
-         END IF
-
-         TRIMMED = LEN_TRIM(MET_RECORD)
-         IF (TRIMMED <= LEN(MET_RECORD) - RECORD_HEADROOM) EXIT read_record
-
-         ! the record filled the buffer: grow and read it again, or give up
-         IF (LEN(MET_RECORD) >= LENGTH_LINEVERYLONG) THEN
-            WRITE (*, 9010) ' Error reading a dated meteorological time series file. A record needs more than ', &
-               LENGTH_LINEVERYLONG, ' characters for ', NVALUES, &
-               ' values. Reduce the number of stations or the column width of the file.'
-            CALL ERR_STOP(255)
-         END IF
-
-         CALL RESIZE_MET_RECORD(MIN(2*LEN(MET_RECORD), LENGTH_LINEVERYLONG))
-         BACKSPACE (UNIT)
-      END DO read_record
-
-      DATEHOUR = HOUR_FROM_DATE(YEAR, MONTH, DAY, HOUR, MINUTE)
-
-      READ (MET_RECORD, *, IOSTAT=IOS) VALUES(1:NVALUES)
-      IF (IOS /= 0) THEN
-         ! a record that exists but holds too few values is a data error, not an end of file
-         IF (IOS < 0) IOS = IOS_SHORT_RECORD
-         IOSTAGE = IOSTAGE_VALUES
-         RETURN
-      END IF
-
-      IF (.NOT. MET_RECORD_SIZED) THEN
-         ! first full data line read: make the buffer proportional to the record
-         CALL RESIZE_MET_RECORD(MIN(MAX(NEEDED, TRIMMED + RECORD_HEADROOM), LENGTH_LINEVERYLONG))
-         MET_RECORD_SIZED = .TRUE.
-      END IF
-
-      RETURN
-
-      ! FORMAT STATEMENTS
-9000  FORMAT(I4, 1X, I2, 1X, I2, 1X, I2, 1X, I2, 1X, I2, 1X, A)
-9010  FORMAT(A, I0, A, I0, A)
-
-   END SUBROUTINE READ_DATED_RECORD
-
-   !> Reallocates the dated meteorological record buffer `MET_RECORD` to `CAPACITY` characters.
-   !>
-   !> The buffer contents are not preserved; callers resize it only between
-   !> records or immediately before re-reading a record.
-   !>
-   !> @history
-   !> | Date | Author | Version | Description |
-   !> |:-----|:-------|:--------|:------------|
-   !> | 2026-08-22 | SvB | - | Initial version. |
-   !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
-   !> @endhistory
-   SUBROUTINE RESIZE_MET_RECORD(CAPACITY)
-      IMPLICIT NONE
-
-      ! Arguments
-      INTEGER, INTENT(IN) :: CAPACITY !! New buffer length in characters.
-
-      INTEGER(KIND=I_P) :: ios
-      CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG= text from the failed (de)allocation.
-
-      !----------------------------------------------------------------------*
-
-      IF (ALLOCATED(MET_RECORD)) THEN
-         IF (LEN(MET_RECORD) == CAPACITY) RETURN
-         DEALLOCATE (MET_RECORD, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "MET_RECORD", "rest:RESIZE_MET_RECORD", emsg, sim_time=UZNOW)
-      END IF
-
-      ALLOCATE (CHARACTER(LEN=CAPACITY) :: MET_RECORD)
-
-   END SUBROUTINE RESIZE_MET_RECORD
-
-   !> Accepts the end of a met file in the overshoot of the last step, or stops the run.
-   !>
-   !> The last step of a run ends after the end of the run. A record that would
-   !> begin at the end of the run or later, within `TIME_TOLERANCE`, is therefore
-   !> not needed. If the missing record would begin earlier, the run stops with
-   !> error 1075.
-   !>
-   !> Each record covers one interval, so the number of records read follows from
-   !> the start of the missing one.
+   !> [[frmod:INET]] has read the first line of each file. After a hotstart, the
+   !> series move to the simulation time in [[TMSTEP]], before the rain limit of the
+   !> first step.
    !>
    !> @history
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-12-23 | SvB | - | Initial version. |
    !> @endhistory
-   SUBROUTINE check_met_file_end(fid, description, record_start, interval, has_ended)
+   SUBROUTINE open_met_series()
 
-      ! Arguments
-      INTEGER, INTENT(IN)          :: fid !! Unit of the file that has ended.
-      CHARACTER(LEN=*), INTENT(IN) :: description !! Content of the file for the message.
-      REAL(KIND=R8P), INTENT(IN)   :: record_start !! Start of the missing record (h since the start of the run).
-      REAL(KIND=R8P), INTENT(IN)   :: interval !! Interval of the records from `ET3` (h).
-      LOGICAL, INTENT(OUT)         :: has_ended !! `.TRUE.`: the file must not be read again.
-
-      ! Locals
-      CHARACTER(LEN=LENGTH_FILEPATH) :: filename !! Name of the file as opened.
-      CHARACTER(LEN=LENGTH_LINE)     :: message !! Text of error 1075.
-      REAL(KIND=R8P)                 :: run_end !! End of the run (h since the start of the run).
+      INTEGER(KIND=I_P) :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      LOGICAL :: is_rain(NRAIN + N_MED_STATES*NM) !! Values of a `MED` record that are rain.
 
       !----------------------------------------------------------------------*
 
-      has_ended = .TRUE.
-      run_end = TTH - TIH
-      IF (record_start >= run_end - TIME_TOLERANCE) RETURN
+      ALLOCATE (pinp(NRAIN), pein(NM), ta_high(NM), ta_low(NM), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, 'pinp, pein, ta_high, ta_low', 'rest:open_met_series', emsg, sim_time=UZNOW)
+      pinp = 0.0_R8P
+      pein = 0.0_R8P
+      ta_high = 0.0_R8P
+      ta_low = 0.0_R8P
 
-      INQUIRE (UNIT=fid, NAME=filename)
-      WRITE (message, '(5A,F0.3,A,I0,A,F0.6,A,F0.3,2A)') &
-         'The ', description, ' file "', base_name(TRIM(filename)), '" ends at ', record_start, ' h (', &
-         NINT(record_start/interval), ' records of ', interval, ' h), but the run ends at ', run_end, ' h. ', &
-         'Extend the file. A rounded interval in ET3 adds up, e.g. 0.0833 h for 5 minutes: give more digits.'
-      CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
-
-   END SUBROUTINE check_met_file_end
-
-   !> Checks the status of a read from the full meteorological file `MED`.
-   !>
-   !> A read error stops the run. The end of the file is passed on to
-   !> [[check_met_file_end]].
-   !>
-   !> @history
-   !> | Date | Author | Version | Description |
-   !> |:-----|:-------|:--------|:------------|
-   !> | 2026-12-23 | SvB | - | Initial version. Read errors were ignored before. |
-   !> @endhistory
-   SUBROUTINE check_med_read(ios, emsg)
-
-      ! Arguments
-      INTEGER, INTENT(IN)          :: ios !! `IOSTAT=` of the read.
-      CHARACTER(LEN=*), INTENT(IN) :: emsg !! `IOMSG=` of the read.
-
-      !----------------------------------------------------------------------*
-
-      IF (ios > 0) CALL errstat_read(ios, 'rest:METIN (full meteorological file MED)', emsg, sim_time=UZNOW)
-      IF (ios < 0) CALL check_met_file_end(MED, 'full meteorological data', MELAST, DTMET, has_med_ended)
-
-   END SUBROUTINE check_med_read
-
-   !> Reads the measured potential evaporation of one met station from `MED`.
-   !>
-   !> Does nothing for a station without measurements (`MEASPE` = 0). After the end
-   !> of the file, `OBSPE` keeps its last value.
-   !>
-   !> @history
-   !> | Date | Author | Version | Description |
-   !> |:-----|:-------|:--------|:------------|
-   !> | 2026-12-23 | SvB | - | Initial version, from two copies in [[metin]]. |
-   !> @endhistory
-   SUBROUTINE read_measured_pe(station)
-
-      ! Arguments
-      INTEGER, INTENT(IN) :: station !! Number of the met station.
-
-      ! Locals
-      REAL(KIND=R8P)             :: potential_evap !! Value read (mm/h).
-      INTEGER                    :: ios !! `IOSTAT=` of the read.
-      CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` of the read.
-
-      !----------------------------------------------------------------------*
-
-      IF (MEASPE(station) == 0 .OR. has_med_ended) RETURN
-
-      READ (MED, '(12X, G12.6)', IOSTAT=ios, IOMSG=emsg) potential_evap
-      CALL check_med_read(ios, emsg)
-      IF (has_med_ended) RETURN
-
-      ! CONVERT TO MM/S
-      OBSPE(station) = potential_evap/3600.0_R8P
-
-   END SUBROUTINE read_measured_pe
-
-   !> Reads the next record of the potential evaporation file or of a temperature file.
-   !>
-   !> The files may have a time stamp in front of the values (`BMETDATES`). It is
-   !> only read to check its format. The record starts at `EPTIME`. After the end
-   !> of the file, `values` keeps the last record.
-   !>
-   !> @history
-   !> | Date | Author | Version | Description |
-   !> |:-----|:-------|:--------|:------------|
-   !> | 2026-12-23 | SvB | - | Initial version, from four copies per file in [[metin]]. |
-   !> @endhistory
-   SUBROUTINE read_pe_or_temperature(fid, description, has_ended, values)
-
-      ! Arguments
-      INTEGER, INTENT(IN)           :: fid !! Unit of the file: `EPD`, `TAH` or `TAL`.
-      CHARACTER(LEN=*), INTENT(IN)  :: description !! Content of the file for messages.
-      LOGICAL, INTENT(INOUT)        :: has_ended !! Whether the file has ended.
-      REAL(KIND=R8P), INTENT(INOUT) :: values(:) !! Last record; `values(1:NM)` is replaced.
-
-      ! Locals
-      REAL(KIND=R8P)             :: record(NM) !! Values of the record being read.
-      REAL(KIND=R8P)             :: date_hour !! Time stamp of the record (h).
-      INTEGER                    :: ios !! `IOSTAT=` of the read.
-      INTEGER                    :: iostage !! Step of the dated read that failed.
-      CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` of the read.
-
-      !----------------------------------------------------------------------*
-
-      IF (has_ended) RETURN
-
-      IF (BMETDATES) THEN
-         date_hour = 0.0_R8P
-         CALL READ_DATED_RECORD(fid, NM, date_hour, record, ios, iostage)
-
-         IF (ios > 0) THEN
-            WRITE (*, '(3A,I0,A)') ' Error reading the ', description, &
-               ' time series file. This should have the date in iso 8601 format followed by ', NM, ' values on each row'
-            CALL ERR_STOP(255)
+      IF (BMETAL) THEN
+         CALL series_rain%open(PRD, 'precipitation', SERIES_DEPTH, NRAIN, DTMET2, TIH, TTH, BMETDATES)
+         CALL series_pe%open(EPD, 'potential evaporation', SERIES_DEPTH, NM, DTMET3, TIH, TTH, BMETDATES, &
+                             is_zero_after_end=SPREAD(.FALSE., 1, NM))
+         IF (ISTA) THEN
+            CALL series_ta_high%open(TAH, 'maximum temperature', SERIES_STATE, NM, DTMET3, TIH, TTH, BMETDATES)
+            CALL series_ta_low%open(TAL, 'minimum temperature', SERIES_STATE, NM, DTMET3, TIH, TTH, BMETDATES)
          END IF
       ELSE
-         READ (fid, *, IOSTAT=ios, IOMSG=emsg) record(1:NM)
-         IF (ios > 0) CALL errstat_read(ios, 'rest:METIN ('//description//' file)', emsg, sim_time=UZNOW)
+         is_rain = .FALSE.
+         is_rain(1:NRAIN) = .TRUE.
+         CALL series_rain%open(MED, 'full meteorological data', SERIES_RATE, SIZE(is_rain), DTMET, TIH, TTH, .FALSE., &
+                               read_med_record, is_rain)
       END IF
 
-      IF (ios < 0) THEN
-         CALL check_met_file_end(fid, description, EPTIME, DTMET3, has_ended)
-      ELSE
-         values(1:NM) = record(1:NM)
-      END IF
+      is_met_open = .TRUE.
 
-   END SUBROUTINE read_pe_or_temperature
+   END SUBROUTINE open_met_series
 
-   !> Reads or interpolates meteorological forcing required by ET, interception, and snowmelt.
+   !> Reads one record of the full meteorological file `MED`.
    !>
-   !> `METIN` advances precipitation, potential evaporation, radiation, wind,
-   !> temperature, vapour pressure deficit, and (via [[utilsmod:terpo1]]) the
-   !> current time-varying canopy-storage-capacity, plant/land-cover leaf-area,
-   !> and vegetation-height values in [[etmod]] needed for the current
-   !> simulation time. In date-aware mode, [[tmstep]] first checks and positions
-   !> the dated forcing files; `METIN` then consumes the selected records and
-   !> converts their ISO-8601-like date fields to SHETRAN hours using
-   !> [[utilsmod:hour_from_date]].
+   !> The fixed formats follow the user manual. Blank fields are read as zero.
    !>
-   !> | Mode | Files and records | Code path |
-   !> |:-----|:-------------------|:----------|
-   !> | `BMETAL=.FALSE.` | Full meteorological data in `MED`, updated every `DTMET` hours. If `NM=NRAIN`, rainfall and meteorological data share the same station distribution and are read together; optional measured PE follows on the next `MED` record. If `NM/=NRAIN`, meteorological and rainfall data are read from separate `MED` record groups. | Reads `RN`, `U`, `TA`, `DEL`, `VPD`, optional `OBSPE`, and `PINP`. |
-   !> | `BMETAL=.TRUE.` | Separate precipitation (`PRD`) and potential-evaporation (`EPD`) files, updated every `DTMET2` and `DTMET3` hours respectively. Optional date-aware files carry an ISO-8601-like first column when `BMETDATES=.TRUE.`, with optional companion max/min-temperature files (`TAH`/`TAL`) when `ISTA` is enabled. | `PINP` is read from `PRD`; potential evaporation `PEIN`/`OBSPE` is read from `EPD`. |
+   !> | Stations | Order in the file |
+   !> |:---------|:------------------|
+   !> | `NM` = `NRAIN` | For each station: rain, `RN`, `U`, pressure, `TA`, `DEL`, `VPD` on two lines, then measured PE if `MEASPE` = 1 |
+   !> | `NM` /= `NRAIN` | For each met station: the same without rain. Then rain, one line for each rain station |
    !>
-   !> The principal variables and units are:
-   !>
-   !> | Variable | Meaning | Input units | Internal use |
-   !> |:---------|:--------|:------------|:-------------|
-   !> | `ISITE` | Station identifier. | - | Read but not used for interpolation here. |
-   !> | `METIME` | Validity time of the current meteorological data. | h | Advanced by `DTMET`, `DTMET2`, or `DTMET3`. |
-   !> | `DTMET` | Full meteorological-data interval. | h | `MED` update interval. |
-   !> | `DTMET2` | Precipitation-data interval. | h | `PRD` update interval. |
-   !> | `DTMET3` | Potential-evaporation-data interval. | h | `EPD` update interval. |
-   !> | `PINP` | Precipitation. | mm/hr in `MED`; interval depth over `DTMET2` in `PRD` | Stored as a rate in mm/hr for timestep accumulation in [[tmstep]]. |
-   !> | `OBSPE` | Measured potential evaporation/evapotranspiration. | mm/hr in `MED`; interval depth over `DTMET3` in `EPD` | Converted to mm/s for ET calculations. |
-   !> | `RN` | Net radiation. | W/m^2 | Used by ET. |
-   !> | `U` | Wind speed. | m/s | Used by ET. |
-   !> | `TA` | Air temperature. | C | Used by ET and snowmelt; from max/min temperature average when `ISTA` is enabled. |
-   !> | `DEL` | Slope of saturation vapour pressure versus temperature. | mb/C | Used by ET. |
-   !> | `VPD` | Vapour pressure deficit. | mb | Used by ET. |
-   !> | `PA` | Atmospheric pressure. | mb | Read from `MED` into the local `PA` but not otherwise used. |
-   !> | `IDATA` | Data-quality indicator. | - | Read from `MED` but not used. |
-   !>
-   !> For separate `PRD`/`EPD` files the input is an interval amount; the code
-   !> converts it to a rate before later timestep averaging:
-   !>
-   !> \[
-   !> PINP_i = \frac{PRD_i}{DTMET2},\qquad
-   !> PEIN_i = \frac{EPD_i}{DTMET3}.
-   !> \]
-   !>
-   !> [[tmstep]] later accumulates `PINP` over the model timestep and converts
-   !> the average precipitation to `precip_m_per_s` with
-   !> `PTOT / UZNEXT / 3.6E6`. For separate `EPD` input, `METIN` accumulates
-   !> potential evaporation over the current model timestep,
-   !>
-   !> \[
-   !> PETOT_i = \sum_m \Delta t_m\,PEIN_{i,m},
-   !> \]
-   !>
-   !> then stores the ET-module value as
-   !>
-   !> \[
-   !> OBSPE_i = \frac{PETOT_i}{UZNEXT\,3600},
-   !> \]
-   !>
-   !> in mm/s. When max/min temperature forcing is available, the air
-   !> temperature used at the end of the timestep is the simple average
-   !> \(TA_i=(TAHIGH_i+TALOW_i)/2\). A file that ends before the run stops it with
-   !> error 1075, see [[check_met_file_end]]. If only the overshoot of the last step is
-   !> missing, the precipitation there is zero, and all other values stay at the
-   !> last record. A malformed record is a fatal error. The legacy comment notes that
-   !> precipitation is averaged over the computational timestep elsewhere;
-   !> that averaging is performed by [[tmstep]].
-   !>
-   !> Finally, `METIN` updates any time-varying vegetation parameters flagged
-   !> in [[etmod]] (`MODECS`, `MODEPL`, `MODECL`, `MODEVH`) by calling
-   !> [[utilsmod:terpo1]] at the current `TIMEUZ` (see [[al_d]]) for canopy-storage
-   !> capacity (`CSTCAP`), plant leaf area (`PLAI`), land-cover leaf area
-   !> (`CLAI`), and vegetation height (`VHT`), for every vegetation type `1:NV`.
-   !>
-   !> @note
-   !> For dated `PRD`/`EPD`/`TAH`/`TAL` files the parsed dates are used for
-   !> start-file checks and initial positioning in [[tmstep]]. Within this
-   !> routine the active record windows are still advanced by `DTMET2` and
-   !> `DTMET3`.
-   !> @endnote
+   !> `values` holds the rain of all stations (mm/h), then `N_MED_STATES` values for
+   !> each met station: `RN`, `U`, `TA`, `DEL`, `VPD` and PE (mm/h). The pressure is
+   !> not used.
    !>
    !> @history
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
-   !> | 1994-10-01 | RAH | 3.4.1 | Added legacy double-precision typing. |
-   !> | 1996-12-28 | RAH | 4.1 | Initialised `PELAST`; moved data from `SPEC.ET`; removed redundant interpolation argument. |
-   !> | 2026-03-19 | SB | 4.6.1 | Added optional date-aware meteorological input handling (`BMETDATES`, `TAH`/`TAL`). |
-   !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with named `DO`/`CYCLE`/`EXIT` loop constructs. |
-   !> | 2026-05-10 | SvB | - | Replaced interactive "press enter to continue" prompts after fatal read errors with `ERROR STOP`. |
-   !> | 2026-08-22 | SvB | - | Moved dated record reading into [[rest:read_dated_record]], replacing the fixed 100000-character line buffer. |
-   !> | 2026-12-23 | SvB | - | Error 1075 if a file ends before the run; read errors in `MED` are reported. Merged the four copies of the PE and temperature read into [[rest:read_pe_or_temperature]]. |
+   !> | 2026-12-23 | SvB | - | Initial version, from `METIN`. |
    !> @endhistory
-   SUBROUTINE METIN(IFLAG)
-      IMPLICIT NONE
+   SUBROUTINE read_med_record(fid, values, ios, emsg)
 
-      ! Input arguments
-      INTEGER, INTENT(IN) :: IFLAG !! Read mode: `1` advances precipitation records; `2` advances potential evaporation, temperature, and time-varying vegetation parameters.
+      ! Arguments
+      INTEGER, INTENT(IN)             :: fid !! Unit of the file.
+      REAL(KIND=R8P), INTENT(INOUT)   :: values(:) !! Values of the record.
+      INTEGER, INTENT(OUT)            :: ios !! `IOSTAT=` of the read.
+      CHARACTER(LEN=*), INTENT(INOUT) :: emsg !! `IOMSG=` of the read.
 
-      ! Locals, etc
-      INTEGER             :: I, IDATA, ISITE, K, NN
-      DOUBLE PRECISION    :: EPLAST, TCURR, TEND
-      REAL(KIND=R8P)      :: PETOT(NM) !! PE over the time step (mm).
-      REAL(KIND=R8P), SAVE :: pe_depth(NVEE) = 0.0_R8P !! Last `EPD` record: depth over `DTMET3` (mm).
-      REAL(KIND=R8P), SAVE :: PEIN(NVEE) = 0.0_R8P !! Last `EPD` record as a rate (mm/h).
-      REAL(KIND=R8P), SAVE :: TAHIGH(NVEE) = 0.0_R8P !! Last `TAH` record (C).
-      REAL(KIND=R8P), SAVE :: TALOW(NVEE) = 0.0_R8P !! Last `TAL` record (C).
-      REAL(KIND=R8P)      :: record(7) !! Values of the `MED` record being read.
-      INTEGER             :: ios, iostage
-      CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` text from a failed `READ`.
-      DOUBLE PRECISION    :: prddate
+      ! Locals
+      INTEGER        :: i !! Station.
+      INTEGER        :: k !! Position before the values of a met station.
+      INTEGER        :: site, nn, idata !! Station, count and quality indicator in the file; not used.
+      REAL(KIND=R8P) :: pressure !! Atmospheric pressure; not used.
+
+      !----------------------------------------------------------------------*
+
+      values = 0.0_R8P
+
+      met_station_loop: DO i = 1, NM
+         k = NRAIN + (i - 1)*N_MED_STATES
+
+         IF (NRAIN == NM) THEN
+            READ (fid, '(2I6, 4G12.6, /, 12X, 3G12.6, I12)', IOSTAT=ios, IOMSG=emsg) &
+               site, nn, values(i), values(k + 1), values(k + 2), pressure, values(k + 3:k + 5), idata
+         ELSE
+            READ (fid, '(2I6, 12X, 3G12.6, /, 12X, 3G12.6, I12)', IOSTAT=ios, IOMSG=emsg) &
+               site, nn, values(k + 1), values(k + 2), pressure, values(k + 3:k + 5), idata
+         END IF
+         IF (ios /= 0) RETURN
+
+         IF (MEASPE(i) /= 0) THEN
+            READ (fid, '(12X, G12.6)', IOSTAT=ios, IOMSG=emsg) values(k + 6)
+            IF (ios /= 0) RETURN
+         END IF
+      END DO met_station_loop
+
+      IF (NRAIN /= NM) THEN
+         rain_station_loop: DO i = 1, NRAIN
+            READ (fid, '(2I6, G12.6, 24X, I12)', IOSTAT=ios, IOMSG=emsg) site, nn, values(i), idata
+            IF (ios /= 0) RETURN
+         END DO rain_station_loop
+      END IF
+
+   END SUBROUTINE read_med_record
+
+   !> Takes over a record of the rain series as current input.
+   !>
+   !> Sets the rain rate `pinp`. A record of `MED` also sets the other met values.
+   !> For a record that has not been used before, the values are printed if `BMETP`.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, from `METIN`. |
+   !> @endhistory
+   SUBROUTINE use_met_record(position, is_new)
+
+      ! Arguments
+      INTEGER(KIND=I_P), INTENT(IN) :: position !! Position in the buffer of the series.
+      LOGICAL, INTENT(OUT)          :: is_new !! The record has not been used before.
+
+      ! Locals
+      INTEGER                       :: i !! Station.
+      INTEGER                       :: k !! Position before the values of a met station.
+      REAL(KIND=R8P)                :: record_end !! End of the record (h).
+      REAL(KIND=R8P)                :: record(NRAIN + MERGE(0, N_MED_STATES*NM, BMETAL)) !! Values of the record.
+
+      !----------------------------------------------------------------------*
+
+      CALL series_rain%get_record(position, MELAST, record_end, record)
+      is_new = record_end > METIME
+      METIME = record_end
+      pinp = record(1:NRAIN)
+
+      IF (.NOT. BMETAL .AND. METIME > 0.0_R8P) THEN
+         DO i = 1, NM
+            k = NRAIN + (i - 1)*N_MED_STATES
+            RN(i) = record(k + 1)
+            U(i) = record(k + 2)
+            TA(i) = record(k + 3)
+            DEL(i) = record(k + 4)
+            VPD(i) = record(k + 5)
+            IF (MEASPE(i) /= 0) OBSPE(i) = record(k + 6)/3600.0_R8P ! mm/h to mm/s
+         END DO
+      END IF
+
+      IF (BMETP .AND. is_new) CALL print_met_record()
+
+   END SUBROUTINE use_met_record
+
+   !> Prints the current met input to the PRI file (`BMETP`).
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, from `METIN`. |
+   !> @endhistory
+   SUBROUTINE print_met_record()
+
+      INTEGER :: i !! Station.
+
       !----------------------------------------------------------------------*
 
       IF (BMETAL) THEN
-
-         ! READ PREC. & OBSERVED POT. EVAPOTRANSPIRATION BREAKPOINT FORMAT FILES
-         !-----------------------------------------------------------------------
-
-         ! PRECIPITATION
-         ! read only one line of file (unless hotstarted run)
-
-         IF (IFLAG == 1) THEN
-            precip_read_loop: DO
-               IF (.NOT. has_prd_ended) THEN
-                  IF (BMETDATES) THEN
-                     ! the time stamp is only read to check its format
-                     prddate = 0.0_R8P
-                     CALL READ_DATED_RECORD(prd, NRAIN, prddate, PINP, ios, iostage)
-
-                     IF (ios > 0) THEN
-                        IF (iostage == IOSTAGE_RECORD) THEN
-                           WRITE (*, 9020) ' Error reading the precipitation time series file. '// &
-                              'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00 followed by ', &
-                              NRAIN, ' values on each row'
-                        ELSE
-                           WRITE (*, 9020) ' Error reading the precipitation time series file. '// &
-                              'This should have the date in the iso 8601 format followed by ', NRAIN, ' values'
-                        END IF
-                        CALL ERR_STOP(255)
-                     END IF
-
-                  ELSE
-                     READ (PRD, *, IOSTAT=ios) PINP(1:NRAIN)
-
-                     IF (ios > 0) THEN
-                        WRITE (*, 9020) ' Error reading the precipitation time series file. This should have ', &
-                           NRAIN, ' values on each row with no dates in the first column (see ET1)'
-                        CALL ERR_STOP(255)
-                     END IF
-                  END IF
-
-                  IF (ios < 0) CALL check_met_file_end(PRD, 'precipitation', METIME, DTMET2, has_prd_ended)
-               END IF
-
-               IF (has_prd_ended) PINP(1:NRAIN) = 0.0_R8P
-
-               PINP(1:NRAIN) = PINP(1:NRAIN)/dtmet2
-               MELAST = METIME
-               METIME = METIME + dtmet2
-
-               IF (.NOT. (BHOTRD .AND. METIME < BHOTTI)) EXIT precip_read_loop
-            END DO precip_read_loop
-
-         ELSE
-            ! POT. EVAP and TEMPERATURE DATA READ PART 1
-
-            ! first check for hotstarted run
-            IF (BHOTRD .AND. EPTIME < BHOTTI) THEN
-               hotstart_epd_loop: DO
-                  CALL read_pe_or_temperature(EPD, 'potential evaporation', has_epd_ended, pe_depth)
-                  IF (ISTA) CALL read_pe_or_temperature(TAH, 'maximum temperature', has_tah_ended, TAHIGH)
-                  IF (ISTA) CALL read_pe_or_temperature(TAL, 'minimum temperature', has_tal_ended, TALOW)
-
-                  PEIN(1:NM) = pe_depth(1:NM)/dtmet3
-                  EPTIME = EPTIME + dtmet3
-
-                  IF (EPTIME >= BHOTTI) EXIT hotstart_epd_loop
-               END DO hotstart_epd_loop
-            END IF
-            ! end of check for hotstarted run
-
-            ! calculate average PE value over computational timestep
-            TEND = MIN(UZNOW + UZNEXT, EPTIME)
-            PETOT(1:NM) = (TEND - UZNOW)*PEIN(1:NM)
-
-            ! POT. EVAP and TEMPERATURE DATA READ PART 2
-            ! check if it is time to read in PET data
-            pet_read_loop: DO WHILE (EPTIME < UZNOW + UZNEXT)
-               CALL read_pe_or_temperature(EPD, 'potential evaporation', has_epd_ended, pe_depth)
-               IF (ISTA) CALL read_pe_or_temperature(TAH, 'maximum temperature', has_tah_ended, TAHIGH)
-               IF (ISTA) CALL read_pe_or_temperature(TAL, 'minimum temperature', has_tal_ended, TALOW)
-
-               PEIN(1:NM) = pe_depth(1:NM)/dtmet3
-               EPLAST = EPTIME
-               EPTIME = EPTIME + dtmet3
-               TEND = MIN(UZNOW + UZNEXT, EPTIME)
-               PETOT(1:NM) = PETOT(1:NM) + (TEND - EPLAST)*PEIN(1:NM)
-            END DO pet_read_loop
-
-            OBSPE(1:NM) = PETOT(1:NM)/UZNEXT/3600.0d0
-            ! for simplicity the temperature used is the value at the end of the timestep
-            TA(1:NM) = (TAHIGH(1:NM) + TALOW(1:NM))/2.0d0
-
-         END IF
-
-         ! PRINT OUT INPUT DATA
-         IF (BMETP) THEN
-            WRITE (FID_logfile, 9130) METIME
-            DO I = 1, NM
-               WRITE (FID_logfile, 9140) I, PINP(I), PEIN(I)
-            END DO
-         END IF
-
+         WRITE (FID_logfile, "(//, 1X, 'MET DATA -  TIME :', F8.2, /, ' STATION           RAINFALL      POT. EVAP.(MM/HR)')") METIME
+         DO i = 1, NM
+            WRITE (FID_logfile, '(4X, I2, 9X, F10.3, 9X, F10.3)') i, pinp(MIN(i, NRAIN)), pein(i)
+         END DO
       ELSE
-         ! READ ALL MET. DATA IN FIXED TIME INTERVAL (USUALLY HOURLY) FORMAT
-         !------------------------------------------------------------------
-         IF (IFLAG == 2) RETURN
-
-         IF (NRAIN == NM) THEN
-            !-----NUMBERS OF RAINFALL AND METEOROLOGICAL STATIONS ARE EQUAL
-            IF (BMETP) WRITE (FID_logfile, 9100)
-
-            !-----LOOP ON NUMBER OF MET SITES
-            read_equal_loop: DO
-               MELAST = METIME
-               METIME = METIME + DTMET
-
-               DO I = 1, NM
-                  IF (.NOT. has_med_ended) THEN
-                     READ (MED, 9030, IOSTAT=ios, IOMSG=emsg) ISITE, NN, record(1:7), IDATA
-                     CALL check_med_read(ios, emsg)
-                  END IF
-
-                  IF (has_med_ended) THEN
-                     ! overshoot of the last step: no rain, the other values hold
-                     ISITE = I
-                     PINP(I) = 0.0_R8P
-                  ELSE
-                     PINP(I) = record(1)
-                     RN(I) = record(2)
-                     U(I) = record(3)
-                     TA(I) = record(5) ! record(4) is the atmospheric pressure, which is not used
-                     DEL(I) = record(6)
-                     VPD(I) = record(7)
-                  END IF
-
-                  IF (BMETP) WRITE (FID_logfile, 9040) ISITE, METIME, PINP(I), RN(I), U(I), TA(I), DEL(I), VPD(I)
-
-                  CALL read_measured_pe(I)
-               END DO
-
-               ! READ TO START SIMULATION TIME, IF HOTSTART
-               IF (.NOT. (BHOTRD .AND. METIME < BHOTTI)) EXIT read_equal_loop
-            END DO read_equal_loop
-
-         ELSE
-            !-----NUMBERS OF RAINFALL AND METEOROLOGICAL STATIONS ARE UNEQUAL
-            IF (BMETP) WRITE (FID_logfile, 9110)
-
-            !-----LOOP ON NUMBER OF MET SITES
-            read_unequal_loop: DO
-               MELAST = METIME
-               METIME = METIME + DTMET
-
-               DO I = 1, NM
-                  IF (.NOT. has_med_ended) THEN
-                     READ (MED, 9060, IOSTAT=ios, IOMSG=emsg) ISITE, NN, record(1:6), IDATA
-                     CALL check_med_read(ios, emsg)
-                  END IF
-
-                  IF (has_med_ended) THEN
-                     ! overshoot of the last step: the values hold
-                     ISITE = I
-                  ELSE
-                     RN(I) = record(1)
-                     U(I) = record(2)
-                     TA(I) = record(4) ! record(3) is the atmospheric pressure, which is not used
-                     DEL(I) = record(5)
-                     VPD(I) = record(6)
-                  END IF
-
-                  IF (BMETP) WRITE (FID_logfile, 9070) ISITE, METIME, RN(I), U(I), TA(I), DEL(I), VPD(I)
-
-                  CALL read_measured_pe(I)
-               END DO
-
-               IF (BMETP) WRITE (FID_logfile, 9120)
-
-               !-----LOOP ON NUMBER OF RAIN SITES
-               DO I = 1, NRAIN
-                  IF (.NOT. has_med_ended) THEN
-                     READ (MED, 9080, IOSTAT=ios, IOMSG=emsg) ISITE, NN, record(1), IDATA
-                     CALL check_med_read(ios, emsg)
-                  END IF
-
-                  IF (has_med_ended) THEN
-                     ISITE = I
-                     PINP(I) = 0.0_R8P
-                  ELSE
-                     PINP(I) = record(1)
-                  END IF
-
-                  IF (BMETP) WRITE (FID_logfile, 9090) ISITE, METIME, PINP(I)
-               END DO
-
-               ! READ TO SIMULATION START TIME, IF HOTSTART
-               IF (.NOT. (BHOTRD .AND. METIME < BHOTTI)) EXIT read_unequal_loop
-            END DO read_unequal_loop
-
-         END IF
+         WRITE (FID_logfile, "(//, 1X, 'MET DATA - SITE    TIME      NET RADN    WIND SPEED     AIR TEMP          DEL          VPD')")
+         DO i = 1, NM
+            WRITE (FID_logfile, "('0', 8X, I6, F8.2, 5X, 5(F12.6, 1X))") i, METIME, RN(i), U(i), TA(i), DEL(i), VPD(i)
+         END DO
+         WRITE (FID_logfile, "(//, 1X, 'RAIN DATA - SITE    TIME      RAINFALL')")
+         DO i = 1, NRAIN
+            WRITE (FID_logfile, "('0', 9X, I6, F8.2, 5X, F12.6)") i, METIME, pinp(i)
+         END DO
       END IF
 
-      !--------------------------------------------
-      !     CHECK TIME-VARYING MODEL PARAMETERS
-      !--------------------------------------------
-      TCURR = TIMEUZ
-      DO K = 1, NV
-         ! sb 04032025 for dynamically allocated arrays use NV not NVEE
-         IF (MODECS(K) /= 0) CALL TERPO1(CSTCAP, TCURR, RELCST, TIMCST, NROWCST, NCTCST, CSTCA1, NV, K)
-         IF (MODEPL(K) /= 0) CALL TERPO1(PLAI, TCURR, RELPLA, TIMPLA, NROWPLA, NCTPLA, PLAI1, NV, K)
-         IF (MODECL(K) /= 0) CALL TERPO1(CLAI, TCURR, RELCLA, TIMCLA, NROWCLA, NCTCLA, CLAI1, NV, K)
-         IF (MODEVH(K) /= 0) CALL TERPO1(VHT, TCURR, RELVHT, TIMVHT, NROWVHT, NCTVHT, VHT1, NV, K)
+   END SUBROUTINE print_met_record
+
+   !> Sets the time-varying vegetation parameters for the current step.
+   !>
+   !> Interpolates `CSTCAP`, `PLAI`, `CLAI` and `VHT` in their tables
+   !> ([[utilsmod:terpo1]]) at the start of the step, for each vegetation type that has
+   !> a table (`MODECS`, `MODEPL`, `MODECL`, `MODEVH`).
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, from `METIN`. |
+   !> @endhistory
+   SUBROUTINE update_vegetation()
+
+      INTEGER :: k !! Vegetation type.
+
+      !----------------------------------------------------------------------*
+
+      DO k = 1, NV
+         IF (MODECS(k) /= 0) CALL TERPO1(CSTCAP, TIMEUZ, RELCST, TIMCST, NROWCST, NCTCST, CSTCA1, NV, k)
+         IF (MODEPL(k) /= 0) CALL TERPO1(PLAI, TIMEUZ, RELPLA, TIMPLA, NROWPLA, NCTPLA, PLAI1, NV, k)
+         IF (MODECL(k) /= 0) CALL TERPO1(CLAI, TIMEUZ, RELCLA, TIMCLA, NROWCLA, NCTCLA, CLAI1, NV, k)
+         IF (MODEVH(k) /= 0) CALL TERPO1(VHT, TIMEUZ, RELVHT, TIMVHT, NROWVHT, NCTVHT, VHT1, NV, k)
       END DO
 
-      RETURN
-
-      ! FORMAT STATEMENTS
-9020  FORMAT(A, I0, A)
-9030  FORMAT(2I6, 4G12.6, /, 12X, 3G12.6, I12)
-9040  FORMAT('0', 8X, I6, F8.2, 5X, 2(3F12.6, '  NOT_USED  '))
-9060  FORMAT(2I6, 12X, 3G12.6, /, 12X, 3G12.6, I12)
-9070  FORMAT('0', 8X, I6, F8.2, 5X, 2(2F12.6, '  NOT_USED  ':F12.6))
-9080  FORMAT(2I6, G12.6, 24X, I12)
-9090  FORMAT('0', 9X, I6, F8.2, 5X, F12.6, '  NOT_USED  ')
-9100  FORMAT(//, 1X, 'MET DATA - SITE    TIME      RAINFALL    NET RADN', 4X, &
-         'WIND SPEED  ATMOS PRES   AIR TEMP       DEL        VPD         IDATA')
-9110  FORMAT(//, 1X, 'MET DATA - SITE    TIME      NET RADN', 4X, &
-         'WIND SPEED  ATMOS PRES   AIR TEMP       DEL        VPD         IDATA')
-9120  FORMAT(//, 1X, 'RAIN DATA - SITE    TIME      RAINFALL         IDATA')
-9130  FORMAT(//, 1X, 'MET DATA -  TIME :', F8.2, /, ' STATION           RAINFALL      POT. EVAP.(MM/HR)')
-9140  FORMAT(4X, I2, 9X, F10.3, 9X, F10.3)
-
-   END SUBROUTINE METIN
+   END SUBROUTINE update_vegetation
 
 !> Computes the next simulation timestep and reads any required meteorological data.
 !>
 !> `TMSTEP` is called once per model step. It determines the length of the step
 !> with the routines of [[mod_time_control]], which hold the rules, and reads the
-!> meteorological data ([[metin]]) needed for it. This routine is the main point where
+!> meteorological data needed for it. This routine is the main point where
 !> meteorological file timing and hydrological stability controls meet before
 !> the next model step is taken.
 !>
@@ -988,11 +547,9 @@ CONTAINS
 !> growth from the last step, the soft start, 0.5 h if snow is present and any met
 !> station has `TA>0`, and a cut requested by [[ocmod2:OCFIX]].
 !>
-!> For date-aware forcing (`BMETDATES`) the first call checks that `PRD`,
-!> `EPD`, and optional `TAH`/`TAL` records do not start after the simulation
-!> start date. It also skips older records until the first record whose date
-!> is within `TIME_TOLERANCE` of `TIH` or later, then backspaces so [[metin]]
-!> can read that record.
+!> The met files are series of [[mod_time_series]]. The first call opens them
+!> ([[open_met_series]]). Each step first moves them to its start and releases the
+!> records before it, also after a hotstart.
 !>
 !> Precipitation is accumulated over the candidate timestep by splitting at
 !> meteorological record boundaries:
@@ -1013,8 +570,9 @@ CONTAINS
 !> \frac{PTOT_{NRAINC(e)}}{UZNEXT\,3.6\times10^6}.
 !> \]
 !>
-!> Finally `METIN(2)` reads or interpolates PE and time-varying
-!> vegetation/canopy parameters needed for the timestep.
+!> Finally PE is averaged over the step, the temperature is taken at its end, and
+!> [[update_vegetation]] sets the vegetation parameters from their tables. In
+!> full-met mode, this is only done with a new record.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -1027,23 +585,19 @@ CONTAINS
 !> | 2026-03-19 | SB | 4.6.1 | Added date-aware checks for meteorological forcing files. |
 !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with named `DO`/`CYCLE`/`EXIT` loop constructs. |
 !> | 2026-12-23 | SvB | - | Moved the rules for the length of the step to [[mod_time_control]]. |
+!> | 2026-12-23 | SvB | - | The met files are read with [[mod_time_series]]. After a hotstart they are positioned before the rain limit of the first step. |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
 
 ! Locals, etc
-      INTEGER             :: I, IEL, IFLAG, IOS
+      INTEGER             :: I, IEL
+      INTEGER(KIND=I_P)   :: position !! Position of a record in the buffer of the rain series.
       DOUBLE PRECISION    :: TSOFT, PTOT(NRAIN)
+      REAL(KIND=R8P)      :: PETOT(NM) !! PE in the step (mm).
       LOGICAL             :: is_limited_by_rain, is_melt_possible
-      LOGICAL             :: PRDFIRST = .TRUE., PRDFIRST1 = .TRUE.
-      LOGICAL             :: EPDFIRST = .TRUE., EPDFIRST1 = .TRUE.
-      LOGICAL             :: TAHFIRST = .TRUE., TAHFIRST1 = .TRUE.
-      LOGICAL             :: TALFIRST = .TRUE., TALFIRST1 = .TRUE.
-      INTEGER             :: prdyear, prdmonth, prdday, prdhour, prdminute
-      INTEGER             :: epdyear, epdmonth, epdday, epdhour, epdminute
-      INTEGER             :: tahyear, tahmonth, tahday, tahhour, tahminute
-      INTEGER             :: talyear, talmonth, talday, talhour, talminute
-      DOUBLE PRECISION    :: prddate, epddate, tahdate, taldate
+      LOGICAL             :: is_new_record !! The met record has not been used before.
+      LOGICAL             :: is_vegetation_due !! The vegetation tables are used in this step.
 !----------------------------------------------------------------------*
 
 ! ----------------------------------------------------------------------
@@ -1060,197 +614,29 @@ CONTAINS
 ! ----------------------------------------------------------------------
 !  2.  READ METEOROLOGICAL DATA AND REDUCE TMSTEP IF NECESSARY
 ! ----------------------------------------------------------------------
+      IF (.NOT. is_met_open) CALL open_met_series()
 
-! ----------------------------------------------------------------------
-!  2a.   check the start date is not before any met data occurs
-! ----------------------------------------------------------------------
-      IF (BMETDATES .AND. PRDFIRST1) THEN
-         PRDFIRST1 = .FALSE.
-         READ (prd, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-            prdyear, prdmonth, prdday, prdhour, prdminute
-
-         IF (ios /= 0) THEN
-            WRITE (*, '(A)') ' Error reading the precipitation time series file. '// &
-               'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00'
-            CALL ERR_STOP(255)
-         END IF
-
-         BACKSPACE (prd)
-         prddate = HOUR_FROM_DATE(prdyear, prdmonth, prdday, prdhour, prdminute)
-
-         ! check that the first precipitation record starts at most one interval after
-         ! the start of the simulation
-         IF (tih + dtmet2 + TIME_TOLERANCE < prddate) THEN
-            WRITE (*, '(A)') ' The precipitation data starts after the simulation start date. '// &
-               'Check the precipitation data dates and the start time of the simulation'
-            CALL ERR_STOP(255)
-         END IF
-      END IF
-
-      IF (BMETDATES .AND. EPDFIRST1) THEN
-         EPDFIRST1 = .FALSE.
-         READ (epd, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-            epdyear, epdmonth, epdday, epdhour, epdminute
-
-         IF (ios /= 0) THEN
-            WRITE (*, '(A)') ' Error reading the potential evaporation time series file. '// &
-               'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00'
-            CALL ERR_STOP(255)
-         END IF
-
-         BACKSPACE (epd)
-         epddate = HOUR_FROM_DATE(epdyear, epdmonth, epdday, epdhour, epdminute)
-
-         IF (tih + dtmet3 + TIME_TOLERANCE < epddate) THEN
-            WRITE (*, '(A)') ' The potential evaporation data starts after the simulation start date. '// &
-               'Check the potential evaporation data dates and the start time of the simulation'
-            CALL ERR_STOP(255)
-         END IF
-      END IF
-
-      IF (BMETDATES .AND. TAHFIRST1 .AND. ISTA) THEN
-         TAHFIRST1 = .FALSE.
-         READ (tah, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-            tahyear, tahmonth, tahday, tahhour, tahminute
-
-         IF (ios /= 0) THEN
-            WRITE (*, '(A)') ' Error reading the maximum temperature time series file. '// &
-               'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00'
-            CALL ERR_STOP(255)
-         END IF
-
-         BACKSPACE (tah)
-         tahdate = HOUR_FROM_DATE(tahyear, tahmonth, tahday, tahhour, tahminute)
-
-         IF (tih + dtmet3 + TIME_TOLERANCE < tahdate) THEN
-            WRITE (*, '(A)') ' The maximum temperature data starts after the simulation start date. '// &
-               'Check the maximum temperature dates and the start time of the simulation'
-            CALL ERR_STOP(255)
-         END IF
-      END IF
-
-      IF (BMETDATES .AND. TALFIRST1 .AND. ISTA) THEN
-         TALFIRST1 = .FALSE.
-         READ (tal, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-            talyear, talmonth, talday, talhour, talminute
-
-         IF (ios /= 0) THEN
-            WRITE (*, '(A)') ' Error reading the minimum temperature time series file. '// &
-               'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00'
-            CALL ERR_STOP(255)
-         END IF
-
-         BACKSPACE (tal)
-         taldate = HOUR_FROM_DATE(talyear, talmonth, talday, talhour, talminute)
-
-         IF (tih + dtmet3 + TIME_TOLERANCE < taldate) THEN
-            WRITE (*, '(A)') ' The minimum temperature data starts after the simulation start date. '// &
-               'Check the minimum temperature dates and the start time of the simulation'
-            CALL ERR_STOP(255)
-         END IF
-      END IF
-
-! ----------------------------------------------------------------------
-!  2b.   If the met data has dates then the first values can be ignored
-!        if the simulation start date is after the met data start date
-! ----------------------------------------------------------------------
-      IF (BMETDATES .AND. PRDFIRST) THEN
-         DO
-            READ (prd, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-               prdyear, prdmonth, prdday, prdhour, prdminute
-
-            IF (ios /= 0) THEN
-               WRITE (*, '(A)') ' Error reading the precipitation time series file. '// &
-                  'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00'
-               WRITE (*, '(A)') ' Check the format of the precipitation time series file '// &
-                  'and the end date is not before the start date of the simulation'
-               CALL ERR_STOP(255)
-            END IF
-
-            prddate = HOUR_FROM_DATE(prdyear, prdmonth, prdday, prdhour, prdminute)
-            ! use the first record that starts at or after the start date
-            IF (prddate + TIME_TOLERANCE > tih) THEN
-               PRDFIRST = .FALSE.
-               BACKSPACE (prd)
-               EXIT
-            END IF
-         END DO
-      END IF
-
-      IF (BMETDATES .AND. EPDFIRST) THEN
-         DO
-            READ (epd, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-               epdyear, epdmonth, epdday, epdhour, epdminute
-
-            IF (ios /= 0) THEN
-               WRITE (*, '(A)') ' Error reading the potential evaporation time series file. '// &
-                  'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00 '
-               WRITE (*, '(A)') ' Check the format of the potential evaporation time series file '// &
-                  'and the end date is not before the start date of the simulation'
-               CALL ERR_STOP(255)
-            END IF
-
-            epddate = HOUR_FROM_DATE(epdyear, epdmonth, epdday, epdhour, epdminute)
-            IF (epddate + TIME_TOLERANCE > tih) THEN
-               EPDFIRST = .FALSE.
-               BACKSPACE (epd)
-               EXIT
-            END IF
-         END DO
-      END IF
-
-      IF (BMETDATES .AND. TAHFIRST .AND. ISTA) THEN
-         DO
-            READ (tah, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-               tahyear, tahmonth, tahday, tahhour, tahminute
-
-            IF (ios /= 0) THEN
-               WRITE (*, '(A)') ' Error reading the maximum temperature time series file. '// &
-                  'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00 '
-               WRITE (*, '(A)') ' Check the format of the maximum daily temperature time series file '// &
-                  'and the end date is not before the start date of the simulation'
-               CALL ERR_STOP(255)
-            END IF
-
-            tahdate = HOUR_FROM_DATE(tahyear, tahmonth, tahday, tahhour, tahminute)
-            IF (tahdate + TIME_TOLERANCE > tih) THEN
-               TAHFIRST = .FALSE.
-               BACKSPACE (tah)
-               EXIT
-            END IF
-         END DO
-      END IF
-
-      IF (BMETDATES .AND. TALFIRST .AND. ISTA) THEN
-         DO
-            READ (tal, '(i4,1x,i2,1x,i2,1x,i2,1x,i2)', iostat=ios) &
-               talyear, talmonth, talday, talhour, talminute
-
-            IF (ios /= 0) THEN
-               WRITE (*, '(A)') ' Error reading the minimum daily temperature time series file. '// &
-                  'This should have the date in the iso 8601 format e.g 1980-01-01T00:00:00 '
-               WRITE (*, '(A)') ' Check the format of the minimum daily temperature time series file '// &
-                  'and the end date is not before the start date of the simulation'
-               CALL ERR_STOP(255)
-            END IF
-
-            taldate = HOUR_FROM_DATE(talyear, talmonth, talday, talhour, talminute)
-            IF (taldate + TIME_TOLERANCE > tih) THEN
-               TALFIRST = .FALSE.
-               BACKSPACE (tal)
-               EXIT
-            END IF
-         END DO
+      ! the start of the step; after a hotstart, this skips the records before it
+      CALL series_rain%move_to(UZNOW)
+      IF (BMETAL) THEN
+         CALL series_pe%move_to(UZNOW)
+         IF (ISTA) CALL series_ta_high%move_to(UZNOW)
+         IF (ISTA) CALL series_ta_low%move_to(UZNOW)
       END IF
 
       ! rain of the step, with the current record
-      CALL time_limit_rain_current(METIME, PINP(1:NRAIN), PTOT, is_limited_by_rain)
+      position = 1
+      CALL use_met_record(position, is_new_record)
+      ! in full-met mode, the tables are only used with a new record
+      is_vegetation_due = BMETAL .OR. is_new_record
+      CALL time_limit_rain_current(METIME, pinp, PTOT, is_limited_by_rain)
 
       ! read further records up to the end of the step
       DO WHILE (.NOT. is_limited_by_rain .AND. METIME < UZNOW + UZNEXT)
-         IFLAG = 1
-         CALL METIN(IFLAG)
-         CALL time_limit_rain_record(MELAST, METIME, PINP(1:NRAIN), PTOT, is_limited_by_rain)
+         position = position + 1
+         CALL use_met_record(position, is_new_record)
+         is_vegetation_due = is_vegetation_due .OR. is_new_record
+         CALL time_limit_rain_record(MELAST, METIME, pinp, PTOT, is_limited_by_rain)
       END DO
 
 ! check for invalid timestep (could be a result of data errors)
@@ -1267,9 +653,24 @@ CONTAINS
          precip_m_per_s(IEL) = PTOT(NRAINC(IEL))/UZNEXT/3.6E6
       END DO
 
-      ! read in breakpoint PE for this timestep (if required)
-      IFLAG = 2
-      CALL METIN(IFLAG)
+      ! average PE of the step; the temperature is the value at the end of the step
+      IF (BMETAL) THEN
+         CALL series_pe%get_sum(UZNOW, UZNOW + UZNEXT, PETOT)
+         OBSPE(1:NM) = PETOT/UZNEXT/3600.0D0
+
+         IF (ISTA) THEN
+            CALL series_ta_high%get_value(UZNOW + UZNEXT, ta_high)
+            CALL series_ta_low%get_value(UZNOW + UZNEXT, ta_low)
+         END IF
+         TA(1:NM) = (ta_high + ta_low)/2.0D0
+
+         IF (BMETP) THEN
+            CALL series_pe%get_value(UZNOW + UZNEXT, pein)
+            CALL print_met_record()
+         END IF
+      END IF
+
+      IF (is_vegetation_due) CALL update_vegetation()
 
    END SUBROUTINE TMSTEP
 

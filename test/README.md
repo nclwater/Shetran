@@ -1,9 +1,10 @@
 # Unit tests
 
-Four independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
+Five independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
 the visualisation parser tests, the open-channel row-width test described under
-*OC row width* below, the tests of the input series described under
-*Input series*, and those of the time step described under *Time control*.
+*OC row width* below, the tests of the boundary series and vegetation tables
+described under *Input series*, those of the time step described under
+*Time control*, and those of the met series described under *Time series*.
 
 # Visualisation parser tests
 
@@ -167,6 +168,25 @@ are compared exactly.
 | `window` | An end that is not after the start stops with error 1070 |
 
 No example reaches the cases `requests` and `floor`.
+
+# Time series
+
+Status: implemented.
+
+`time_series.*` covers `src/util/mod_time_series.f90`, which reads the met files.
+The series are written to scratch files, so no input files are required. The case
+is the argument of the executable; all cases but `all` must stop the program with
+the given error.
+
+| Case | Asserts |
+|:-----|:--------|
+| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; a layout with a reader of its own |
+| `too_short` | The file ends before the run: 1075 |
+| `missing_value` | The run needs a record with a missing value: 1075 |
+| `unreadable`, `dated_few_values` | Text or too few values: 24 |
+| `dated_before_run` | The file ends before the start of the run: 1075 |
+| `dated_late` | The file starts more than one interval after the run: 1079 |
+| `dated_blank_line` | A blank line in a dated file stops the run |
 
 # Shared assertion support
 

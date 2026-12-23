@@ -8,7 +8,7 @@
 !> private [[etin]] and [[et]] calculation path.
 !>
 !> [[frmod:inet]] reads user-manual records `ET2`--`ET18` into this module
-!> after [[initialise_etmod]] has run. [[rest:metin]] supplies the current
+!> after [[initialise_etmod]] has run. [[rest:tmstep]] supplies the current
 !> meteorological values and advances time-varying vegetation parameters.
 !> [[run_sim:simulation]] then calls [[etsim]] before the variably saturated
 !> subsurface calculation on every model step. The resulting rainfall,
@@ -18,9 +18,9 @@
 !>
 !> | State group | Producer or updater | Principal consumer |
 !> |:------------|:--------------------|:-------------------|
-!> | `BMET*`, `MEASPE`, vegetation controls and lookup tables | [[frmod:inet]] | [[rest:metin]], [[et]] |
-!> | `REL*`, `TIM*`, `NCT*`, and `*1` reference values | [[frmod:inet]] and [[rest:metin]] | [[utilsmod:terpo1]] |
-!> | `DEL` | [[rest:metin]] | [[et]] |
+!> | `BMET*`, `MEASPE`, vegetation controls and lookup tables | [[frmod:inet]] | [[rest:tmstep]], [[et]] |
+!> | `REL*`, `TIM*`, `NCT*`, and `*1` reference values | [[frmod:inet]] and [[rest:tmstep]] | [[utilsmod:terpo1]] |
+!> | `DEL` | [[rest:tmstep]] | [[et]] |
 !> | `PSI4`, `UZALFA` | [[etsim]] | [[et]] and exported AD state |
 !>
 !> `NCTCST`, `NCTPLA`, `NCTCLA`, and `NCTVHT` are current lower-breakpoint
@@ -48,7 +48,7 @@
 !> [[frmod:inet]] first attempts `(4L7)` and falls back to the legacy three
 !> logical values, defaulting `BMETDATES` false. The flag applies to separate
 !> precipitation, potential-evaporation, and temperature series handled by
-!> [[rest:metin]].
+!> [[rest:tmstep]].
 !> @endnote
 !>
 !> @history
@@ -165,7 +165,7 @@ CONTAINS
 !> | `REL*`, `TIM*` | `NV x NVBP` | Time-varying vegetation ratios and breakpoint times. |
 !> | `NROW*` | `NV` | Number of rows of these tables. |
 !>
-!> The larger `DEL` extent is intentional current behaviour: [[rest:metin]]
+!> The larger `DEL` extent is intentional current behaviour: [[rest:tmstep]]
 !> writes it by meteorological-site index, while the three active counts can
 !> differ. `NVEE` remains the common compile-time capacity for vegetation,
 !> meteorological, and rainfall categories.

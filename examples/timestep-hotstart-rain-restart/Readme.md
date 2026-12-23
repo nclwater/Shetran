@@ -1,4 +1,4 @@
-# Timestep finding: first hotstart step gets extra rain
+# Timestep finding: rain in the first step after a hotstart
 
 Covers observation 10 in `docs/time_control/overview_current.md`. Check it
 with `python check_timestep_findings.py -f 10-hotstart-rain`.
@@ -17,15 +17,15 @@ Base model: `Cobres1D`. The run restarts from the 120.3333 h dump of
 
 ## Expected signature
 
-On hotstart, `METIN` leaves `MELAST` = 120 h, the start of the rain record
-that contains the restart time. The first step then accumulates rain from
-`MELAST` instead of from the restart time:
+Fixed: the rain series moves to the restart time before the first step.
 
-* first step 120.3333 → 120.3858 h (0.0525 h);
-* rain in that step by the input series: 0.0525 h × 20 mm/h = 1.05 mm;
-* rain applied (first row of `output_cob_mb.csv`): 7.716 mm;
-* the excess is (120.3333 − 120) h × 20 mm/h = 6.666 mm. That rain was
-  already applied before the dump.
+* First step 120.3333 → 120.3858 h (0.0525 h);
+* rain in that step by the input series and in the first row of `output_cob_mb.csv`:
+  0.0525 h × 20 mm/h = 1.05 mm.
+
+Before, the first step got the rain from the start of the record (120 h) on:
+7.716 mm. The excess of (120.3333 − 120) h × 20 mm/h = 6.666 mm had already been
+applied before the dump.
 
 The run finishes normally (exit code 0).
 

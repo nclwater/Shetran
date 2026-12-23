@@ -1,4 +1,4 @@
-# Timestep finding: offset PMAX cut stops a hotstart with error 1025
+# Timestep finding: PMAX limit in the first step after a hotstart
 
 Covers observation 10 in `docs/time_control/overview_current.md`. Check it
 with `python check_timestep_findings.py -f 10-hotstart-rain-fatal`.
@@ -17,17 +17,15 @@ of the base (`PMAX` = 1 mm).
 
 ## Expected signature
 
-The `PMAX` cut measures from `MELAST` = 120 h instead of from the restart
-time:
+Fixed: the limit measures from the restart time. The first step is
+`PMAX` / 20 mm/h = 0.05 h, and the run finishes normally (exit code 0).
+
+Before, it measured from `MELAST` = 120 h, the start of the rain record:
 
 `UZTEST = MELAST − UZNOW + PMAX/PINP = 120 − 120.3333 + 1/20 = −0.2833 h`
 
-The first `TMSTEP` therefore ends with fatal error 1025. `output_cob_pri.txt`
-shows `INVALID TIMESTEP` with `UZNEXT = -0.283300`, `MELAST = 120.000` and
-`METIME = 121.000`. The continuous run passes the same time without problems.
-
-**Expected exit code: 1** (set in `_methods/settings.py`,
-`expected_exit_codes`). The partial outputs are compared as usual.
+The first `TMSTEP` therefore ended with fatal error 1025 (`INVALID TIMESTEP`,
+`UZNEXT = -0.283300`).
 
 ## Regenerating the hot file
 

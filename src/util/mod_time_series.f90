@@ -1,0 +1,544 @@
+!> summary: Reads input series and gives their values for any interval of the simulation.
+!> author: Sven Berendsen, Southampton University
+!>
+!> A [[mod_time_series(module):time_series(type)]] keeps the records it has read
+!> in a buffer. A record has a start, an end and one value per station. Records are
+!> read when a time beyond the last one is asked for. They are released only by
+!> `move_to`, once the simulation time has passed them. A shorter interval from the
+!> same start can therefore be asked for again.
+!>
+!> | Operation | Result |
+!> |:----------|:-------|
+!> | `open` | Connects the series to an open file; positions a dated file at the start of the run |
+!> | `move_to` | Reads up to the simulation time and releases the records before it |
+!> | `get_record` | Start, end and values of a record in the buffer; reads it if necessary |
+!> | `get_sum` | Integral of the values over an interval |
+!> | `get_value` | Values of the record that contains a time |
+!>
+!> The buffer starts with an empty record that ends at the start of the run.
+!>
+!> | Input | Rule |
+!> |:------|:-----|
+!> | File without dates | List-directed: a record may span several lines, blank lines are skipped, and text after the last value is ignored |
+!> | File with dates | One line per record: time stamp, then the values |
+!> | Missing value (`,,`) | Fatal error 1075 if the run needs the record |
+!> | End of the file | Fatal error 1075 if the missing record would start before the end of the run by more than `TIME_TOLERANCE`. Otherwise a last record follows for the overshoot of the last step: rain is 0, other values hold |
+!>
+!> Times are in hours since the start of the run.
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | Initial version. The rules for the end of a file and the dated records are from [[rest(module)]]. |
+!> @endhistory
+MODULE mod_time_series
+
+   USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_LINE, LENGTH_FILEPATH, LENGTH_TEXT_R8P
+   USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, FID_logfile, errstat_alloc
+   USE mod_time_control, ONLY: UZNOW
+   USE UTILSMOD, ONLY: HOUR_FROM_DATE, TIME_TOLERANCE
+   USE stdlib_system, ONLY: base_name
+
+   IMPLICIT NONE
+   PRIVATE
+
+   PUBLIC :: time_series, read_values_interface
+   PUBLIC :: SERIES_DEPTH, SERIES_STATE, SERIES_RATE
+
+   ! kinds of series
+   INTEGER(KIND=I_P), PARAMETER :: SERIES_DEPTH = 1 !! A value is a depth over the interval; the buffer keeps the rate.
+   INTEGER(KIND=I_P), PARAMETER :: SERIES_STATE = 2 !! A value holds during the interval, e.g. a temperature.
+   INTEGER(KIND=I_P), PARAMETER :: SERIES_RATE = 3 !! A value is a rate that holds during the interval.
+
+   REAL(KIND=R8P), PARAMETER :: MISSING_VALUE = -HUGE(1.0_R8P) !! Marks a value that the file does not give.
+   INTEGER(KIND=I_P), PARAMETER :: CAPACITY_START = 8 !! Records the buffer can hold at first.
+   INTEGER(KIND=I_P), PARAMETER :: LENGTH_STAMP = 20 !! Length of a time stamp and the character behind it, e.g. `1980-01-01T00:00:00 `.
+
+   ABSTRACT INTERFACE
+      !> Reads one record that is neither list-directed nor dated.
+      SUBROUTINE read_values_interface(fid, values, ios, emsg)
+         IMPORT :: R8P
+         INTEGER, INTENT(IN) :: fid !! Unit of the file.
+         REAL(KIND=R8P), INTENT(INOUT) :: values(:) !! Values of the record.
+         INTEGER, INTENT(OUT) :: ios !! `IOSTAT=` of the read.
+         CHARACTER(LEN=*), INTENT(INOUT) :: emsg !! `IOMSG=` of the read.
+      END SUBROUTINE read_values_interface
+   END INTERFACE
+
+   !> An input series with a buffer of records.
+   TYPE :: time_series
+      PRIVATE
+      INTEGER :: fid = -1 !! Unit of the file.
+      CHARACTER(LEN=:), ALLOCATABLE :: description !! Content of the file for messages.
+      CHARACTER(LEN=:), ALLOCATABLE :: label !! Content and name of the file for messages.
+      INTEGER(KIND=I_P) :: series_kind = SERIES_STATE !! `SERIES_DEPTH`, `SERIES_STATE` or `SERIES_RATE`.
+      INTEGER(KIND=I_P) :: n_values = 0 !! Number of values in a record.
+      REAL(KIND=R8P) :: interval = 0.0_R8P !! Length of a record [h].
+      REAL(KIND=R8P) :: run_end = 0.0_R8P !! End of the run [h].
+      REAL(KIND=R8P) :: hour_start = 0.0_R8P !! Start of the run, absolute hour count [h].
+      LOGICAL :: is_dated = .FALSE. !! Records start with a time stamp.
+      LOGICAL :: has_ended = .FALSE. !! End of the file reached; it must not be read again.
+      LOGICAL :: is_line_pending = .FALSE. !! `line` holds a record that is not in the buffer yet.
+      INTEGER(KIND=I_P) :: n_read = 0 !! Number of records read, for messages.
+      CHARACTER(LEN=:), ALLOCATABLE :: line !! Last dated record as text.
+      PROCEDURE(read_values_interface), POINTER, NOPASS :: read_values => NULL() !! Read routine for other layouts.
+      LOGICAL, ALLOCATABLE :: is_zero_after_end(:) !! Values that are 0 in the overshoot; the others hold.
+      ! buffer
+      INTEGER(KIND=I_P) :: first = 1 !! Position of the first record in the buffer.
+      INTEGER(KIND=I_P) :: last = 0 !! Position of the last record in the buffer.
+      REAL(KIND=R8P), ALLOCATABLE :: starts(:) !! Start of each record [h].
+      REAL(KIND=R8P), ALLOCATABLE :: ends(:) !! End of each record [h].
+      REAL(KIND=R8P), ALLOCATABLE :: values(:, :) !! Values by station and record.
+      INTEGER(KIND=I_P), ALLOCATABLE :: numbers(:) !! Number of each record in the file, for messages.
+   CONTAINS
+      PROCEDURE, PUBLIC :: open => series_open
+      PROCEDURE, PUBLIC :: move_to => series_move_to
+      PROCEDURE, PUBLIC :: get_record => series_get_record
+      PROCEDURE, PUBLIC :: get_sum => series_get_sum
+      PROCEDURE, PUBLIC :: get_value => series_get_value
+      PROCEDURE :: read_next
+      PROCEDURE :: read_line
+      PROCEDURE :: find_first_record
+      PROCEDURE :: append_record
+      PROCEDURE :: check_values
+      PROCEDURE :: accept_end
+      PROCEDURE :: stop_on_read_error
+   END TYPE time_series
+
+CONTAINS
+
+   !> summary: Connects the series to a file that is already open.
+   !>
+   !> In a dated file, records that start before the start of the run are skipped.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE series_open(self, fid, description, series_kind, n_values, interval, hour_start, hour_end, &
+                          is_dated, read_values, is_zero_after_end)
+      CLASS(time_series), INTENT(INOUT) :: self
+      INTEGER, INTENT(IN) :: fid !! Unit of the file, positioned at the first record.
+      CHARACTER(LEN=*), INTENT(IN) :: description !! Content of the file for messages.
+      INTEGER(KIND=I_P), INTENT(IN) :: series_kind !! `SERIES_DEPTH`, `SERIES_STATE` or `SERIES_RATE`.
+      INTEGER(KIND=I_P), INTENT(IN) :: n_values !! Number of values in a record.
+      REAL(KIND=R8P), INTENT(IN) :: interval !! Length of a record [h].
+      REAL(KIND=R8P), INTENT(IN) :: hour_start !! Start of the run, absolute hour count [h].
+      REAL(KIND=R8P), INTENT(IN) :: hour_end !! End of the run, absolute hour count [h].
+      LOGICAL, INTENT(IN) :: is_dated !! Records start with a time stamp.
+      PROCEDURE(read_values_interface), OPTIONAL :: read_values !! Read routine for a layout that is neither list-directed nor dated.
+      LOGICAL, INTENT(IN), OPTIONAL :: is_zero_after_end(:) !! Values that are 0 in the overshoot of the last step; default: all for a depth, otherwise none.
+
+      INTEGER :: status
+      CHARACTER(LEN=LENGTH_FILEPATH) :: filename
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      self%fid = fid
+      self%description = description
+      filename = ''
+      INQUIRE (UNIT=fid, NAME=filename)
+      self%label = description//' file "'//base_name(TRIM(filename))//'"'
+      self%series_kind = series_kind
+      self%n_values = n_values
+      self%interval = interval
+      self%hour_start = hour_start
+      self%run_end = hour_end - hour_start
+      self%is_dated = is_dated
+      self%has_ended = .FALSE.
+      self%is_line_pending = .FALSE.
+      self%n_read = 0
+      self%read_values => NULL()
+      IF (PRESENT(read_values)) self%read_values => read_values
+
+      IF (ALLOCATED(self%starts)) DEALLOCATE (self%starts, self%ends, self%values, self%numbers, self%is_zero_after_end)
+      ALLOCATE (self%starts(CAPACITY_START), self%ends(CAPACITY_START), self%numbers(CAPACITY_START), &
+                self%values(n_values, CAPACITY_START), self%is_zero_after_end(n_values), STAT=status, ERRMSG=emsg)
+      CALL errstat_alloc(status, 'buffer of the '//description//' file', 'mod_time_series:open', emsg)
+
+      self%is_zero_after_end = series_kind == SERIES_DEPTH
+      IF (PRESENT(is_zero_after_end)) self%is_zero_after_end = is_zero_after_end
+
+      ! empty record up to the start of the run
+      self%first = 1
+      self%last = 1
+      self%starts(1) = 0.0_R8P
+      self%ends(1) = 0.0_R8P
+      self%values(:, 1) = 0.0_R8P
+      self%numbers(1) = 0
+
+      IF (is_dated) CALL self%find_first_record()
+
+   END SUBROUTINE series_open
+
+   !> summary: Reads up to `time` and releases the records that end before it.
+   !>
+   !> Call it with the simulation time only, because released records are lost.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE series_move_to(self, time)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: time !! Simulation time [h].
+
+      DO WHILE (self%ends(self%first) < time)
+         IF (self%first == self%last) CALL self%read_next()
+         self%first = self%first + 1
+      END DO
+
+   END SUBROUTINE series_move_to
+
+   !> summary: Gives a record of the buffer, counted from the first one.
+   !>
+   !> Records are read until the buffer contains it.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE series_get_record(self, position, record_start, record_end, values)
+      CLASS(time_series), INTENT(INOUT) :: self
+      INTEGER(KIND=I_P), INTENT(IN) :: position !! 1 is the first record in the buffer.
+      REAL(KIND=R8P), INTENT(OUT) :: record_start !! Start of the record [h].
+      REAL(KIND=R8P), INTENT(OUT) :: record_end !! End of the record [h].
+      REAL(KIND=R8P), INTENT(OUT) :: values(:) !! Values; rates per hour for a depth.
+
+      INTEGER(KIND=I_P) :: i
+
+      DO WHILE (self%last - self%first + 1 < position)
+         CALL self%read_next()
+      END DO
+
+      i = self%first + position - 1
+      CALL self%check_values(i)
+      record_start = self%starts(i)
+      record_end = self%ends(i)
+      values = self%values(:, i)
+
+   END SUBROUTINE series_get_record
+
+   !> summary: Integrates the values over an interval.
+   !>
+   !> For a depth, the result is the depth in the interval. The interval must start
+   !> in the first record of the buffer, i.e. at the simulation time.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from `METIN` in [[rest(module)]]. |
+   !> @endhistory
+   SUBROUTINE series_get_sum(self, time_start, time_end, total)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: time_start !! Start of the interval [h].
+      REAL(KIND=R8P), INTENT(IN) :: time_end !! End of the interval [h].
+      REAL(KIND=R8P), INTENT(OUT) :: total(:) !! Integral per station.
+
+      INTEGER(KIND=I_P) :: position
+      REAL(KIND=R8P) :: record_start, record_end
+      REAL(KIND=R8P) :: rate(SIZE(total))
+
+      CALL self%get_record(1, record_start, record_end, rate)
+      total = (MIN(time_end, record_end) - time_start)*rate
+
+      position = 1
+      DO WHILE (record_end < time_end)
+         position = position + 1
+         CALL self%get_record(position, record_start, record_end, rate)
+         total = total + (MIN(time_end, record_end) - record_start)*rate
+      END DO
+
+   END SUBROUTINE series_get_sum
+
+   !> summary: Gives the values at a time.
+   !>
+   !> At the boundary of two records, the earlier one counts.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE series_get_value(self, time, values)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: time !! Time, not before the simulation time [h].
+      REAL(KIND=R8P), INTENT(OUT) :: values(:) !! Value per station.
+
+      INTEGER(KIND=I_P) :: i
+
+      DO WHILE (self%ends(self%last) < time)
+         CALL self%read_next()
+      END DO
+
+      i = self%first
+      DO WHILE (self%ends(i) < time)
+         i = i + 1
+      END DO
+
+      CALL self%check_values(i)
+      values = self%values(:, i)
+
+   END SUBROUTINE series_get_value
+
+   !> summary: Reads the next record into the buffer.
+   !>
+   !> The record starts at the end of the last one.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from `METIN` in [[rest(module)]]. |
+   !> @endhistory
+   SUBROUTINE read_next(self)
+      CLASS(time_series), INTENT(INOUT) :: self
+
+      REAL(KIND=R8P) :: record(self%n_values)
+      REAL(KIND=R8P) :: record_start
+      REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
+      INTEGER :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      record_start = self%ends(self%last)
+      ios = 0
+      emsg = ''
+      record = MISSING_VALUE
+
+      IF (.NOT. self%has_ended) THEN
+         IF (ASSOCIATED(self%read_values)) THEN
+            CALL self%read_values(self%fid, record, ios, emsg)
+         ELSE IF (self%is_dated) THEN
+            IF (.NOT. self%is_line_pending) CALL self%read_line(stamp, ios, emsg)
+            self%is_line_pending = .FALSE.
+            IF (ios == 0) THEN
+               READ (self%line(LENGTH_STAMP + 1:), *, IOSTAT=ios, IOMSG=emsg) record
+               ! too few values in a line are an error, not the end of the file
+               IF (ios < 0) THEN
+                  ios = 1
+                  emsg = 'The line has too few values.'
+               END IF
+            END IF
+         ELSE
+            READ (self%fid, *, IOSTAT=ios, IOMSG=emsg) record
+         END IF
+
+         IF (ios > 0) CALL self%stop_on_read_error(emsg)
+         IF (ios < 0) CALL self%accept_end(record_start)
+      END IF
+
+      IF (self%has_ended) THEN
+         ! overshoot of the last step
+         record = MERGE(0.0_R8P, self%values(:, self%last), self%is_zero_after_end)
+      ELSE
+         self%n_read = self%n_read + 1
+         IF (self%series_kind == SERIES_DEPTH) THEN
+            WHERE (record > MISSING_VALUE) record = record/self%interval
+         END IF
+      END IF
+
+      CALL self%append_record(record_start, record_start + self%interval, record)
+
+   END SUBROUTINE read_next
+
+   !> summary: Adds a record to the buffer, and makes room for it if necessary.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE append_record(self, record_start, record_end, record)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: record_start !! Start of the record [h].
+      REAL(KIND=R8P), INTENT(IN) :: record_end !! End of the record [h].
+      REAL(KIND=R8P), INTENT(IN) :: record(:) !! Values of the record.
+
+      INTEGER(KIND=I_P) :: n, capacity
+      INTEGER :: status
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P), ALLOCATABLE :: new_numbers(:)
+      REAL(KIND=R8P), ALLOCATABLE :: new_starts(:), new_ends(:), new_values(:, :)
+
+      IF (self%last == SIZE(self%starts)) THEN
+         n = self%last - self%first + 1
+         capacity = SIZE(self%starts)
+         IF (2*n > capacity) capacity = 2*capacity
+
+         ALLOCATE (new_starts(capacity), new_ends(capacity), new_numbers(capacity), &
+                   new_values(self%n_values, capacity), STAT=status, ERRMSG=emsg)
+         CALL errstat_alloc(status, 'buffer of the '//self%description//' file', 'mod_time_series:append_record', emsg)
+         new_starts(1:n) = self%starts(self%first:self%last)
+         new_ends(1:n) = self%ends(self%first:self%last)
+         new_numbers(1:n) = self%numbers(self%first:self%last)
+         new_values(:, 1:n) = self%values(:, self%first:self%last)
+         CALL MOVE_ALLOC(new_starts, self%starts)
+         CALL MOVE_ALLOC(new_ends, self%ends)
+         CALL MOVE_ALLOC(new_numbers, self%numbers)
+         CALL MOVE_ALLOC(new_values, self%values)
+         self%first = 1
+         self%last = n
+      END IF
+
+      self%last = self%last + 1
+      self%starts(self%last) = record_start
+      self%ends(self%last) = record_end
+      self%values(:, self%last) = record
+      self%numbers(self%last) = self%n_read
+
+   END SUBROUTINE append_record
+
+   !> summary: Reads the time stamp and the text of the next dated record.
+   !>
+   !> The values stay in `line` as text, behind `LENGTH_STAMP` characters. `line` grows
+   !> with the longest record. The seconds of the stamp are not used.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from `READ_DATED_RECORD` in [[rest(module)]]. A line of any length is read completely. |
+   !> @endhistory
+   SUBROUTINE read_line(self, stamp, ios, emsg)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(OUT) :: stamp !! Time stamp, absolute hour count [h].
+      INTEGER, INTENT(OUT) :: ios !! `IOSTAT=` of the read.
+      CHARACTER(LEN=*), INTENT(INOUT) :: emsg !! `IOMSG=` of the read.
+
+      INTEGER :: year, month, day, hour, minute, second
+      INTEGER :: length !! Characters of the line read so far.
+      INTEGER :: n_new !! Characters read by the last read.
+      CHARACTER(LEN=:), ALLOCATABLE :: longer_line
+
+      stamp = 0.0_R8P
+      IF (.NOT. ALLOCATED(self%line)) &
+         ALLOCATE (CHARACTER(LEN=LENGTH_STAMP + self%n_values*LENGTH_TEXT_R8P) :: self%line)
+
+      ! read the line in pieces up to its end
+      length = 0
+      DO
+         READ (self%fid, '(A)', ADVANCE='NO', SIZE=n_new, IOSTAT=ios, IOMSG=emsg) self%line(length + 1:)
+         IF (IS_IOSTAT_EOR(ios)) EXIT
+         IF (ios /= 0) RETURN
+         length = LEN(self%line)
+         ALLOCATE (CHARACTER(LEN=2*length) :: longer_line)
+         longer_line(1:length) = self%line
+         CALL MOVE_ALLOC(longer_line, self%line)
+      END DO
+
+      READ (self%line, '(I4, 5(1X, I2))', IOSTAT=ios, IOMSG=emsg) year, month, day, hour, minute, second
+      IF (ios == 0) stamp = HOUR_FROM_DATE(year, month, day, hour, minute)
+
+   END SUBROUTINE read_line
+
+   !> summary: Moves a dated file to the first record of the run.
+   !>
+   !> This is the first record that starts at the start of the run or later, within
+   !> `TIME_TOLERANCE`. The first record of the file may start at most one interval
+   !> after the start of the run; otherwise the run stops with error 1079.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from [[rest:TMSTEP]]. |
+   !> @endhistory
+   SUBROUTINE find_first_record(self)
+      CLASS(time_series), INTENT(INOUT) :: self
+
+      REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
+      LOGICAL :: is_first_line
+      INTEGER :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg, message
+
+      emsg = ''
+      is_first_line = .TRUE.
+      DO
+         CALL self%read_line(stamp, ios, emsg)
+         IF (ios > 0) CALL self%stop_on_read_error(emsg)
+         IF (ios < 0) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, &
+                                       'The '//self%label//' ends before the start of the run.', UZNOW)
+
+         IF (is_first_line .AND. stamp > self%hour_start + self%interval + TIME_TOLERANCE) THEN
+            WRITE (message, '(3A,F0.3,A)') 'The ', self%label, ' starts ', stamp - self%hour_start, &
+               ' h after the start of the run. Check the time stamps and the start of the run (FR4).'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1079, FID_logfile, 0, 0, TRIM(message), UZNOW)
+         END IF
+         is_first_line = .FALSE.
+
+         IF (stamp + TIME_TOLERANCE > self%hour_start) EXIT
+         self%n_read = self%n_read + 1
+      END DO
+
+      self%is_line_pending = .TRUE.
+
+   END SUBROUTINE find_first_record
+
+   !> summary: Stops the run if a record has a missing value.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE check_values(self, i)
+      CLASS(time_series), INTENT(IN) :: self
+      INTEGER(KIND=I_P), INTENT(IN) :: i !! Position in the buffer.
+
+      INTEGER(KIND=I_P) :: station
+      CHARACTER(LEN=LENGTH_LINE) :: message
+
+      DO station = 1, self%n_values
+         IF (self%values(station, i) > MISSING_VALUE) CYCLE
+         WRITE (message, '(3A,I0,A,F0.3,A,I0,A)') 'The ', self%label, ', record ', self%numbers(i), ' (', &
+            self%starts(i), ' h), has no value for station ', station, '.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END DO
+
+   END SUBROUTINE check_values
+
+   !> summary: Accepts the end of the file in the overshoot of the last step, or stops the run.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from `check_met_file_end` in [[rest(module)]]. |
+   !> @endhistory
+   SUBROUTINE accept_end(self, record_start)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: record_start !! Start of the missing record [h].
+
+      CHARACTER(LEN=LENGTH_LINE) :: message
+
+      self%has_ended = .TRUE.
+      IF (record_start >= self%run_end - TIME_TOLERANCE) RETURN
+
+      WRITE (message, '(3A,F0.3,A,I0,A,F0.6,A,F0.3,2A)') 'The ', self%label, ' ends at ', record_start, ' h (', &
+         self%n_read, ' records of ', self%interval, ' h), but the run ends at ', self%run_end, ' h. ', &
+         'Extend the file. A rounded interval in ET3 adds up, e.g. 0.0833 h for 5 minutes: give more digits.'
+      CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
+
+   END SUBROUTINE accept_end
+
+   !> summary: Stops the run if a record cannot be read.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE stop_on_read_error(self, emsg)
+      CLASS(time_series), INTENT(IN) :: self
+      CHARACTER(LEN=*), INTENT(IN) :: emsg !! `IOMSG=` of the read.
+
+      CHARACTER(LEN=LENGTH_LINE) :: message
+      CHARACTER(LEN=:), ALLOCATABLE :: layout
+
+      layout = ''
+      IF (self%is_dated) layout = 'a time stamp in ISO 8601 format, e.g. 1980-01-01T00:00:00, and '
+      WRITE (message, '(A,I0,3A,I0,2A)') 'Record ', self%n_read + 1, ' of the ', self%label, &
+         ' cannot be read. It needs '//layout, self%n_values, ' values. ', TRIM(emsg)
+      CALL RAISE_ERROR(ERRLVL_fatal, 24, FID_logfile, 0, 0, TRIM(message), UZNOW)
+
+   END SUBROUTINE stop_on_read_error
+
+END MODULE mod_time_series

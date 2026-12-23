@@ -199,6 +199,65 @@ set_tests_properties(time_control.tmax_zero time_control.tmax_large time_control
     PASS_REGULAR_EXPRESSION "error number 1070"
 )
 
+set(TIME_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_series")
+file(MAKE_DIRECTORY "${TIME_SERIES_TEST_MODULE_DIR}")
+
+add_executable(time_series_tests
+    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/tolerance_testing.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/state/AL_G.F90"
+    "${CMAKE_SOURCE_DIR}/src/core/state/AL_C.F90"
+    "${CMAKE_SOURCE_DIR}/src/util/utilsmod.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_time_series.f90"
+    ${SHETRAN_TEST_SUPPORT_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/time_series/test_time_series.f90"
+)
+
+target_link_libraries(time_series_tests PRIVATE
+    fortran_stdlib::fortran_stdlib_strings
+    fortran_stdlib::fortran_stdlib_system
+)
+
+set_target_properties(time_series_tests PROPERTIES
+    Fortran_MODULE_DIRECTORY "${TIME_SERIES_TEST_MODULE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+
+target_include_directories(time_series_tests PRIVATE
+    "${TIME_SERIES_TEST_MODULE_DIR}"
+)
+
+apply_shetran_fortran_options(time_series_tests)
+
+foreach(case all too_short missing_value unreadable dated_late dated_before_run dated_few_values
+             dated_blank_line)
+    add_test(
+        NAME time_series.${case}
+        COMMAND $<TARGET_FILE:time_series_tests> ${case}
+    )
+    set_tests_properties(time_series.${case} PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LABELS "time_series;unit"
+    )
+endforeach()
+
+# these cases must stop the program with the given error
+set_tests_properties(time_series.too_short time_series.missing_value time_series.dated_before_run PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1075"
+)
+set_tests_properties(time_series.unreadable time_series.dated_few_values PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 0024"
+)
+set_tests_properties(time_series.dated_late PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1079"
+)
+set_tests_properties(time_series.dated_blank_line PROPERTIES
+    PASS_REGULAR_EXPRESSION "terminating due to fatal error"
+)
+
 file(GLOB VISUALISATION_PLAN_SOURCES
     LIST_DIRECTORIES FALSE
     "${CMAKE_SOURCE_DIR}/examples/*/model/*visualisation_plan*.txt"

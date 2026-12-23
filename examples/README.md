@@ -255,8 +255,8 @@ exact changes from its base model and the expected signature. They are in the
 | Model | Base | Observation | Expected exit code |
 |:------|:-----|:------------|:-------------------|
 | `timestep-hotstart-rain-continuous` | `Cobres1D` | 10: reference run, writes the hot file | 0 |
-| `timestep-hotstart-rain-restart` | `Cobres1D` | 10: first hotstart step gets extra rain | 0 |
-| `timestep-hotstart-rain-restart-fatal` | `Cobres1D` | 10: offset `PMAX` cut gives error 1025 | 1 |
+| `timestep-hotstart-rain-restart` | `Cobres1D` | 10 (fixed): rain in the first step after a hotstart | 0 |
+| `timestep-hotstart-rain-restart-fatal` | `Cobres1D` | 10 (fixed): `PMAX` limit in the first step after a hotstart | 0 |
 | `timestep-hotstart-ocflag-continuous` | `foston100m` | 11: reference run, writes the hot file (≈2 min) | 0 |
 | `timestep-hotstart-ocflag-restart` | `foston100m` | 11: hotstart drops a pending OC step reduction | 0 |
 | `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12 (fixed): snow without temperature files is a fatal error | 1 |
