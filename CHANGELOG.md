@@ -16,6 +16,7 @@ Met files:
 
 - in files with dates (`BMETDATES`) the time stamps now determine when a record applies. Before, only their order counted, and a gap shifted all later records to earlier times. In a gap, rain is zero, potential evaporation is interpolated, and temperature holds; warning 1079 names the first gap
 - a dated file must start at the start of the run or earlier, otherwise the run stops with error 1079. **Files with time stamps at the end of the interval no longer run**: a time stamp is the start of the interval, so move the stamps by one interval
+- blank lines at the end of a dated file are ignored. Before, they stopped the run with error 4820
 - a missing value in a record that the run needs (`,,`) stops the run (error 1075)
 - after a hotstart, the first step no longer gets the rain from before the restart time a second time
 - the nitrate component no longer changes the air temperature of the snow component

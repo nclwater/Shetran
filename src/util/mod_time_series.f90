@@ -20,7 +20,7 @@
 !> | Input | Rule |
 !> |:------|:-----|
 !> | File without dates | List-directed: a record may span several lines, blank lines are skipped, and text after the last value is ignored |
-!> | File with dates | One line per record: time stamp, then the values. The stamps determine the times of the records, see below |
+!> | File with dates | One line per record: time stamp, then the values. The stamps determine the times of the records, see below. Blank lines at the end are ignored |
 !> | Missing value (`,,`) | Fatal error 1075 if the run needs the record |
 !> | End of the file | Fatal error 1075 if the missing record would start before the end of the run by more than `TIME_TOLERANCE`. Otherwise a last record follows for the overshoot of the last step: rain is 0, other values hold |
 !>
@@ -43,6 +43,7 @@
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version. The rules for the end of a file and the dated records are from [[rest(module)]]. |
 !> | 2026-12-23 | SvB | - | The time stamps determine the times of dated records; before, they were only used to find the first record. |
+!> | 2026-12-23 | SvB | - | Blank lines at the end of a dated file are ignored. |
 !> @endhistory
 MODULE mod_time_series
 
@@ -617,6 +618,9 @@ CONTAINS
 
    !> summary: Reads the time stamp and the text of the next dated record.
    !>
+   !> Blank lines at the end of the file are skipped. A blank line before a record is
+   !> an error.
+   !>
    !> The values stay in `line` as text, behind `LENGTH_STAMP` characters. `line` grows
    !> with the longest record. The seconds of the stamp are not used.
    !>
@@ -634,9 +638,11 @@ CONTAINS
       INTEGER :: year, month, day, hour, minute, second
       INTEGER :: length !! Characters of the line read so far.
       INTEGER :: n_new !! Characters read by the last read.
+      INTEGER :: n_blank !! Number of blank lines before the record.
       CHARACTER(LEN=:), ALLOCATABLE :: longer_line
 
       stamp = 0.0_R8P
+      n_blank = 0
       IF (.NOT. ALLOCATED(self%line)) &
          ALLOCATE (CHARACTER(LEN=LENGTH_STAMP + self%n_values*LENGTH_TEXT_R8P) :: self%line)
 
@@ -644,13 +650,24 @@ CONTAINS
       length = 0
       DO
          READ (self%fid, '(A)', ADVANCE='NO', SIZE=n_new, IOSTAT=ios, IOMSG=emsg) self%line(length + 1:)
-         IF (IS_IOSTAT_EOR(ios)) EXIT
+         IF (IS_IOSTAT_EOR(ios)) THEN
+            IF (LEN_TRIM(self%line) > 0) EXIT
+            n_blank = n_blank + 1
+            length = 0
+            CYCLE
+         END IF
          IF (ios /= 0) RETURN
          length = LEN(self%line)
          ALLOCATE (CHARACTER(LEN=2*length) :: longer_line)
          longer_line(1:length) = self%line
          CALL MOVE_ALLOC(longer_line, self%line)
       END DO
+
+      IF (n_blank > 0) THEN
+         ios = 1
+         WRITE (emsg, '(A,I0,A)') 'There are ', n_blank, ' blank lines before it. They are only allowed at the end of the file.'
+         RETURN
+      END IF
 
       READ (self%line, '(I4, 5(1X, I2))', IOSTAT=ios, IOMSG=emsg) year, month, day, hour, minute, second
       IF (ios == 0) stamp = HOUR_FROM_DATE(year, month, day, hour, minute)

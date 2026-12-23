@@ -308,7 +308,7 @@ signature, with and without the fix.
 | `change-met-date-gap-ref` | `change-met-date-gap` | Reference: the missing records are written out | 0 |
 | `change-met-end-exact` | `Cobres1D` | Series that end exactly with the run are accepted | 0 |
 | `change-met-end-early` | `Cobres1D` | Rain series that ends before the run is a fatal error | 1 |
-| `change-met-blank-line` | `Cobres1D` | rest 1.6: blank last line is fatal error 4820 | 1 |
+| `change-met-blank-line` | `Cobres1D` | rest 1.6 (fixed): blank last line of a dated file | 0 |
 | `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6: constant ZQ derivative | 0 |
 | `change-zq-interpolation` | `reservoir-ZQmodule-example` | ZQ table used without interpolation | 0 |
 | `change-zq-above-table` | `reservoir-ZQmodule-example` | N2 (fixed): level above the ZQ table is a fatal error | 1 |

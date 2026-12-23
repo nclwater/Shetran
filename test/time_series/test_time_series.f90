@@ -34,6 +34,7 @@ PROGRAM test_time_series
       CALL test_dated_long_line()
       CALL test_dated_no_final_newline()
       CALL test_other_layout()
+      CALL test_blank_lines_at_end()
       CALL test_gap_rain()
       CALL test_gap_pe()
       CALL test_gap_state()
@@ -64,7 +65,7 @@ PROGRAM test_time_series
    CASE ('dated_end_of_interval')
       CALL read_all(['1980-01-01T01:00:00 1.0', '1980-01-01T02:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
    CASE ('dated_blank_line')
-      CALL read_all(['1980-01-01T00:00:00 1.0', '                       '], 2.0_R8P, is_dated=.TRUE.)
+      CALL read_all(['1980-01-01T00:00:00 1.0', '                       ', '1980-01-01T01:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
    CASE DEFAULT
       ERROR STOP 'unknown case'
    END SELECT
@@ -305,6 +306,17 @@ CONTAINS
       CALL assert_close_real(REAL(values(1)), 0.0, 1.0E-6, 'other layout: rain is 0 in the overshoot')
       CALL assert_close_real(REAL(values(2)), 3.0, 1.0E-6, 'other layout: the state holds')
    END SUBROUTINE test_other_layout
+
+   !> Blank lines at the end mean the end of the data.
+   SUBROUTINE test_blank_lines_at_end()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1)
+
+      CALL open_series(series, ['1980-01-01T00:00:00 1.0', '1980-01-01T01:00:00 4.0', '                       ', &
+                                '                       '], 2.0_R8P, SERIES_DEPTH, is_dated=.TRUE.)
+      CALL series%get_sum(0.0_R8P, 2.5_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 5.0, 1.0E-6, 'dated: blank lines at the end')
+   END SUBROUTINE test_blank_lines_at_end
 
    !> Rain is zero in a gap after one interval; the depth of the record is kept.
    SUBROUTINE test_gap_rain()

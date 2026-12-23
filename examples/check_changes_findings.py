@@ -287,9 +287,11 @@ def check_met_date_gap() -> tuple[str, str]:
 def check_met_blank_line() -> tuple[str, str]:
     t = _last("change-met-blank-line")["Time(Hours)"]
     stopped = "4820" in _pri_text("change-met-blank-line")
-    details = f"last mass-balance row at {t:.1f} h of 1464 h" + (
-        ", error 4820 in the PRI file" if stopped else "")
-    return (REPRODUCED if stopped and t < 1463.0 else NOT_REPRODUCED), details
+    same = _mass_balance("change-met-blank-line") == _mass_balance("Cobres1D")
+    details = (f"last mass-balance row at {t:.1f} h of 1464 h"
+               + (", error 4820 in the PRI file" if stopped else "")
+               + (", balance as Cobres1D" if same else ""))
+    return (NOT_REPRODUCED if same else REPRODUCED), details
 
 
 def check_zq_derivative() -> tuple[str, str]:
@@ -350,7 +352,8 @@ CHECKS = {
     ]),
     "met-date-gap": (check_met_date_gap,
                      ["change-met-date-gap", "change-met-date-gap-ref"]),
-    "met-blank-line": (check_met_blank_line, ["change-met-blank-line"]),
+    "met-blank-line": (check_met_blank_line,
+                       ["change-met-blank-line", "Cobres1D"]),
     "zq-derivative": (check_zq_derivative, ["change-zq-derivative"]),
     "zq-interpolation": (check_zq_interpolation, ["change-zq-interpolation"]),
     "zq-above-table": (check_zq_above_table, ["change-zq-above-table"]),

@@ -226,8 +226,6 @@ expected_exit_codes = {
     "timestep-snow-rain-slugs": 1,
     # fatal error 1078, snow pack is not a finite number
     "timestep-snow-eb-calm": 1,
-    # fatal error 4820, blank line at the end of a dated met file
-    "change-met-blank-line": 1,
 }
 
 

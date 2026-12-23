@@ -248,14 +248,11 @@ endforeach()
 set_tests_properties(time_series.too_short time_series.missing_value time_series.dated_before_run PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1075"
 )
-set_tests_properties(time_series.unreadable time_series.dated_few_values PROPERTIES
+set_tests_properties(time_series.unreadable time_series.dated_few_values time_series.dated_blank_line PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 0024"
 )
 set_tests_properties(time_series.dated_late time_series.dated_not_increasing time_series.dated_end_of_interval PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1079"
-)
-set_tests_properties(time_series.dated_blank_line PROPERTIES
-    PASS_REGULAR_EXPRESSION "terminating due to fatal error"
 )
 
 file(GLOB VISUALISATION_PLAN_SOURCES

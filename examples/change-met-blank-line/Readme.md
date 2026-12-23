@@ -3,8 +3,8 @@
 Covers 1.6 in `docs/code_analysis/analysis_rest.md`. Check it with
 `check_changes_findings.py`.
 
-A blank last line of a dated file is treated as an invalid date, not as the
-end of the data.
+Fixed: blank lines at the end of a dated file mean the end of the data. Before, they
+were treated as an invalid date.
 
 Base model: `Cobres1D`.
 
@@ -13,12 +13,11 @@ Base model: `Cobres1D`.
 | File | Change |
 |:-----|:-------|
 | `input_cob_etd.txt` ET1 | Dated rain and PE files (fourth flag T) |
-| `input_wet_prd.txt`, `input_wet_epd.txt` | Dated; the rain file ends after 20 days with a blank line |
+| `input_wet_prd.txt`, `input_wet_epd.txt` | Dated; the rain file ends with a blank line |
 
 ## Expected signature
 
-* The run stops at about 479 h with fatal error 4820. With the fix it goes on
-  to the end (1464 h), with no rain after the last record.
+* The water balance is the one of `Cobres1D`.
+* Before the fix, the run stopped with fatal error 4820.
 
-Expected exit code 1 (fatal SHETRAN error 4820); see `expected_exit_codes` in
-`_methods/settings.py`.
+The run finishes normally (exit code 0).
