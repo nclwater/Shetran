@@ -4177,6 +4177,7 @@ CONTAINS
       INTEGER(KIND=I_P) :: ios !! I/O status from closing the plant input and output files.
       DOUBLE PRECISION :: DUMMY(MN_PLANT_NVALEE*2)
       CHARACTER(LEN=200) :: CDUM(1)
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
       CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` text from a failed close.
 
       CALL ALRED2(0, MNPL, MNOUTPL, 'mnptin')
@@ -4186,6 +4187,11 @@ CONTAINS
 
       DO I = 1, NV
          CALL ALREDI(0, MNPL, MNOUTPL, ':MNP10', 1, 1, IDUM)
+         IF (IDUM(1) > MN_PLANT_NVALEE) THEN
+            WRITE (message, '(3(A,I0),A)') 'Nitrate canopy table (MNP11) of vegetation type ', I, ' has ', IDUM(1), &
+               ' rows (MNP10); the limit is ', MN_PLANT_NVALEE, '.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message))
+         END IF
          MN_PLANT_STATE%NVALUE(I) = IDUM(1)
          NDATA = IDUM(1)*2
          CALL ALREDF(0, MNPL, MNOUTPL, ':MNP11', NDATA, 1, DUMMY)

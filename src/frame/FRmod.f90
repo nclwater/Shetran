@@ -4977,6 +4977,7 @@ CONTAINS
       INTEGER          :: I, IEL, IIMEAS, J, N1, N2, ios
       DOUBLE PRECISION :: DEPTH, ASUM
       CHARACTER(LEN=80):: HEAD
+      CHARACTER(LEN=LENGTH_LINE)  :: message !! Text of an error.
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER :: location = 'FRmod:INET' !! Location string for read-error reports.
 
@@ -5144,6 +5145,11 @@ CONTAINS
             READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
             CALL errstat_read(ios, location, emsg)
             N1 = NF(I)
+            IF (N1 > NUZTAB) THEN
+               WRITE (message, '(3(A,I0),A)') 'PSI/RCF/FET table (ET15) of vegetation type ', I, ' has ', N1, &
+                  ' rows (ET7); the limit is ', NUZTAB, '.'
+               CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message))
+            END IF
             READ (ETD, '(3F7.2)', IOSTAT=ios, IOMSG=emsg) (PS1(I, J), RCF(I, J), FET(I, J), J=1, N1)
             CALL errstat_read(ios, location, emsg)
 
@@ -5208,8 +5214,9 @@ CONTAINS
 !> The table (records `ET11` to `ET14`) gives values relative to the constant
 !> parameter at times in days since the start of the run. [[utilsmod:terpo1]]
 !> interpolates in it. The run stops with error 1075 if the times do not increase,
-!> or if the table does not cover the whole run. The run window is known, because
-!> [[infr]] is called before [[inet]].
+!> or if the table does not cover the whole run, and with error 1076 if the table
+!> has too many rows. The run window is known, because [[infr]] is called before
+!> [[inet]].
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -5252,6 +5259,10 @@ CONTAINS
       IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(heading)
 
       IF (n_rows < 1) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(table_name)//' has no rows.')
+      IF (n_rows > SIZE(times, 2)) THEN
+         WRITE (message, '(2(A,I0),A)') TRIM(table_name)//' has ', n_rows, ' rows; the limit is ', SIZE(times, 2), '.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message))
+      END IF
 
       DO i = 1, n_rows
          READ (ETD, *, IOSTAT=ios, IOMSG=emsg) rel_values(veg_type, i), times(veg_type, i)

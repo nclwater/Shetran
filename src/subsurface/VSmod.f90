@@ -1293,6 +1293,7 @@ CONTAINS
 !> | 1997-08-06 | RAH | 4.1 | Added further entry conditions. |
 !> | 1997-08-11 | RAH | 4.1 | Amended the `PAIR` logic to use `MISS`. |
 !> | 2026-04-06/07 | SvB | 4.6 | Rewrote the cell-renumbering outer loop, layer-matching search, and split-cell pairing loop from labelled `GOTO`s to `DO`/`DO WHILE` constructs with `CYCLE`/`EXIT`; replaced `CALL ALINIT` zero-initialisation with Fortran 90 array-slice assignment; converted the obsolete `FNCELL` statement function (never actually defined as a callable in the pre-modernisation source) into the contained function below; replaced the non-standard `IDIMJE` intrinsic with an equivalent `MAX(0, ...)` expression. All of these are direct control-flow/style translations with the same per-cell arithmetic. |
+!> | 2026-12-23 | SvB | - | Fatal error 1076 if a column has more cells than `LLEE`. |
 !> @endhistory
    SUBROUTINE VSCONC()
 
@@ -1320,6 +1321,7 @@ CONTAINS
       DOUBLE PRECISION :: ZAQBOT, ZSZBOT, ZDIFF, ZLBOT, ZNODE
       LOGICAL :: BRENUM, BWARN, MISS, PAIR, BDONE(NELEE, 4)
       CHARACTER(LEN=57) :: MSG
+      CHARACTER(LEN=*), PARAMETER :: NAME_CELLS = 'Number of cells in the column (at least)' !! Name of the input for messages.
       INTEGER :: nlyrmax
 
       ! Modern Initialization replacing DATA blocks
@@ -1370,6 +1372,8 @@ CONTAINS
                NCLYR = LRENUM(IEL, ILYR)
                IF (NCLYR <= 0) NCLYR = MAX(1, INT(DZLYR/VSZMAX) + 1)
 
+               CALL check_array_size(NAME_CELLS, ICL + NCLYR, LLEE, IEL)
+
                ZDEPTH = DZLYR/DBLE(NCLYR)
 
                DO I = 1, NCLYR
@@ -1387,6 +1391,7 @@ CONTAINS
                ZDEPTH = DCSZON(I)
                ZNODE = ZCBOT + ZDEPTH*half
                IF (ZNODE > ZAQBOT) THEN
+                  CALL check_array_size(NAME_CELLS, ICL + 1, LLEE, IEL)
                   ICL = ICL + 1
                   DELTAZ(ICL, IEL) = ZDEPTH
                   ZVSNOD(ICL, IEL) = ZNODE
@@ -1425,6 +1430,7 @@ CONTAINS
                ZDEPTH = ZDEPTH + DELTAZ(ICL1, ILINK)
             END IF
 
+            CALL check_array_size(NAME_CELLS, ICL1 + NCRBED, LLEE, ILINK)
             DELTAZ(ICL1, ILINK) = ZDEPTH
             ZVSNOD(ICL1, ILINK) = ZBDBOT - half*ZDEPTH
 
@@ -3367,6 +3373,7 @@ CONTAINS
 !> | 1997-08-05 | RAH | 4.1 | Ensured `NLBCAT`, `NBBCAT`, and `NVSWLC` are all at least 1. |
 !> | 2026-04-06/07 | SvB | 4.6 | Rewrote the labelled `GOTO`-driven "find first free layer slot" and "count link-bed layers" searches (both duplicated for category and per-element data) as `DO WHILE` loops with `CYCLE`d element-skip logic. Same search results. |
 !> | 2026-05-03 | SvB | 4.6 | Moved `IVSDUM`, `IVSCAT`, `ISDUM`, `RVSDUM`, `RSDUM`, and `BDONE` from routine-local arrays into allocatable module state (`*_VSREAD`), allocated by [[initialise_vsread_buffers]], to fix a stack-related crash from their combined size. |
+!> | 2026-12-23 | SvB | - | Fatal error 1076 for input that exceeds a fixed array size. |
 !> @endhistory
    SUBROUTINE VSREAD(NAQCON, IAQCON)
 
@@ -3431,6 +3438,8 @@ CONTAINS
       NCSZON = IDUM(2)
       NCRBED = IDUM(3)
       INITYP = IDUM(4)
+      CALL check_array_size('Number of soil zone cells (VS03, NCSZON)', NCSZON, LLEE)
+      CALL check_array_size('Number of channel bed cells (VS03, NCRBED)', NCRBED, LLEE)
 
       ! VS04 ----- real variables
       CALL ALREAD(3, VSD, FID_logfile, ':VS04', 5, 1, 0, CDUM, IDUM, DUMMY)
@@ -3466,6 +3475,9 @@ CONTAINS
                WRITE (MSG, 9030) IS
                CALL RAISE_ERROR(ERRLVL_fatal, 1051, FID_logfile, 0, 0, MSG)
             END IF
+
+            WRITE (MSG, '(A,I0)') 'Number of rows (VS05, IVSNTB) of the soil curve of soil type ', IS
+            CALL check_array_size(TRIM(MSG), IVSNTB(IS), NVSEE)
 
             DO I = 1, IVSNTB(IS)
                READ (VSD, *, IOSTAT=ios, IOMSG=emsg) TBPSI(I, IS), TBTHE(I, IS), TBKR(I, IS)
@@ -3836,6 +3848,12 @@ CONTAINS
       NVSBF = IDUM(6)
       NVSBH = IDUM(7)
       NVSBD = IDUM(8)
+      CALL check_array_size('Number of lateral flow boundary categories (VS11, NVSLF)', NVSLF, NVSEE)
+      CALL check_array_size('Number of lateral head boundary categories (VS11, NVSLH)', NVSLH, NVSEE)
+      CALL check_array_size('Number of lateral gradient boundary categories (VS11, NVSLG)', NVSLG, NVSEE)
+      CALL check_array_size('Number of bottom flow boundary categories (VS11, NVSBF)', NVSBF, NVSEE)
+      CALL check_array_size('Number of bottom head boundary categories (VS11, NVSBH)', NVSBH, NVSEE)
+      CALL check_array_size('Number of free drainage boundary categories (VS11, NVSBD)', NVSBD, NVSEE)
 
       ! wells -----------------------------------------------
       ! VS12 ----- no. of wells
@@ -4012,6 +4030,36 @@ CONTAINS
 9030  FORMAT('Soil type ', I4, ' not expected for soil property tables.')
 
    END SUBROUTINE VSREAD
+
+!> Stops the run with error 1076 if an input exceeds a fixed array size.
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | Initial version. |
+!> @endhistory
+   SUBROUTINE check_array_size(input_name, n, limit, element)
+
+      ! Arguments
+      CHARACTER(LEN=*), INTENT(IN)  :: input_name !! Name of the input for the message.
+      INTEGER, INTENT(IN)           :: n !! Number of items in the input.
+      INTEGER, INTENT(IN)           :: limit !! Size of the array.
+      INTEGER, INTENT(IN), OPTIONAL :: element !! Number of the element concerned.
+
+      ! Locals
+      INTEGER                    :: iel !! Element for the message; zero if there is none.
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of the error.
+
+      !----------------------------------------------------------------------*
+
+      IF (n <= limit) RETURN
+
+      iel = 0
+      IF (PRESENT(element)) iel = element
+      WRITE (message, '(2(A,I0),A)') input_name//': ', n, ', but the limit is ', limit, '.'
+      CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, iel, 0, TRIM(message))
+
+   END SUBROUTINE check_array_size
 
 !> Adds stream-aquifer interaction terms to the column system.
 !>
@@ -4696,6 +4744,7 @@ CONTAINS
 !> | 1994-07-20 | GP | 4.0 | Written. Called only from [[vsin]]. |
 !> | 2026-04-06/07 | SvB | 4.6 | Replaced the manual `EDUM**x` exponentiation (`EDUM` a hardcoded `e` constant) with the `EXP` intrinsic for the `IVSFLG=3` branch; equivalent result. |
 !> | 2026-04-10 | SvB | 4.6 | Fixed the near-saturation `VSPTHE` initialisation: row 3 had collapsed to `VSPTHE(3,IS) = VSPOR(IS)` (the same value as row 4, with no correction term), which is now corrected to the recursive `VSPTHE(4,IS) + VSPETA(4,IS)*(VSPPSI(3)-VSPPSI(4))` form shown above. |
+!> | 2026-12-23 | SvB | - | Fatal error 1075 if a tabulated curve ends before the driest value needed; before, the search went beyond the table. |
 !> @endhistory
    SUBROUTINE VSSOIL()
 
@@ -4714,6 +4763,7 @@ CONTAINS
       DOUBLE PRECISION :: DDAP, DDAPN, DDAPN1, DDAPM, DDAPM1, DDAPM2, DDTCAP
       DOUBLE PRECISION :: DDTC, DDTCM, DDTCM1, DDTCM2, DDDTCP
       DOUBLE PRECISION :: PLOG, PLOGLO, PLOGHI, ADUM, BDUM, HDUM, RKRDUM
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
 
       ! set up size of internal look-up tables
       IF (BFAST) THEN
@@ -4778,8 +4828,13 @@ CONTAINS
             ELSE IF (IVSFLG(IS) == 2) THEN
 
                ! check for correct location in input table
-               ! Safely bounds check using DO WHILE instead of simple IF
                DO WHILE (PSI < TBPSI(NTBPOS(IS) + 1, IS))
+                  IF (NTBPOS(IS) + 1 >= IVSNTB(IS)) THEN
+                     WRITE (message, '(A,I0,2(A,F0.3),A)') 'The curve (VS05a) of soil type ', IS, ' ends at psi = ', &
+                        TBPSI(IVSNTB(IS), IS), ' m, but values are needed down to ', &
+                        -(10.0D0**(-two + 6.0D0*DBLE(NVSSOL - 6)/RVSSOL)), ' m.'
+                     CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+                  END IF
                   NTBPOS(IS) = NTBPOS(IS) + 1
                END DO
 
