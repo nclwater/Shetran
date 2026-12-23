@@ -641,8 +641,9 @@ CONTAINS
 !> | 1995-03-22 | RAH | 4.0 | Replaced `RSZWEL` with `QVSWEL` for VSS. |
 !> | 1997-03-13 | RAH | 4.1 | Added explicit typing. |
 !> | 2025-09-23 | SB | - | Added the mineral-nitrogen call and source/sink coupling. |
+!> | 2026-12-23 | SvB | - | Added the start of the contaminant simulation for the nitrate component. |
 !> @endhistory
-   SUBROUTINE CMSIM(ISSDON)
+   SUBROUTINE CMSIM(ISSDON, start_time)
 
       ! Commons and constants
       USE SED_CS
@@ -653,11 +654,13 @@ CONTAINS
       USE LINK_CW
       USE PLANT_CC
       USE mod_time_control, ONLY: UZNOW
+      USE MOD_PARAMETERS, ONLY: R8P
 
       IMPLICIT NONE
 
       ! Input arguments
       LOGICAL, INTENT(IN) :: ISSDON !! True when sediment transport has already supplied current link flows.
+      REAL(KIND=R8P), INTENT(IN) :: start_time !! Start of the contaminant simulation (h since the start of the run).
 
       ! Locals
       INTEGER :: NLINK, NDUM, NELM, NCONT, NCE
@@ -688,7 +691,7 @@ CONTAINS
             CALL MNINITIALISE(MND, MNFC, MNFN, MNPL, MNPR, MNOUTPL, NCETOP, NCON, NEL, NLF, NS, NV, NX, NY, &
                               ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NVC, NLYRBT, NTSOIL, &
                               D0, TIH, RHOPL, Z2, DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, &
-                              BEXBK, LINKNS, CLAI, SSS1, SSS2)
+                              BEXBK, LINKNS, CLAI, start_time, SSS1, SSS2)
          ELSE
             CALL MNCONT(MNFC, MNFN, MNPR, MNOUT1, MNOUT2, NCETOP, NEL, NLF, NS, NV, NX, NY, &
                         ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NRD, NLYRBT, NTSOIL, &

@@ -58,10 +58,13 @@ module MNmod
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE mod_time_control, ONLY: sim_time => UZNOW
-   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, FID_logfile
+   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, &
+                        FID_logfile
+   USE mod_time_series, ONLY: stamp_text
+   USE stdlib_system, ONLY: base_name
 
    use mod_load_filedata, only: alallf, alalli, alchk, alchki, alintp, alred2, alredc, alredf, alredi, alredl
-   use utilsmod, only: hour_from_date, tridag
+   use utilsmod, only: hour_from_date, time_tolerance, tridag
 
    IMPLICIT NONE
 
@@ -131,6 +134,7 @@ module MNmod
       DOUBLE PRECISION :: KPLAMM, KPLNIT, KUAMM, KUNIT, MNCREF, NITDDR, NITWDR
       DOUBLE PRECISION :: Q10M, Q10N
       DOUBLE PRECISION :: KDDSOL(NSEE)
+      REAL(KIND=R8P) :: start_time = 0.0_R8P !! Start of the nitrate simulation (h since the start of the run).
       LOGICAL :: ISBOTC, ISQ10
    END TYPE MN_CONFIG_TYPE
 
@@ -141,7 +145,19 @@ module MNmod
       DOUBLE PRECISION, ALLOCATABLE :: CDPTHB(:), CLTFCT(:), CMNFCT(:)
       DOUBLE PRECISION, ALLOCATABLE :: CNRAL(:), CNRALT(:), CNRAM(:), CNRAMN(:)
       DOUBLE PRECISION, ALLOCATABLE :: CTOT(:), NAMFCT(:), NDPTHB(:), NTOT(:)
+      ! carbon and nitrogen added in the step, for the C:N ratios; columns are litter and manure
+      REAL(KIND=R8P), ALLOCATABLE :: added_carbon(:, :), added_nitrogen(:, :)
+      INTEGER(KIND=I_P), ALLOCATABLE :: n_added(:) !! Number of carbon additions in the step.
    END TYPE MN_WORKSPACE_TYPE
+
+   !> File with dated additions, and the date of the next one.
+   TYPE :: MN_ADDITION_FILE_TYPE
+      INTEGER :: fid = 0 !! Input unit.
+      CHARACTER(LEN=:), ALLOCATABLE :: label !! Content and name of the file for messages.
+      CHARACTER(LEN=:), ALLOCATABLE :: date_key !! Heading of the date record.
+      REAL(KIND=R8P) :: next_date = 0.0_R8P !! Date of the next addition, absolute hour count [h].
+      REAL(KIND=R8P) :: next_time = 0.0_R8P !! The same since the start of the run [h].
+   END TYPE MN_ADDITION_FILE_TYPE
 
    TYPE :: MN_PLANT_STATE_TYPE
       INTEGER :: NVALUE(NPLTEE)
@@ -156,6 +172,9 @@ module MNmod
    TYPE(MN_CONFIG_TYPE) :: MN_CONFIG
    TYPE(MN_WORKSPACE_TYPE) :: MN_WORK
    TYPE(MN_PLANT_STATE_TYPE) :: MN_PLANT_STATE
+   TYPE(MN_ADDITION_FILE_TYPE) :: additions_nitrogen !! `MNFN`, inorganic nitrogen.
+   TYPE(MN_ADDITION_FILE_TYPE) :: additions_carbon !! `MNFC`, organic carbon.
+   LOGICAL :: is_additions_open = .FALSE. !! `.TRUE.` once the two files are at the start of the nitrate simulation.
    LOGICAL :: MN_INITIALISED = .FALSE.
    INTEGER :: MN_ALLOCATED_NEL = 0, MN_ALLOCATED_NCETOP = 0
 
@@ -597,6 +616,9 @@ CONTAINS
       ALLOCATE (MN_WORK%NTOT(NELEE), STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "NTOT", location, emsg, sim_time=sim_time)
 
+      ALLOCATE (MN_WORK%added_carbon(NEL, 2), MN_WORK%added_nitrogen(NEL, 2), MN_WORK%n_added(NEL), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, "added_carbon, added_nitrogen, n_added", location, emsg, sim_time=sim_time)
+
       MN_ALLOCATED_NEL = NEL
       MN_ALLOCATED_NCETOP = NCETOP
    END SUBROUTINE MNALLOCATE
@@ -615,7 +637,7 @@ CONTAINS
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
    SUBROUTINE MNINITIALISE(MND, MNFC, MNFN, MNPL, MNPR, MNOUTPL, NCETOP, NCON, NEL, NLF, NS, NV, NX, NY, &
       ICMBK, ICMREF, ICMXY, NCOLMB, NLYR, NVC, NLYRBT, NTSOIL, D0, TIH, RHOPL, Z2, &
-      DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, BEXBK, LINKNS, CLAI, SSS1, SSS2)
+      DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, BEXBK, LINKNS, CLAI, start_time, SSS1, SSS2)
 
       IMPLICIT NONE
 
@@ -628,6 +650,7 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN) :: DELONE(NPLTEE), PLAI(NV), CLAI(NV)
       DOUBLE PRECISION, INTENT(INOUT) :: DXQQ(NELEE), DYQQ(NELEE), VSPOR(NS)
       DOUBLE PRECISION, INTENT(INOUT) :: DELTAZ(LLEE, NEL), ZVSNOD(LLEE, NEL)
+      REAL(KIND=R8P), INTENT(IN) :: start_time !! Start of the nitrate simulation (h since the start of the run).
       DOUBLE PRECISION, INTENT(OUT) :: SSS1(NEL, NCETOP + 1), SSS2(NEL, NCETOP + 1)
       LOGICAL, INTENT(IN) :: BEXBK, LINKNS(NLFEE)
 
@@ -661,6 +684,8 @@ CONTAINS
 
       IF (MN_INITIALISED) CALL RAISE_ERROR(ERRLVL_fatal, 3002, MNPR, 0, 0, &
          'MNINITIALISE was called more than once', sim_time)
+
+      MN_CONFIG%start_time = start_time
 
       CALL MNALLOCATE(NEL, NCETOP)
       CALL MNPLANTINITIALISE(MNPL, MNOUTPL, NEL, NLF, NV, NVC, RHOPL, DELONE, DXQQ, DYQQ, PLAI, CLAI)
@@ -2269,8 +2294,8 @@ CONTAINS
 
 !> @brief Checks time-varying fertiliser and organic addition data from [[mnred2]].
 !>
-!> `mnerr4` validates only the scheduled additions that are active for the
-!> current timestep, over land-column elements `NLF+1:NEL`.
+!> `mnerr4` validates one addition, over land-column elements `NLF+1:NEL`. The flags
+!> tell which file it comes from.
 !>
 !> | Active flag | Checked records | Bounds |
 !> | --- | --- | --- |
@@ -2278,9 +2303,9 @@ CONTAINS
 !> | `ISADDC` | Total carbon `CTOT`, carbon banding depth `CDPTHB`, litter fraction `CLTFCT`, manure fraction `CMNFCT`, litter C:N ratio `CNRAL`, manure C:N ratio `CNRAM`. | `CTOT >= 0`, `CDPTHB >= 0`, `CLTFCT >= 0`, `CMNFCT >= 0`, `CLTFCT+CMNFCT <= 1`; when `CTOT > 0`, both C:N ratios must be positive. |
 !>
 !> Detailed failures use errors `3080`-`3087`; any failure is followed by fatal
-!> summary error `3014`.
+!> summary error `3014`, which names the file and the date of the addition.
    SUBROUTINE MNERR4(MNPR, NEL, NELEE, NLF, CDPTHB, CLTFCT, CMNFCT, CNRAL, CNRAM, CTOT, NAMFCT, NDPTHB, NTOT, ISADDC, ISADDN, &
-      DUMMY, LDUM)
+      addition, DUMMY, LDUM)
 
       IMPLICIT NONE
 
@@ -2289,8 +2314,9 @@ CONTAINS
       INTEGER, INTENT(IN) :: NEL  !! Number of elements.
       INTEGER, INTENT(IN) :: NELEE  !! Element-array dimension.
       INTEGER, INTENT(IN) :: NLF  !! Number of overland/channel links excluded from land-column checks.
-      LOGICAL, INTENT(IN) :: ISADDC  !! True when a carbon-addition event is active.
-      LOGICAL, INTENT(IN) :: ISADDN  !! True when a nitrogen-addition event is active.
+      LOGICAL, INTENT(IN) :: ISADDC  !! True for an addition of carbon.
+      LOGICAL, INTENT(IN) :: ISADDN  !! True for an addition of inorganic nitrogen.
+      CHARACTER(LEN=*), INTENT(IN) :: addition !! Date and file of the addition for the message.
 
       ! Arguments tested directly by ALCHK (Must be INTENT(INOUT) to satisfy dummy arguments)
       DOUBLE PRECISION, INTENT(INOUT) :: CDPTHB(NLF + 1:NEL)  !! Carbon banding depth.
@@ -2370,8 +2396,7 @@ CONTAINS
       ! 3. epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(FATAL, 3014, MNPR, 0, 0, 'error(s) detected whilst checking the time dependent'//' fertilizer input variables', &
-            sim_time)
+         CALL RAISE_ERROR(FATAL, 3014, MNPR, 0, 0, 'error(s) detected whilst checking the '//addition, sim_time)
       END IF
 
    END SUBROUTINE MNERR4
@@ -2720,16 +2745,13 @@ CONTAINS
 
    END SUBROUTINE MNINIT
 
-!> @brief Converts time-varying MN inputs into cell-based process rates.
+!> @brief Prepares the MN state and the deposition of the timestep.
 !>
 !> `mnint2` carries forward previous pool values, dimensionalises nitrate
-!> concentrations, assigns mobile fractions, distributes mineral and organic
-!> additions over the specified banding depth, and adds wet/dry deposition to
-!> the top active cell.
+!> concentrations, assigns mobile fractions, and adds wet/dry deposition to the
+!> addition rates of the top active cell, which [[mnred2]] has set.
 !>
-!> The time-varying inputs come from the manual's external carbon (`MNFC`) and
-!> external inorganic nitrogen/fertilizer (`MNFN`) files. Effective rainfall is
-!> converted from SHETRAN flow units to millimetres per second as
+!> Effective rainfall is converted from SHETRAN flow units to millimetres per second as
 !> `Pnet_mm = 1000 * PNETTO`, and dimensionless nitrate concentrations are
 !> dimensionalised using the `MN14` reference concentration:
 !>
@@ -2741,33 +2763,7 @@ CONTAINS
 !> of `0.500` in every active cell; the previous call to the `PHI` function is
 !> still present only as a comment.
 !>
-!> For an inorganic nitrogen addition with total `NTOT`, ammonium fraction
-!> `NAMFCT`, banding depth `NDPTHB`, cell thickness `\Delta z`, and timestep
-!> `\Delta t`, the top-cell-only case (`NDPTHB = 0`) uses
-!>
-!> \[
-!> N_{amm}^{add} = \frac{NTOT\,NAMFCT}{\Delta z_{top}\Delta t},\qquad
-!> N_{nit}^{add} = \frac{NTOT(1-NAMFCT)}{\Delta z_{top}\Delta t}.
-!> \]
-!>
-!> When `NDPTHB > 0`, cells fully inside the band use `NDPTHB` in place of
-!> `\Delta z_{top}`. The cell cut by the banding depth is multiplied by
-!> \(f = d_{overlap}/NDPTHB\) and divided by that cell's own `\Delta z`; cells
-!> below the band receive zero addition.
-!>
-!> Organic carbon additions use the same banding logic with `CTOT`, `CDPTHB`,
-!> `CLTFCT`, and `CMNFCT`:
-!>
-!> \[
-!> C_{lit}^{add} = \frac{CTOT\,CLTFCT}{D\Delta t},\quad
-!> C_{man}^{add} = \frac{CTOT\,CMNFCT}{D\Delta t},\quad
-!> C_{hum}^{add} = \frac{CTOT(1-CLTFCT-CMNFCT)}{D\Delta t},
-!> \]
-!>
-!> where `D` is the top-cell thickness, the banding depth, or the partially
-!> overlapped cell thickness with the overlap fraction applied. If no organic
-!> carbon is active for an element, `CNRALT` and `CNRAMN` are set to `999.0` and
-!> the carbon-addition rates are zeroed. Dry and wet deposition are finally
+!> Dry and wet deposition are
 !> added to the top cell as
 !>
 !> \[
@@ -2775,8 +2771,7 @@ CONTAINS
 !> N_{nit}^{dep} = \frac{NITDDR + NITWDR\,Pnet_{mm}}{\Delta z_{top}}.
 !> \]
    SUBROUTINE MNINT2(LLEE, NCETOP, NEL, NELEE, NLF, NLYREE, NCOLMB, NLYR, NLYRBT, NTSOIL, AMMDDR, AMMWDR, MNCREF, NITDDR, NITWDR, &
-      DELTAZ, DTUZ, CCCC, CDPTHB, CLTFCT, CMNFCT, CNRAL, CNRAM, CTOT, NAMFCT, NDPTHB, NTOT, &
-      PNETTO, SSSS, VSTHE, ISADDC, ISADDN, CNRALT, CNRAMN, DUMMY)
+      DELTAZ, CCCC, PNETTO, SSSS, DUMMY)
 
       IMPLICIT NONE
 
@@ -2800,33 +2795,15 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN) :: DELTAZ(LLEE, NEL)  !! Cell thickness by cell and element.
 
       ! * time dependent
-      DOUBLE PRECISION, INTENT(IN) :: DTUZ  !! Unsaturated-zone timestep in seconds.
       DOUBLE PRECISION, INTENT(IN) :: CCCC(NEL, NCETOP + 1)  !! Dynamic-region nitrate concentration.
-      DOUBLE PRECISION, INTENT(IN) :: CDPTHB(NLF + 1:NEL)  !! Carbon banding depth.
-      DOUBLE PRECISION, INTENT(IN) :: CLTFCT(NLF + 1:NEL)  !! Litter fraction of added carbon.
-      DOUBLE PRECISION, INTENT(IN) :: CMNFCT(NLF + 1:NEL)  !! Manure fraction of added carbon.
-      DOUBLE PRECISION, INTENT(IN) :: CNRAL(NLF + 1:NEL)  !! Carbon-to-nitrogen ratio for added litter.
-      DOUBLE PRECISION, INTENT(IN) :: CNRAM(NLF + 1:NEL)  !! Carbon-to-nitrogen ratio for added manure.
-      DOUBLE PRECISION, INTENT(IN) :: CTOT(NLF + 1:NEL)  !! Total external carbon addition.
-      DOUBLE PRECISION, INTENT(IN) :: NAMFCT(NLF + 1:NEL)  !! Ammonium fraction of added inorganic nitrogen.
-      DOUBLE PRECISION, INTENT(IN) :: NDPTHB(NLF + 1:NEL)  !! Nitrogen banding depth.
-      DOUBLE PRECISION, INTENT(IN) :: NTOT(NLF + 1:NEL)  !! Total external inorganic nitrogen addition.
       DOUBLE PRECISION, INTENT(IN) :: PNETTO(NELEE)  !! Net precipitation/effective rainfall by element.
       DOUBLE PRECISION, INTENT(IN) :: SSSS(NEL, NCETOP + 1)  !! Dead-space nitrate concentration.
-      DOUBLE PRECISION, INTENT(IN) :: VSTHE(NCETOP, NEL)  !! Current volumetric water content.
-      LOGICAL, INTENT(IN) :: ISADDC  !! True when a carbon-addition event is active.
-      LOGICAL, INTENT(IN) :: ISADDN  !! True when a nitrogen-addition event is active.
-
-      ! Output arguments
-      DOUBLE PRECISION, INTENT(OUT) :: CNRALT(NELEE)  !! Element litter C:N ratio for active additions.
-      DOUBLE PRECISION, INTENT(OUT) :: CNRAMN(NELEE)  !! Element manure C:N ratio for active additions.
 
       ! Workspace
       DOUBLE PRECISION, INTENT(INOUT) :: DUMMY(NELEE)  !! Floating-point workspace.
 
       ! Locals etc.
-      INTEGER :: JLYR, JSOIL, NCEBOT, NCE, NCL, NELM
-      DOUBLE PRECISION :: FRACDP, KSPTOT
+      INTEGER :: JLYR, JSOIL, NCEBOT, NCL, NELM
 
       !-------------------------------------------------------------------*
 
@@ -2867,132 +2844,7 @@ CONTAINS
 
       END DO col_init_loop
 
-      ! 5. addition of nitrate and ammonium for each element in each cell
-      ! -----------------------------------------------------------------
-      IF (ISADDN) THEN
-         col_nitrate_loop: DO NELM = NLF + 1, NEL
-
-            IF (NTOT(NELM) > 0.0D0) THEN
-
-               ! * there is no banding of the input and only the top cell
-               ! * receives fertiliser
-               IF (NDPTHB(NELM) == 0.0D0) THEN
-                  NAAMM(NELM, NCETOP) = NTOT(NELM)*NAMFCT(NELM)/(DELTAZ(NCETOP, NELM)*DTUZ)
-                  NANIT(NELM, NCETOP) = NTOT(NELM)*(1.0D0 - NAMFCT(NELM))/(DELTAZ(NCETOP, NELM)*DTUZ)
-                  DO NCE = NCOLMB(NELM), NCETOP - 1
-                     NAAMM(NELM, NCE) = 0.0D0
-                     NANIT(NELM, NCE) = 0.0D0
-                  END DO
-
-                  ! * there is banding of the input
-               ELSE
-                  KSPTOT = 0.0D0
-                  DO NCE = NCETOP, NCOLMB(NELM), -1
-                     KSPTOT = KSPTOT + DELTAZ(NCE, NELM)
-                     ! * the banding depth is to below this element
-                     IF (KSPTOT <= NDPTHB(NELM)) THEN
-                        NAAMM(NELM, NCE) = NTOT(NELM)*NAMFCT(NELM)/(NDPTHB(NELM)*DTUZ)
-                        NANIT(NELM, NCE) = NTOT(NELM)*(1.0D0 - NAMFCT(NELM))/(NDPTHB(NELM)*DTUZ)
-                        ! * the banding depth is to within this element
-                     ELSE IF ((KSPTOT - DELTAZ(NCE, NELM)) <= NDPTHB(NELM)) THEN
-                        FRACDP = (NDPTHB(NELM) - KSPTOT + DELTAZ(NCE, NELM))/NDPTHB(NELM)
-                        NAAMM(NELM, NCE) = NTOT(NELM)*NAMFCT(NELM)*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
-                        NANIT(NELM, NCE) = NTOT(NELM)*(1.0D0 - NAMFCT(NELM))*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
-                        ! * the depth of the element is below the banding depth
-                     ELSE
-                        NAAMM(NELM, NCE) = 0.0D0
-                        NANIT(NELM, NCE) = 0.0D0
-                     END IF
-                  END DO
-               END IF
-
-            ELSE
-               DO NCE = NCOLMB(NELM), NCETOP
-                  NAAMM(NELM, NCE) = 0.0D0
-                  NANIT(NELM, NCE) = 0.0D0
-               END DO
-            END IF
-         END DO col_nitrate_loop
-      ELSE
-         zero_nitrate_loop: DO NELM = NLF + 1, NEL
-            DO NCE = NCOLMB(NELM), NCETOP
-               NAAMM(NELM, NCE) = 0.0D0
-               NANIT(NELM, NCE) = 0.0D0
-            END DO
-         END DO zero_nitrate_loop
-      END IF
-
-      ! 6. addition of organic matter for each element in each cell
-      ! -----------------------------------------------------------
-      IF (ISADDC) THEN
-         col_organic_loop: DO NELM = NLF + 1, NEL
-
-            IF (CTOT(NELM) > 0.0D0) THEN
-               CNRALT(NELM) = CNRAL(NELM)
-               CNRAMN(NELM) = CNRAM(NELM)
-
-               ! * there is no banding of the input and only the top cell receives fertiliser
-               IF (CDPTHB(NELM) == 0.0D0) THEN
-                  CALIT(NELM, NCETOP) = CTOT(NELM)*CLTFCT(NELM)/(DELTAZ(NCETOP, NELM)*DTUZ)
-                  CAMAN(NELM, NCETOP) = CTOT(NELM)*CMNFCT(NELM)/(DELTAZ(NCETOP, NELM)*DTUZ)
-                  CAHUM(NELM, NCETOP) = CTOT(NELM)*(1.0D0 - CLTFCT(NELM) - CMNFCT(NELM))/(DELTAZ(NCETOP, NELM)*DTUZ)
-                  DO NCE = NCOLMB(NELM), NCETOP - 1
-                     CALIT(NELM, NCE) = 0.0D0
-                     CAMAN(NELM, NCE) = 0.0D0
-                     CAHUM(NELM, NCE) = 0.0D0
-                  END DO
-
-                  ! * there is banding of the input
-               ELSE
-                  KSPTOT = 0.0D0
-                  DO NCE = NCETOP, NCOLMB(NELM), -1
-                     KSPTOT = KSPTOT + DELTAZ(NCE, NELM)
-                     ! * the banding depth is to below this element
-                     IF (KSPTOT <= CDPTHB(NELM)) THEN
-                        CALIT(NELM, NCE) = CTOT(NELM)*CLTFCT(NELM)/(CDPTHB(NELM)*DTUZ)
-                        CAMAN(NELM, NCE) = CTOT(NELM)*CMNFCT(NELM)/(CDPTHB(NELM)*DTUZ)
-                        CAHUM(NELM, NCE) = CTOT(NELM)*(1.0D0 - CLTFCT(NELM) - CMNFCT(NELM))/(CDPTHB(NELM)*DTUZ)
-                        ! * the banding depth is to within this element
-                     ELSE IF ((KSPTOT - DELTAZ(NCE, NELM)) <= CDPTHB(NELM)) THEN
-                        FRACDP = (CDPTHB(NELM) - (KSPTOT - DELTAZ(NCE, NELM)))/CDPTHB(NELM)
-                        CALIT(NELM, NCE) = CTOT(NELM)*CLTFCT(NELM)*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
-                        CAMAN(NELM, NCE) = CTOT(NELM)*CMNFCT(NELM)*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
-                        CAHUM(NELM, NCE) = CTOT(NELM)*(1.0D0 - CLTFCT(NELM) - CMNFCT(NELM))*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
-                        ! * the depth of the element is below the banding depth
-                     ELSE
-                        CALIT(NELM, NCE) = 0.0D0
-                        CAMAN(NELM, NCE) = 0.0D0
-                        CAHUM(NELM, NCE) = 0.0D0
-                     END IF
-                  END DO
-               END IF
-
-            ELSE
-               ! * set to 999 to avoid divide by zero errors
-               CNRALT(NELM) = 999.0D0
-               CNRAMN(NELM) = 999.0D0
-               DO NCE = NCOLMB(NELM), NCETOP
-                  CALIT(NELM, NCE) = 0.0D0
-                  CAMAN(NELM, NCE) = 0.0D0
-                  CAHUM(NELM, NCE) = 0.0D0
-               END DO
-            END IF
-         END DO col_organic_loop
-
-      ELSE
-         zero_organic_loop: DO NELM = NLF + 1, NEL
-            ! * set to 999 to avoid divide by zero errors
-            CNRALT(NELM) = 999.0D0
-            CNRAMN(NELM) = 999.0D0
-            DO NCE = NCOLMB(NELM), NCETOP
-               CALIT(NELM, NCE) = 0.0D0
-               CAMAN(NELM, NCE) = 0.0D0
-               CAHUM(NELM, NCE) = 0.0D0
-            END DO
-         END DO zero_organic_loop
-      END IF
-
-      ! 7. addition of wet and dry deposition on fertilizer rate
+      ! 5. addition of wet and dry deposition on fertilizer rate
       ! --------------------------------------------------------
       depo_loop: DO NELM = NLF + 1, NEL
          NAAMM(NELM, NCETOP) = NAAMM(NELM, NCETOP) + AMMDDR/DELTAZ(NCETOP, NELM) + AMMWDR*DUMMY(NELM)/DELTAZ(NCETOP, NELM)
@@ -3013,7 +2865,7 @@ CONTAINS
 !> routine uses \(E = E_T E_\psi\). The active vertical range is
 !> `NBOTCE:NCETOP` when `ISBOTC` is true, otherwise
 !> `NCOLMB(element):NCETOP`. `CALIT` and `CAHUM` are the cell-based external
-!> carbon additions prepared by [[mnint2]].
+!> carbon additions prepared by [[mnred2]].
 !>
 !> With \(K_l'\) and \(K_m'\) equal to `KLIT` and `KMAN` normally, but set to
 !> zero while an immobilisation deficit is being repaid, the fixed-point
@@ -3169,7 +3021,7 @@ CONTAINS
 !>
 !> The manual supplies the biomass C:N ratio `CNRBIO` and efficiency fraction
 !> `FE` in `MN12`; `CNRALT` is the litter C:N ratio from the active external
-!> carbon input (`MNFC32`) after [[mnint2]] has converted the addition to a
+!> carbon input (`MNFC32`) after [[mnred2]] has converted the addition to a
 !> cell-based rate. For each active cell the routine uses \(E = E_T E_\psi\)
 !> and midpoint carbon pools from the updated carbon calculation. The active
 !> vertical range is `NBOTCE:NCETOP` when `ISBOTC` is true, otherwise
@@ -3315,7 +3167,7 @@ CONTAINS
 !>
 !> | Phase | Call order | Purpose |
 !> | --- | --- | --- |
-!> | Timestep input | [[mnerr3]] -> [[mnred2]] -> [[mnerr4]] -> [[mnint2]] | Check dynamic CM-MN state, read scheduled MNFC/MNFN additions, validate them, and convert concentrations/additions/deposition to cell-based rates. |
+!> | Timestep input | [[mnerr3]] -> [[mnred2]] -> [[mnint2]] | Check dynamic CM-MN state, read, check and distribute the MNFC/MNFN additions of the step, and convert concentrations and deposition. |
 !> | Environment | [[mntemp]] -> [[mnemt]] -> [[mnent]] -> [[mnemph]] -> [[mnenph]] -> [[mnedth]] | Update soil temperature and temperature, matric-potential, and saturation response factors. |
 !> | Carbon and nitrogen pools | [[mnman]] -> [[mnlthm]] -> [[mnltn]] -> [[mnco2]] -> [[mngam]] -> [[mnamm]] -> [[mnnit]] | Update manure, litter, humus, carbon dioxide production, mineralisation/immobilisation, ammonium, and nitrate source/sink terms. |
 !> | Output | [[mnout]] | Write requested detailed MN diagnostics. |
@@ -3377,7 +3229,6 @@ CONTAINS
       DOUBLE PRECISION, INTENT(OUT) :: SSS1(NEL, NCETOP + 1)  !! Dynamic-region CM source/sink array.
       DOUBLE PRECISION, INTENT(OUT) :: SSS2(NEL, NCETOP + 1)  !! Dead-space CM source/sink array.
 
-      LOGICAL :: ISADDC, ISADDN
       LOGICAL :: LDUM2(LLEE)
 
       !-------------------------------------------------------------------*
@@ -3388,24 +3239,13 @@ CONTAINS
       ! * checks time varying input variables from cm - mn interface
       CALL MNERR3(LLEE, MNPR, NCETOP, NEL, NELEE, NLF, NCOLMB, DTUZ, UZNOW, CCCC, PNETTO, SSSS, VSTHE, VSTHEO, MN_WORK%LDUM, LDUM2)
 
-      ! * reads time varying input data
-      CALL MNRED2(MNFC, MNFN, MNPR, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, DTUZ, TIH, UZNOW, BEXBK, LINKNS, &
-         MN_WORK%CDPTHB(NLF + 1:NEL), MN_WORK%CLTFCT(NLF + 1:NEL), MN_WORK%CMNFCT(NLF + 1:NEL), MN_WORK%CNRAL(NLF + 1:NEL), &
-         MN_WORK%CNRAM(NLF + 1:NEL), MN_WORK%CTOT(NLF + 1:NEL), MN_WORK%NAMFCT(NLF + 1:NEL), MN_WORK%NDPTHB(NLF + 1:NEL), &
-         MN_WORK%NTOT(NLF + 1:NEL), ISADDC, ISADDN, MN_WORK%IDUM, MN_WORK%DUMMY)
+      ! * rates of all additions that are due in this step
+      CALL MNRED2(MNFC, MNFN, MNPR, NCETOP, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, NCOLMB, DELTAZ, DTUZ, TIH, &
+         UZNOW, BEXBK, LINKNS, MN_WORK%CNRALT, MN_WORK%CNRAMN, MN_WORK%IDUM, MN_WORK%DUMMY, MN_WORK%LDUM)
 
-      ! * checks time dependent input data read in mnred2
-      CALL MNERR4(MNPR, NEL, NELEE, NLF, MN_WORK%CDPTHB(NLF + 1:NEL), MN_WORK%CLTFCT(NLF + 1:NEL), &
-         MN_WORK%CMNFCT(NLF + 1:NEL), MN_WORK%CNRAL(NLF + 1:NEL), MN_WORK%CNRAM(NLF + 1:NEL), MN_WORK%CTOT(NLF + 1:NEL), &
-         MN_WORK%NAMFCT(NLF + 1:NEL), MN_WORK%NDPTHB(NLF + 1:NEL), MN_WORK%NTOT(NLF + 1:NEL), ISADDC, ISADDN, &
-         MN_WORK%DUMMY, MN_WORK%LDUM)
-
-      ! * modifies data read in mnred2 into suitable units and form for the rest of the program
+      ! * old concentrations, mobile fraction and deposition
       CALL MNINT2(LLEE, NCETOP, NEL, NELEE, NLF, NLYREE, NCOLMB, NLYR, NLYRBT, NTSOIL, MN_CONFIG%AMMDDR, MN_CONFIG%AMMWDR, &
-         MN_CONFIG%MNCREF, MN_CONFIG%NITDDR, MN_CONFIG%NITWDR, DELTAZ, DTUZ, CCCC, MN_WORK%CDPTHB(NLF + 1:NEL), &
-         MN_WORK%CLTFCT(NLF + 1:NEL), MN_WORK%CMNFCT(NLF + 1:NEL), MN_WORK%CNRAL(NLF + 1:NEL), MN_WORK%CNRAM(NLF + 1:NEL), &
-         MN_WORK%CTOT(NLF + 1:NEL), MN_WORK%NAMFCT(NLF + 1:NEL), MN_WORK%NDPTHB(NLF + 1:NEL), MN_WORK%NTOT(NLF + 1:NEL), &
-         PNETTO, SSSS, VSTHE, ISADDC, ISADDN, MN_WORK%CNRALT, MN_WORK%CNRAMN, MN_WORK%DUMMY)
+         MN_CONFIG%MNCREF, MN_CONFIG%NITDDR, MN_CONFIG%NITWDR, DELTAZ, CCCC, PNETTO, SSSS, MN_WORK%DUMMY)
 
       ! * environmental reduction factors are calculated
       CALL MNTEMP(LLEE, NCETOP, NEL, NELEE, NLF, NCOLMB, Z2, DELTAZ, ZVSNOD, DTUZ, AIR_TEMPERATURE)
@@ -3456,7 +3296,7 @@ CONTAINS
 !>
 !> The manual supplies manure decomposition categories and depth tables in
 !> `MN19`/`MN20`. Time-varying external carbon input supplies the manure carbon
-!> fraction (`MNFC41`) and manure C:N ratio (`MNFC42`), which [[mnint2]]
+!> fraction (`MNFC41`) and manure C:N ratio (`MNFC42`), which [[mnred2]]
 !> converts to `CAMAN` and `CNRAMN`. For each active cell the routine uses
 !> \(E = E_T E_\psi\). The active vertical range is `NBOTCE:NCETOP` when
 !> `ISBOTC` is true, otherwise `NCOLMB(element):NCETOP`.
@@ -4799,30 +4639,69 @@ CONTAINS
 
    END SUBROUTINE MNRED1
 
-!> @brief Reads scheduled nitrogen and carbon additions for the current timestep.
+!> @brief Sets the rates of the nitrogen and carbon additions in the current timestep.
 !>
-!> `mnred2` maintains saved next-event times for the external inorganic nitrogen
-!> (`MNFN`) and external carbon/organic nitrogen (`MNFC`) files. Times read from
-!> `MNFN01` and `MNFC01` are converted with [[utilsmod:hour_from_date]] and
-!> shifted by the simulation start hour `TIH`.
+!> The files `MNFN` (inorganic nitrogen) and `MNFC` (organic carbon) contain dated
+!> additions. All additions with a date up to `UZNOW`, the end of the step, that have
+!> not been applied yet belong to the step (tolerance `TIME_TOLERANCE`). The two files
+!> are independent.
 !>
-!> | File | Activation test | Records read when active | Flag |
-!> | --- | --- | --- | --- |
-!> | `MNFN` | `UZNOW + DTUZ/3600 > INTIMN` | `MNFN11` total nitrogen, `MNFN21` banding depth, `MNFN31` ammonium fraction, then the next `MNFN01` time. | `ISADDN=.true.` |
-!> | `MNFC` | `UZNOW + DTUZ/3600 > INTIMC` | `MNFC11` total carbon, `MNFC21` banding depth, `MNFC31` litter fraction, `MNFC32` litter C:N, `MNFC41` manure fraction, `MNFC42` manure C:N, then the next `MNFC01` time. | `ISADDC=.true.` |
+!> | File | Records of an addition |
+!> |:-----|:-----------------------|
+!> | `MNFN` | `MNFN01` date, `MNFN11` total nitrogen, `MNFN21` banding depth, `MNFN31` ammonium fraction |
+!> | `MNFC` | `MNFC01` date, `MNFC11` total carbon, `MNFC21` banding depth, `MNFC31` litter fraction, `MNFC32` litter C:N, `MNFC41` manure fraction, `MNFC42` manure C:N |
 !>
-!> If a file is not active in the current timestep, only its flag is set false;
-!> the previous data arrays are not overwritten. [[mnerr4]] and [[mnint2]] gate
-!> their use with `ISADDN` and `ISADDC`.
+!> Each addition is checked by [[mnerr4]] and distributed over the cells with its own
+!> depth and fractions; the rates are added. A date must follow the last addition of a
+!> file.
 !>
-!> The source assumes at most one nitrogen and one carbon event per timestep. If
-!> more are scheduled, only the first active event is read and the next event
-!> remains queued for a later call.
-   SUBROUTINE MNRED2(MNFC, MNFN, MNPR, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, DTUZ, TIH, UZNOW, BEXBK, LINKNS, &
-      CDPTHB, CLTFCT, CMNFCT, CNRAL, CNRAM, CTOT, NAMFCT, NDPTHB, NTOT, ISADDC, ISADDN, IDUM, DUMMY)
-
-      USE UTILSMOD, ONLY: hour_from_date
-      USE SGLOBAL, ONLY: nyee
+!> For an inorganic nitrogen addition with total `NTOT`, ammonium fraction
+!> `NAMFCT`, banding depth `NDPTHB`, cell thickness `\Delta z`, and timestep
+!> `\Delta t`, the top-cell-only case (`NDPTHB = 0`) uses
+!>
+!> \[
+!> N_{amm}^{add} = \frac{NTOT\,NAMFCT}{\Delta z_{top}\Delta t},\qquad
+!> N_{nit}^{add} = \frac{NTOT(1-NAMFCT)}{\Delta z_{top}\Delta t}.
+!> \]
+!>
+!> When `NDPTHB > 0`, cells fully inside the band use `NDPTHB` in place of
+!> `\Delta z_{top}`. The cell cut by the banding depth is multiplied by
+!> \(f = d_{overlap}/NDPTHB\) and divided by that cell's own `\Delta z`; cells
+!> below the band receive zero addition.
+!>
+!> Organic carbon additions use the same banding logic with `CTOT`, `CDPTHB`,
+!> `CLTFCT`, and `CMNFCT`:
+!>
+!> \[
+!> C_{lit}^{add} = \frac{CTOT\,CLTFCT}{D\Delta t},\quad
+!> C_{man}^{add} = \frac{CTOT\,CMNFCT}{D\Delta t},\quad
+!> C_{hum}^{add} = \frac{CTOT(1-CLTFCT-CMNFCT)}{D\Delta t},
+!> \]
+!>
+!> where `D` is the top-cell thickness, the banding depth, or the partially
+!> overlapped cell thickness with the overlap fraction applied.
+!>
+!> `CNRALT` and `CNRAMN` are the C:N ratios of the litter and the manure added to an
+!> element. One addition keeps its value. Several are combined so that the added
+!> nitrogen is kept, with the added carbon \(C_i\):
+!>
+!> \[
+!> C\!:\!N = \frac{\sum_i C_i}{\sum_i C_i/(C\!:\!N)_i}.
+!> \]
+!>
+!> Without an addition they are 999, to avoid a division by zero.
+!>
+!> The first call skips the additions before the start of the nitrate simulation, with
+!> one warning (1079) per file. The initial carbon and nitrogen of the input already
+!> contain them.
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | Additions are applied in the step that contains them, also several in one step. Before, they came one step early, and one per step. Additions before the start are skipped. The rates per cell are from [[mnint2]]. |
+!> @endhistory
+   SUBROUTINE MNRED2(MNFC, MNFN, MNPR, NCETOP, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, NCOLMB, DELTAZ, DTUZ, &
+      TIH, UZNOW, BEXBK, LINKNS, CNRALT, CNRAMN, IDUM, DUMMY, LDUM)
 
       IMPLICIT NONE
 
@@ -4830,6 +4709,7 @@ CONTAINS
       INTEGER, INTENT(IN) :: MNFC  !! Scheduled carbon-addition input unit.
       INTEGER, INTENT(IN) :: MNFN  !! Scheduled nitrogen-addition input unit.
       INTEGER, INTENT(IN) :: MNPR  !! MN diagnostic output unit.
+      INTEGER, INTENT(IN) :: NCETOP  !! Top soil-cell index.
       INTEGER, INTENT(IN) :: NEL  !! Number of elements.
       INTEGER, INTENT(IN) :: NELEE  !! Element-array dimension.
       INTEGER, INTENT(IN) :: NLF  !! Number of overland/channel links.
@@ -4840,120 +4720,268 @@ CONTAINS
       INTEGER, INTENT(IN) :: ICMBK(NLFEE, 2)  !! Bank-element numbers for each channel link.
       INTEGER, INTENT(IN) :: ICMREF(NELEE, 4, 2:2)  !! Neighbour reference map.
       INTEGER, INTENT(IN) :: ICMXY(NXEE, NY)  !! Element number at each grid location.
+      INTEGER, INTENT(IN) :: NCOLMB(NELEE)  !! Lowest active soil cell in each land-column element.
+      DOUBLE PRECISION, INTENT(IN) :: DELTAZ(LLEE, NEL)  !! Cell thickness by cell and element.
       DOUBLE PRECISION, INTENT(IN) :: DTUZ  !! Unsaturated-zone timestep in seconds.
       DOUBLE PRECISION, INTENT(IN) :: TIH  !! Initial simulation time in hours.
-      DOUBLE PRECISION, INTENT(IN) :: UZNOW  !! Current unsaturated-zone simulation time.
+      DOUBLE PRECISION, INTENT(IN) :: UZNOW  !! End of the step in hours since the start of the run.
       LOGICAL, INTENT(IN) :: BEXBK  !! True when bank elements are represented.
       LOGICAL, INTENT(IN) :: LINKNS(NLFEE)  !! True for north-south channel links.
 
       ! Output arguments
-      DOUBLE PRECISION, INTENT(OUT) :: CDPTHB(NLF + 1:NEL)  !! Carbon banding depth.
-      DOUBLE PRECISION, INTENT(OUT) :: CLTFCT(NLF + 1:NEL)  !! Litter fraction of added carbon.
-      DOUBLE PRECISION, INTENT(OUT) :: CMNFCT(NLF + 1:NEL)  !! Manure fraction of added carbon.
-      DOUBLE PRECISION, INTENT(OUT) :: CNRAL(NLF + 1:NEL)  !! Carbon-to-nitrogen ratio for added litter.
-      DOUBLE PRECISION, INTENT(OUT) :: CNRAM(NLF + 1:NEL)  !! Carbon-to-nitrogen ratio for added manure.
-      DOUBLE PRECISION, INTENT(OUT) :: CTOT(NLF + 1:NEL)  !! Total external carbon addition.
-      DOUBLE PRECISION, INTENT(OUT) :: NAMFCT(NLF + 1:NEL)  !! Ammonium fraction of added inorganic nitrogen.
-      DOUBLE PRECISION, INTENT(OUT) :: NDPTHB(NLF + 1:NEL)  !! Nitrogen banding depth.
-      DOUBLE PRECISION, INTENT(OUT) :: NTOT(NLF + 1:NEL)  !! Total external inorganic nitrogen addition.
-      LOGICAL, INTENT(OUT) :: ISADDC  !! True when a carbon-addition event is active.
-      LOGICAL, INTENT(OUT) :: ISADDN  !! True when a nitrogen-addition event is active.
+      DOUBLE PRECISION, INTENT(OUT) :: CNRALT(NELEE)  !! C:N ratio of the litter added to an element.
+      DOUBLE PRECISION, INTENT(OUT) :: CNRAMN(NELEE)  !! C:N ratio of the manure added to an element.
 
       ! Workspace arguments (INTENT(INOUT) because they act as read buffers)
       INTEGER, INTENT(INOUT) :: IDUM(NELEE)  !! Integer workspace for spatial reads.
       DOUBLE PRECISION, INTENT(INOUT) :: DUMMY(NELEE)  !! Floating-point workspace for spatial reads.
+      LOGICAL, INTENT(INOUT) :: LDUM(NELEE)  !! Logical workspace for range checks.
 
       ! Locals
-      INTEGER :: NCAT
-      INTEGER :: TIME(5)
-
-      ! Saved state variables
-      INTEGER, SAVE :: INTIMC, INTIMN
-      INTEGER, SAVE :: PASS = 0
+      INTEGER, PARAMETER :: LITTER = 1, MANURE = 2 !! Columns of the sums for the C:N ratios.
+      REAL(KIND=R8P), PARAMETER :: NO_ADDITION = 999.0_R8P !! C:N ratio without an addition.
+      INTEGER :: NELM
 
       !-------------------------------------------------------------------*
 
-      PASS = PASS + 1
-
-      ! 1. check data files are open and read first input times
-      ! -------------------------------------------------------
-      IF (PASS == 1) THEN
-         ! * check status of nitrogen fertilizer data file
-         CALL ALRED2(0, MNFN, MNPR, 'MNFM')
-
-         ! * time of first nitrogen fertilizer addition
-         CALL ALREDI(0, MNFN, MNPR, ':MNFN01', 5, 1, TIME)
-         INTIMN = INT(hour_from_date(TIME(1), TIME(2), TIME(3), TIME(4), TIME(5)) - TIH)
-
-         ! * check status of carbon fertilizer data file
-         CALL ALRED2(0, MNFC, MNPR, 'MNFC')
-
-         ! * time of first carbon fertilizer addition
-         CALL ALREDI(0, MNFC, MNPR, ':MNFC01', 5, 1, TIME)
-         INTIMC = INT(hour_from_date(TIME(1), TIME(2), TIME(3), TIME(4), TIME(5)) - TIH)
+      IF (.NOT. is_additions_open) THEN
+         CALL open_file(additions_nitrogen, MNFN, 'MNFM', ':MNFN01', 'nitrogen addition')
+         CALL open_file(additions_carbon, MNFC, 'MNFC', ':MNFC01', 'carbon addition')
+         CALL skip_early_additions(additions_nitrogen, is_carbon=.FALSE.)
+         CALL skip_early_additions(additions_carbon, is_carbon=.TRUE.)
+         is_additions_open = .TRUE.
       END IF
 
-      ! 2. read nitrogen data file if fertilization occurs in this timestep
-      ! -------------------------------------------------------------------
-      IF ((UZNOW + DTUZ/3.6D3) > INTIMN) THEN
-         ISADDN = .TRUE.
+      DO NELM = NLF + 1, NEL
+         NAAMM(NELM, NCOLMB(NELM):NCETOP) = 0.0_R8P
+         NANIT(NELM, NCOLMB(NELM):NCETOP) = 0.0_R8P
+         CALIT(NELM, NCOLMB(NELM):NCETOP) = 0.0_R8P
+         CAMAN(NELM, NCOLMB(NELM):NCETOP) = 0.0_R8P
+         CAHUM(NELM, NCOLMB(NELM):NCETOP) = 0.0_R8P
+      END DO
+      CNRALT(NLF + 1:NEL) = NO_ADDITION
+      CNRAMN(NLF + 1:NEL) = NO_ADDITION
+      MN_WORK%added_carbon = 0.0_R8P
+      MN_WORK%added_nitrogen = 0.0_R8P
+      MN_WORK%n_added = 0
 
-         ! * total nitrogen fertilizer in each element (kg n m-2)
-         CALL ALALLF(1, 1, 0, MNFN, MNPR, ':MNFN11', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, NTOT, IDUM, DUMMY)
+      DO WHILE (is_due(additions_nitrogen))
+         CALL read_nitrogen()
+         CALL check_addition(additions_nitrogen, is_carbon=.FALSE.)
+         CALL add_nitrogen()
+         CALL read_next_date(additions_nitrogen)
+      END DO
 
-         ! * depth the fertilizer is banded over (m)
-         CALL ALALLF(1, 1, 0, MNFN, MNPR, ':MNFN21', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, NDPTHB, IDUM, DUMMY)
+      DO WHILE (is_due(additions_carbon))
+         CALL read_carbon()
+         CALL check_addition(additions_carbon, is_carbon=.TRUE.)
+         CALL add_carbon()
+         CALL read_next_date(additions_carbon)
+      END DO
 
-         ! * ammonium fraction (the remainder is nitrate )
-         CALL ALALLF(1, 1, 0, MNFN, MNPR, ':MNFN31', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, NAMFCT, IDUM, DUMMY)
+   CONTAINS
 
-         ! * time of next nitrogen fertilizer addition
-         CALL ALREDI(0, MNFN, MNPR, ':MNFN01', 5, 1, TIME)
-         INTIMN = INT(hour_from_date(TIME(1), TIME(2), TIME(3), TIME(4), TIME(5)) - TIH)
+      !> The next addition belongs to the current step.
+      PURE LOGICAL FUNCTION is_due(additions)
+         TYPE(MN_ADDITION_FILE_TYPE), INTENT(IN) :: additions
+         is_due = additions%next_time <= UZNOW + TIME_TOLERANCE
+      END FUNCTION is_due
 
-      ELSE
-         ISADDN = .FALSE.
-      END IF
+      !> Checks that a file is open and reads the date of its first addition.
+      SUBROUTINE open_file(additions, fid, role, date_key, content)
+         TYPE(MN_ADDITION_FILE_TYPE), INTENT(INOUT) :: additions
+         INTEGER, INTENT(IN) :: fid !! Input unit.
+         CHARACTER(LEN=*), INTENT(IN) :: role !! Name of the file in the status line.
+         CHARACTER(LEN=*), INTENT(IN) :: date_key !! Heading of the date record.
+         CHARACTER(LEN=*), INTENT(IN) :: content !! Content for messages.
 
-      ! 3. read carbon data file if fertilization occurs in this timestep
-      ! -----------------------------------------------------------------
-      IF ((UZNOW + DTUZ/3.6D3) > INTIMC) THEN
-         ISADDC = .TRUE.
+         CHARACTER(LEN=LENGTH_LINE) :: filename
 
-         ! * total carbon fertilizer in each element (kg n m-2)
-         CALL ALALLF(1, 1, 0, MNFC, MNPR, ':MNFC11', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, CTOT, IDUM, DUMMY)
+         CALL ALRED2(0, fid, MNPR, role)
+         INQUIRE (UNIT=fid, NAME=filename)
+         additions%fid = fid
+         additions%label = content//' file "'//base_name(TRIM(filename))//'"'
+         additions%date_key = date_key
+         CALL read_next_date(additions)
+      END SUBROUTINE open_file
 
-         ! * depth the fertilizer is banded over (m)
-         CALL ALALLF(1, 1, 0, MNFC, MNPR, ':MNFC21', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, CDPTHB, IDUM, DUMMY)
+      !> Reads the date of the next addition.
+      SUBROUTINE read_next_date(additions)
+         TYPE(MN_ADDITION_FILE_TYPE), INTENT(INOUT) :: additions
+         INTEGER :: date(5) !! Year, month, day, hour, minute.
 
-         ! * litter fraction
-         CALL ALALLF(1, 1, 0, MNFC, MNPR, ':MNFC31', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, CLTFCT, IDUM, DUMMY)
+         CALL ALREDI(0, additions%fid, MNPR, additions%date_key, 5, 1, date)
+         additions%next_date = hour_from_date(date(1), date(2), date(3), date(4), date(5))
+         additions%next_time = additions%next_date - TIH
+      END SUBROUTINE read_next_date
 
-         ! * carbon/nitrogen ratio of the litter
-         CALL ALALLF(1, 1, 0, MNFC, MNPR, ':MNFC32', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, CNRAL, IDUM, DUMMY)
+      !> Skips the additions before the start of the nitrate simulation, with one warning.
+      SUBROUTINE skip_early_additions(additions, is_carbon)
+         TYPE(MN_ADDITION_FILE_TYPE), INTENT(INOUT) :: additions
+         LOGICAL, INTENT(IN) :: is_carbon !! Organic carbon, otherwise inorganic nitrogen.
 
-         ! * manure fraction (the remainder from the litter and manure is humus)
-         CALL ALALLF(1, 1, 0, MNFC, MNPR, ':MNFC41', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, CMNFCT, IDUM, DUMMY)
+         INTEGER :: n_skipped
+         REAL(KIND=R8P) :: first_date, last_date
+         CHARACTER(LEN=2*LENGTH_LINE) :: message
 
-         ! * carbon/nitrogen ratio of the manure
-         CALL ALALLF(1, 1, 0, MNFC, MNPR, ':MNFC42', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
-            NCAT, CNRAM, IDUM, DUMMY)
+         n_skipped = 0
+         first_date = additions%next_date
+         last_date = additions%next_date
+         DO WHILE (additions%next_time < MN_CONFIG%start_time - TIME_TOLERANCE)
+            n_skipped = n_skipped + 1
+            last_date = additions%next_date
+            IF (is_carbon) THEN
+               CALL read_carbon()
+            ELSE
+               CALL read_nitrogen()
+            END IF
+            CALL read_next_date(additions)
+         END DO
+         IF (n_skipped == 0) RETURN
 
-         ! * time of next carbon fertilizer addition
-         CALL ALREDI(0, MNFC, MNPR, ':MNFC01', 5, 1, TIME)
-         INTIMC = INT(hour_from_date(TIME(1), TIME(2), TIME(3), TIME(4), TIME(5)) - TIH)
+         WRITE (message, '(3A,I0,8A)') 'The ', additions%label, ': ', n_skipped, ' addition(s) from ', stamp_text(first_date), &
+            ' to ', stamp_text(last_date), ' are before the start of the nitrate simulation (', &
+            stamp_text(TIH + MN_CONFIG%start_time), ') and are skipped. The initial carbon and nitrogen of the input should ', &
+            'contain them already. If not, move the date to the start.'
+         CALL RAISE_ERROR(ERRLVL_warn, 1079, FID_logfile, 0, 0, TRIM(message), sim_time)
+      END SUBROUTINE skip_early_additions
 
-      ELSE
-         ISADDC = .FALSE.
-      END IF
+      !> Checks the data of an addition; an error names its date and file.
+      SUBROUTINE check_addition(additions, is_carbon)
+         TYPE(MN_ADDITION_FILE_TYPE), INTENT(IN) :: additions
+         LOGICAL, INTENT(IN) :: is_carbon !! Organic carbon, otherwise inorganic nitrogen.
+
+         CALL MNERR4(MNPR, NEL, NELEE, NLF, MN_WORK%CDPTHB(NLF + 1:NEL), MN_WORK%CLTFCT(NLF + 1:NEL), &
+            MN_WORK%CMNFCT(NLF + 1:NEL), MN_WORK%CNRAL(NLF + 1:NEL), MN_WORK%CNRAM(NLF + 1:NEL), MN_WORK%CTOT(NLF + 1:NEL), &
+            MN_WORK%NAMFCT(NLF + 1:NEL), MN_WORK%NDPTHB(NLF + 1:NEL), MN_WORK%NTOT(NLF + 1:NEL), is_carbon, .NOT. is_carbon, &
+            'addition of '//stamp_text(additions%next_date)//' in the '//additions%label, DUMMY, LDUM)
+      END SUBROUTINE check_addition
+
+      !> Reads one value per element.
+      SUBROUTINE read_values(fid, key, values)
+         INTEGER, INTENT(IN) :: fid !! Input unit.
+         CHARACTER(LEN=*), INTENT(IN) :: key !! Heading of the record.
+         DOUBLE PRECISION, INTENT(INOUT) :: values(NLF + 1:NEL)
+         INTEGER :: NCAT
+
+         CALL ALALLF(1, 1, 0, fid, MNPR, key, NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, NYEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, &
+            NCAT, values, IDUM, DUMMY)
+      END SUBROUTINE read_values
+
+      !> Reads the data of one addition of inorganic nitrogen.
+      SUBROUTINE read_nitrogen()
+         CALL read_values(MNFN, ':MNFN11', MN_WORK%NTOT(NLF + 1:NEL)) ! total nitrogen (kg n m-2)
+         CALL read_values(MNFN, ':MNFN21', MN_WORK%NDPTHB(NLF + 1:NEL)) ! depth it is banded over (m)
+         CALL read_values(MNFN, ':MNFN31', MN_WORK%NAMFCT(NLF + 1:NEL)) ! ammonium fraction, the rest is nitrate
+      END SUBROUTINE read_nitrogen
+
+      !> Reads the data of one addition of organic carbon.
+      SUBROUTINE read_carbon()
+         CALL read_values(MNFC, ':MNFC11', MN_WORK%CTOT(NLF + 1:NEL)) ! total carbon (kg c m-2)
+         CALL read_values(MNFC, ':MNFC21', MN_WORK%CDPTHB(NLF + 1:NEL)) ! depth it is banded over (m)
+         CALL read_values(MNFC, ':MNFC31', MN_WORK%CLTFCT(NLF + 1:NEL)) ! litter fraction
+         CALL read_values(MNFC, ':MNFC32', MN_WORK%CNRAL(NLF + 1:NEL)) ! C:N ratio of the litter
+         CALL read_values(MNFC, ':MNFC41', MN_WORK%CMNFCT(NLF + 1:NEL)) ! manure fraction, the rest is humus
+         CALL read_values(MNFC, ':MNFC42', MN_WORK%CNRAM(NLF + 1:NEL)) ! C:N ratio of the manure
+      END SUBROUTINE read_carbon
+
+      !> Adds the rates of one addition of inorganic nitrogen.
+      SUBROUTINE add_nitrogen()
+         INTEGER :: NELM, NCE
+         DOUBLE PRECISION :: FRACDP, KSPTOT
+
+         ASSOCIATE (NTOT => MN_WORK%NTOT, NAMFCT => MN_WORK%NAMFCT, NDPTHB => MN_WORK%NDPTHB)
+            DO NELM = NLF + 1, NEL
+               IF (.NOT. NTOT(NELM) > 0.0D0) CYCLE
+
+               ! * there is no banding of the input and only the top cell receives fertiliser
+               IF (NDPTHB(NELM) == 0.0D0) THEN
+                  NAAMM(NELM, NCETOP) = NAAMM(NELM, NCETOP) + NTOT(NELM)*NAMFCT(NELM)/(DELTAZ(NCETOP, NELM)*DTUZ)
+                  NANIT(NELM, NCETOP) = NANIT(NELM, NCETOP) + NTOT(NELM)*(1.0D0 - NAMFCT(NELM))/(DELTAZ(NCETOP, NELM)*DTUZ)
+                  CYCLE
+               END IF
+
+               ! * there is banding of the input
+               KSPTOT = 0.0D0
+               DO NCE = NCETOP, NCOLMB(NELM), -1
+                  KSPTOT = KSPTOT + DELTAZ(NCE, NELM)
+                  IF (KSPTOT <= NDPTHB(NELM)) THEN
+                     ! * the banding depth is to below this cell
+                     NAAMM(NELM, NCE) = NAAMM(NELM, NCE) + NTOT(NELM)*NAMFCT(NELM)/(NDPTHB(NELM)*DTUZ)
+                     NANIT(NELM, NCE) = NANIT(NELM, NCE) + NTOT(NELM)*(1.0D0 - NAMFCT(NELM))/(NDPTHB(NELM)*DTUZ)
+                  ELSE IF ((KSPTOT - DELTAZ(NCE, NELM)) <= NDPTHB(NELM)) THEN
+                     ! * the banding depth is to within this cell
+                     FRACDP = (NDPTHB(NELM) - KSPTOT + DELTAZ(NCE, NELM))/NDPTHB(NELM)
+                     NAAMM(NELM, NCE) = NAAMM(NELM, NCE) + NTOT(NELM)*NAMFCT(NELM)*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
+                     NANIT(NELM, NCE) = NANIT(NELM, NCE) + NTOT(NELM)*(1.0D0 - NAMFCT(NELM))*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
+                  END IF
+               END DO
+            END DO
+         END ASSOCIATE
+      END SUBROUTINE add_nitrogen
+
+      !> Adds the rates of one addition of organic carbon and updates the C:N ratios.
+      SUBROUTINE add_carbon()
+         INTEGER :: NELM, NCE
+         DOUBLE PRECISION :: FRACDP, KSPTOT
+
+         ASSOCIATE (CTOT => MN_WORK%CTOT, CLTFCT => MN_WORK%CLTFCT, CMNFCT => MN_WORK%CMNFCT, CDPTHB => MN_WORK%CDPTHB)
+            DO NELM = NLF + 1, NEL
+               IF (.NOT. CTOT(NELM) > 0.0D0) CYCLE
+
+               MN_WORK%n_added(NELM) = MN_WORK%n_added(NELM) + 1
+               CALL combine_ratio(NELM, LITTER, CTOT(NELM)*CLTFCT(NELM), MN_WORK%CNRAL(NELM), CNRALT(NELM))
+               CALL combine_ratio(NELM, MANURE, CTOT(NELM)*CMNFCT(NELM), MN_WORK%CNRAM(NELM), CNRAMN(NELM))
+
+               ! * there is no banding of the input and only the top cell receives fertiliser
+               IF (CDPTHB(NELM) == 0.0D0) THEN
+                  CALIT(NELM, NCETOP) = CALIT(NELM, NCETOP) + CTOT(NELM)*CLTFCT(NELM)/(DELTAZ(NCETOP, NELM)*DTUZ)
+                  CAMAN(NELM, NCETOP) = CAMAN(NELM, NCETOP) + CTOT(NELM)*CMNFCT(NELM)/(DELTAZ(NCETOP, NELM)*DTUZ)
+                  CAHUM(NELM, NCETOP) = CAHUM(NELM, NCETOP) + &
+                                        CTOT(NELM)*(1.0D0 - CLTFCT(NELM) - CMNFCT(NELM))/(DELTAZ(NCETOP, NELM)*DTUZ)
+                  CYCLE
+               END IF
+
+               ! * there is banding of the input
+               KSPTOT = 0.0D0
+               DO NCE = NCETOP, NCOLMB(NELM), -1
+                  KSPTOT = KSPTOT + DELTAZ(NCE, NELM)
+                  IF (KSPTOT <= CDPTHB(NELM)) THEN
+                     ! * the banding depth is to below this cell
+                     CALIT(NELM, NCE) = CALIT(NELM, NCE) + CTOT(NELM)*CLTFCT(NELM)/(CDPTHB(NELM)*DTUZ)
+                     CAMAN(NELM, NCE) = CAMAN(NELM, NCE) + CTOT(NELM)*CMNFCT(NELM)/(CDPTHB(NELM)*DTUZ)
+                     CAHUM(NELM, NCE) = CAHUM(NELM, NCE) + CTOT(NELM)*(1.0D0 - CLTFCT(NELM) - CMNFCT(NELM))/(CDPTHB(NELM)*DTUZ)
+                  ELSE IF ((KSPTOT - DELTAZ(NCE, NELM)) <= CDPTHB(NELM)) THEN
+                     ! * the banding depth is to within this cell
+                     FRACDP = (CDPTHB(NELM) - (KSPTOT - DELTAZ(NCE, NELM)))/CDPTHB(NELM)
+                     CALIT(NELM, NCE) = CALIT(NELM, NCE) + CTOT(NELM)*CLTFCT(NELM)*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
+                     CAMAN(NELM, NCE) = CAMAN(NELM, NCE) + CTOT(NELM)*CMNFCT(NELM)*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
+                     CAHUM(NELM, NCE) = CAHUM(NELM, NCE) + &
+                                        CTOT(NELM)*(1.0D0 - CLTFCT(NELM) - CMNFCT(NELM))*FRACDP/(DELTAZ(NCE, NELM)*DTUZ)
+                  END IF
+               END DO
+            END DO
+         END ASSOCIATE
+      END SUBROUTINE add_carbon
+
+      !> C:N ratio of all litter or manure added to an element so far in the step.
+      SUBROUTINE combine_ratio(NELM, material, carbon, ratio, combined)
+         INTEGER, INTENT(IN) :: NELM !! Element.
+         INTEGER, INTENT(IN) :: material !! `LITTER` or `MANURE`.
+         DOUBLE PRECISION, INTENT(IN) :: carbon !! Carbon of this addition (kg c m-2).
+         DOUBLE PRECISION, INTENT(IN) :: ratio !! C:N ratio of this addition.
+         DOUBLE PRECISION, INTENT(INOUT) :: combined !! C:N ratio of all additions.
+
+         ASSOCIATE (sum_c => MN_WORK%added_carbon(NELM, material), sum_n => MN_WORK%added_nitrogen(NELM, material))
+            sum_c = sum_c + carbon
+            sum_n = sum_n + carbon/ratio
+            IF (MN_WORK%n_added(NELM) == 1) THEN
+               combined = ratio
+            ELSE IF (sum_n > 0.0_R8P) THEN
+               combined = sum_c/sum_n
+            END IF
+         END ASSOCIATE
+      END SUBROUTINE combine_ratio
 
    END SUBROUTINE MNRED2
 

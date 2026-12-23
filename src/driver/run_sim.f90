@@ -325,7 +325,7 @@ CONTAINS
                IF (BSTORE) CALL FRRESP(AIOSTO, ZERO, .FALSE.)
                call deallocate_colm_cg()
             ELSE
-               CALL CMSIM(BEXSY)
+               CALL CMSIM(BEXSY, MAX(TCH - TIH, zero))
             END IF
          END IF
          !-----------------------------------

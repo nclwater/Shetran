@@ -65,7 +65,7 @@ MODULE mod_time_series
    IMPLICIT NONE
    PRIVATE
 
-   PUBLIC :: time_series, read_values_interface
+   PUBLIC :: time_series, read_values_interface, stamp_text
    PUBLIC :: SERIES_DEPTH, SERIES_STATE, SERIES_RATE, SERIES_FLUX, SERIES_HEAD
 
    ! kinds of series

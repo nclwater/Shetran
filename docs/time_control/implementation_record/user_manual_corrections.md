@@ -47,3 +47,12 @@ During the run, a snow pack that is not finite or has more than 400 meltwater sl
 | Earlier, warning 1079 | The whole depth falls before it | Same | Next value from its stamp |
 
 Files without dates have no gaps: the records follow each other.
+
+## Nitrate: additions (MNFN, MNFC)
+
+* An addition is applied in the time step that contains its date, including the minutes. Several
+  additions in one step are allowed.
+* Additions before the start of the nitrate simulation (the later of `TCH` and the start of the run) are
+  skipped, with warning 1079. The initial carbon and nitrogen of the input should contain them. An addition
+  exactly at the start is applied.
+* Each file needs a date after its last addition.

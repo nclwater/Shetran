@@ -294,6 +294,22 @@ def check_met_blank_line() -> tuple[str, str]:
     return (NOT_REPRODUCED if same else REPRODUCED), details
 
 
+def check_mn_two_additions() -> tuple[str, str]:
+    model = "change-mn-two-additions"
+    fn = _model_file(
+        model, settings.dir_compute,
+        _rundata_entry(model, 59))
+    with open(fn) as f:
+        added = [line for line in f if "nitrogen added" in line]
+    if not added:
+        raise MissingOutput(f"{model}: no added nitrogen in {fn}")
+    n = float(added[-1].split("=")[1])
+    current, fixed = 0.030248, 0.017748
+    details = (f"nitrogen added {n:.6f} kg/m2 (with the addition before the "
+               f"start {current}, without it {fixed})")
+    return (NOT_REPRODUCED if abs(n - fixed) < 1e-5 else REPRODUCED), details
+
+
 def check_zq_derivative() -> tuple[str, str]:
     return _value_check("change-zq-derivative", "Cumulative_Discharge", 0.605,
                         0.427)
@@ -354,6 +370,7 @@ CHECKS = {
                      ["change-met-date-gap", "change-met-date-gap-ref"]),
     "met-blank-line": (check_met_blank_line,
                        ["change-met-blank-line", "Cobres1D"]),
+    "mn-two-additions": (check_mn_two_additions, ["change-mn-two-additions"]),
     "zq-derivative": (check_zq_derivative, ["change-zq-derivative"]),
     "zq-interpolation": (check_zq_interpolation, ["change-zq-interpolation"]),
     "zq-above-table": (check_zq_above_table, ["change-zq-above-table"]),

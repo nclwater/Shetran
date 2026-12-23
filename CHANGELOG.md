@@ -32,6 +32,12 @@ Vegetation tables:
 
 - are now updated in every step in both met modes. In full-met mode they waited for a new `MED` record
 
+Nitrate:
+
+- nitrogen and carbon additions are applied in the step that contains their date. Before, they came up to one step too early, and the minutes were ignored
+- several additions in one step are all applied in it, each with its own depth and composition. Before, the second one waited for the next step
+- additions before the start of the nitrate simulation are skipped, with warning 1079. Before, all of them were applied in the first steps
+
 Boundary series:
 
 - a record before the start of the run no longer changes the flux of the first step
