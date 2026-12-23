@@ -23,6 +23,7 @@
 !> | 2026-04-03 | SvB | | Modernised [[ReadZQTable]] to free-form style: replaced `GOTO`/labelled `STOP` error handling with `IOSTAT` checks and a centralised internal `handle_zq_error` subroutine, made the header-token counting and splitting loops robust to runs of multiple spaces via `ADJUSTL`, and switched to unlimited-repeat `(*(...))` format descriptors for the log output. |
 !> | 2026-09-06 | SvB | | Replaced the internal `handle_zq_error` subroutine in [[ReadZQTable]] with the standardised [[mod_error]] status checks ([[mod_error:errstat_fileopen]], [[mod_error:errstat_read]]). |
 !> | 2026-09-07 | SvB | | Status-checked the `output_readZQTable.txt` log `WRITE`s through [[mod_error:errstat_write]]. |
+!> | 2026-12-23 | SvB | | A level above a table is a fatal error; [[ReadZQTable]] checks the order of the levels and thresholds, and reads longer headers. |
 !> @endhistory
 !>
 !> @note The table parser assumes space-delimited input and ascending
@@ -44,7 +45,8 @@ module ZQmod
    USE AL_C, ONLY: DTUZ, UZNEXT                                           ! DTUZ is unused; UZNEXT is the time step to be added to the previous time to get the current time
    USE AL_D, ONLY: zqd, NoZQTables, ZQTableLink, ZQTableFace, ZQweirSill     ! module state shared with OCQDQ
    USE mod_parameters                                                          ! general parameters
-   USE mod_error, ONLY: errstat_alloc, errstat_fileclose, errstat_fileopen, errstat_read, errstat_rewind, errstat_write
+   USE mod_error, ONLY: errstat_alloc, errstat_fileclose, errstat_fileopen, errstat_read, errstat_rewind, errstat_write, &
+                        RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile
 
    IMPLICIT NONE
 
@@ -52,6 +54,8 @@ module ZQmod
 
    ! set everything to private by default
    PRIVATE
+
+   INTEGER(kind=I_P), PARAMETER                    :: LENGTH_HEADER = 32       !! Longest header of a column, e.g. `ZQ>96.8`.
 
    ! module variables
    INTEGER(kind=I_P), DIMENSION(:), ALLOCATABLE    :: nZQcols                  !! Number of columns in each ZQ table.
@@ -95,6 +99,8 @@ CONTAINS
 !! | `ZQ>threshold` columns are in ascending threshold order. | `ZQweirSill` is taken from column 2 and column selection scans from high to low. |
 !! | Stage rows are in ascending stage order. | [[get_ZQTable_value]] returns the first row with `Zu <= ZQ(row,1,table)`. |
 !!
+!! [[check_ZQTable]] stops the run with error 1074 if one of them is not met.
+!!
 !! @note This routine has no dummy arguments. It reads from the globally
 !! opened `zqd` unit, allocates module arrays, allocates ZQ metadata arrays
 !! from `AL_D`, writes `output_readZQTable.txt`, closes `zqd`, and stops the
@@ -110,6 +116,7 @@ CONTAINS
 !! | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
 !! | 2026-09-06 | SvB | - | Routed the log-file `OPEN` and every checked `READ` through the standardised [[mod_error]] status checks, reporting `IOSTAT`/`IOMSG`, and removed the internal `handle_zq_error` subroutine. |
 !! | 2026-09-06 | SvB | - | Checked both `CLOSE` statements through [[mod_error:errstat_fileclose]]. |
+!! | 2026-12-23 | SvB | - | Checked the order of levels and thresholds. The header line may have `LENGTH_LINE` characters (before: 120) and each header 32 (before: 9, longer ones lost digits). |
 !! @endhistory
 !---------------------------------------------------------------------------
    SUBROUTINE ReadZQTable()
@@ -126,9 +133,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "ZQmod:ReadZQTable"                        !! Location string for error messages.
 
       ! specific variables
-      CHARACTER(LEN=120)                              :: headerRaw                         !! Raw ZQ table header line while it is being split.
-      CHARACTER(LEN=9), DIMENSION(:, :), ALLOCATABLE   :: headerRawArray                    !! Raw header tokens by column and table.
-      CHARACTER(LEN=9), DIMENSION(:, :), ALLOCATABLE   :: headerCharArray                   !! Numeric part of each `ZQ>threshold` header as text.
+      CHARACTER(LEN=LENGTH_LINE)                      :: headerRaw                         !! Raw ZQ table header line while it is being split.
+      CHARACTER(LEN=LENGTH_LINE)                      :: message                           !! Text of an error.
+      CHARACTER(LEN=LENGTH_HEADER), DIMENSION(:, :), ALLOCATABLE :: headerRawArray          !! Raw header tokens by column and table.
+      CHARACTER(LEN=LENGTH_HEADER), DIMENSION(:, :), ALLOCATABLE :: headerCharArray         !! Numeric part of each `ZQ>threshold` header as text.
+      INTEGER(KIND=I_P)                               :: headerWidth                       !! Width of a header in the log file.
       INTEGER(KIND=I_P)                               :: maxnumberRows, maxnumberCols      !! Maximum row/column count over all ZQ tables.
       LOGICAL                                         :: IsZQreadOK = .FALSE.              !! Unused legacy read-status flag.
 
@@ -174,6 +183,11 @@ CONTAINS
 
          READ (zqd, "(A)", IOSTAT=ios, IOMSG=emsg) headerRaw                          ! read line 14
          CALL errstat_read(ios, location, emsg)
+         IF (LEN_TRIM(headerRaw) == LEN(headerRaw)) THEN
+            WRITE (message, '(A,I0,A,I0,A)') 'Header line of ZQ table ', i, ' is too long: the limit is ', &
+               LEN(headerRaw) - 1, ' characters.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, 0, 0, TRIM(message))
+         END IF
 
          nZQcols(i) = 0                                                              ! initialise nZQcols counter
 
@@ -246,6 +260,11 @@ CONTAINS
          DO j = 1, nZQcols(i)
             pos = INDEX(headerRaw, " ")
             IF (pos == 0) pos = LEN_TRIM(headerRaw) + 1
+            IF (pos - 1 > LENGTH_HEADER) THEN
+               WRITE (message, '(A,I0,3A,I0,A)') 'Column header of ZQ table ', i, ' is too long: "', &
+                  headerRaw(1:MIN(pos - 1, 80)), '"; the limit is ', LENGTH_HEADER, ' characters.'
+               CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(i), 0, TRIM(message))
+            END IF
             headerRawArray(j, i) = headerRaw(1:pos - 1)
             IF (pos <= LEN(headerRaw)) THEN
                headerRaw = ADJUSTL(headerRaw(pos + 1:))
@@ -271,6 +290,8 @@ CONTAINS
             CALL errstat_read(ios, location, emsg)
          END DO
 
+         CALL check_ZQTable(i)
+
          ! write ZQTables to fid_ZQ_log.fort
          ios = 0
          IF (ios == 0) WRITE (fid_ZQ_log, *, IOSTAT=ios, IOMSG=emsg) 'ZQTableRef   =', ZQTableRef
@@ -281,7 +302,9 @@ CONTAINS
          IF (ios == 0) WRITE (fid_ZQ_log, *, IOSTAT=ios, IOMSG=emsg) 'nZQrows      =', nZQrows(i)
 
          ! Uses the modern unlimited repeat formatter "(*(...))"
-         IF (ios == 0) WRITE (fid_ZQ_log, '(A, *(A10))', IOSTAT=ios, IOMSG=emsg) 'ZQ headers: ', headerRawArray(1:nZQcols(i), i)
+         headerWidth = MAX(9, MAXVAL(LEN_TRIM(headerRawArray(1:nZQcols(i), i))))
+         IF (ios == 0) WRITE (fid_ZQ_log, '(A, *(1X, A))', IOSTAT=ios, IOMSG=emsg) 'ZQ headers: ', &
+            headerRawArray(1:nZQcols(i), i) (1:headerWidth)
 
          DO printRow = 1, nZQrows(i)
             IF (ios == 0) WRITE (fid_ZQ_log, '(*(F12.3))', IOSTAT=ios, IOMSG=emsg) (ZQ(printRow, printCol, i), printCol=1, nZQcols(i))
@@ -300,30 +323,82 @@ CONTAINS
    END SUBROUTINE ReadZQTable
 
    !---------------------------------------------------------------------------
+   !> Checks that the levels and the thresholds of a ZQ table increase.
+   !!
+   !! The lookup relies on this order. A table that does not fulfil it stops the
+   !! run with error 1074.
+   !!
+   !! @history
+   !! | Date | Author | Version | Description |
+   !! |:-----|:-------|:--------|:------------|
+   !! | 2026-12-23 | SvB | - | Initial version. |
+   !! @endhistory
+   SUBROUTINE check_ZQTable(ZQref)
+
+      ! IO variables
+      INTEGER(kind=I_P), INTENT(IN)   :: ZQref    !! Index of the ZQ table.
+
+      ! general variables
+      INTEGER(kind=I_P)               :: i        !! Row or column loop index.
+      CHARACTER(LEN=LENGTH_LINE)      :: message  !! Text of an error.
+
+      ! Code -----------------------------------------------------------------
+
+      IF (nZQrows(ZQref) < 1 .OR. nZQcols(ZQref) < 2) THEN
+         WRITE (message, '(A,I0,A)') 'ZQ table ', ZQref, ' needs at least one row and one column with a threshold.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+      END IF
+
+      DO i = 2, nZQrows(ZQref)
+         IF (ZQ(i, 1, ZQref) <= ZQ(i - 1, 1, ZQref)) THEN
+            WRITE (message, '(A,I0,A,I0,2(A,F0.3),A)') 'ZQ table ', ZQref, ': the levels must increase, but row ', i, &
+               ' is at ', ZQ(i, 1, ZQref), ' m, after a row at ', ZQ(i - 1, 1, ZQref), ' m.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+         END IF
+      END DO
+
+      DO i = 3, nZQcols(ZQref)
+         IF (headerRealArray(i, ZQref) <= headerRealArray(i - 1, ZQref)) THEN
+            WRITE (message, '(A,I0,A,I0,2(A,F0.3),A)') 'ZQ table ', ZQref, ': the thresholds must increase, but column ', i, &
+               ' has ', headerRealArray(i, ZQref), ' m, after a column with ', headerRealArray(i - 1, ZQref), ' m.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+         END IF
+      END DO
+
+   END SUBROUTINE check_ZQTable
+
+   !---------------------------------------------------------------------------
    !> Returns downstream discharge from a reservoir ZQ lookup table.
    !!
    !! The function selects the active discharge column for `ZQref` when a new
    !! operating day is crossed, using `ZQTableOpHour` and the current SHETRAN
    !! time. It then scans the stage column and returns the discharge value
-   !! from the selected column. If `Zu` is above the largest checked row
-   !! before a match is found, the current implementation assigns `-999` as a
-   !! missing or out-of-range value.
+   !! from the selected column. A level above the last row stops the run with
+   !! error 1074.
    !!
    !! Column selection is stepwise: on a sluice-operation boundary the highest
    !! header threshold lower than the current upstream stage is selected and
-   !! held until the next operation boundary. Row selection is also stepwise
-   !! and does not interpolate between tabulated stages.
+   !! held until the next operation boundary. If the stage is not above the
+   !! lowest threshold, the column stays as it is, with warning 1074. Row
+   !! selection is also stepwise and does not interpolate between tabulated
+   !! stages.
    !!
    !! @history
    !! | Date | Author | Version | Description |
    !! |:-----|:-------|:--------|:------------|
    !! | 2020 | DH/SB | SHETRAN 4.4.6.Res2 | Added reservoir ZQ lookup-table support; the routine was originally the `ZQTable` subroutine and was changed to the `get_ZQTable_value` function shortly afterwards. |
+   !! | 2026-12-23 | SvB | - | A level above the table is fatal; before, the discharge was -999 m3/s. The warning about a level below the lowest threshold goes to the PRI file. |
    !! @endhistory
    !!
    !! @note This routine uses `UZNOW`, `UZNEXT`, `ZQTableOpHour`,
    !! `headerRealArray`, `nZQcols`, `nZQrows`, `zcol`, and `ZQ` from module or
    !! imported state. The stage-discharge lookup is table based and does not
    !! interpolate.
+   !! @endnote
+   !!
+   !! @note The warning clears a pending step cut, see [[mod_error:raise_error]].
+   !! This has no effect here, because the function runs before [[ocmod2:ocfix]],
+   !! the only routine that requests one.
    !! @endnote
    FUNCTION get_ZQTable_value(ZQref, zu) RESULT(qd)
 
@@ -334,8 +409,15 @@ CONTAINS
 
       ! general variables
       INTEGER(kind=I_P)               :: i        !! Row or column loop index.
+      CHARACTER(LEN=LENGTH_LINE)      :: message  !! Text of an error or warning.
 
       ! Code -----------------------------------------------------------------
+
+      IF (Zu > ZQ(nZQrows(ZQref), 1, ZQref)) THEN
+         WRITE (message, '(A,I0,2(A,F0.3),A)') 'Water level above ZQ table ', ZQref, ': level ', Zu, &
+            ' m, last table row ', ZQ(nZQrows(ZQref), 1, ZQref), ' m'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+      END IF
 
       ! start sluice operation loop
       IF (INT(UZNOW + ZQTableOpHour(ZQref))/24 >                            &
@@ -343,15 +425,15 @@ CONTAINS
          !WRITE(778, *), 'new day'                                            ! write for test purposes
 
          ! select weir equation (Zcol) based on which range of stages Zu falls into
-         ! NB if Zu < min ZQ threshold, will return an error
          DO i = nZQcols(ZQref), 2, -1                                        ! start loop in descending order of ZQ thresholds
             IF (Zu > headerRealArray(i, ZQref)) THEN                          ! test if Zu > ZQ threshold
                zcol(ZQref) = i                                             ! if TRUE, then pass i (nZQcol) to zcol...
                EXIT                                                        ! ...and exit
             ELSEIF (Zu > headerRealArray(2, ZQref)) THEN                      ! elseif Zu is greater than the minimum ZQ threshold ->restart loop
-            ELSE                                                            ! else Zu is below threshold, print warning and exit loop
-               PRINT *,                                                     &
-               &                       'warning: Zu is below minimum ZQthreshold defined in ZQtable'
+            ELSE                                                            ! else Zu is below threshold, raise warning and exit loop
+               WRITE (message, '(A,I0,2(A,F0.3),A)') 'Water level not above the lowest threshold of ZQ table ', ZQref, &
+                  ': level ', Zu, ' m, threshold ', headerRealArray(2, ZQref), ' m'
+               CALL RAISE_ERROR(ERRLVL_warn, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
                EXIT
             END IF
          END DO
@@ -359,9 +441,7 @@ CONTAINS
 
       ! look up z value in ZQ array which matches Zu and return corresponding Qd
       DO i = 1, nZQrows(ZQref)                                                ! start loop through rows for a given table
-         IF (Zu > ZQ(i, 1, ZQref)) THEN                                       ! if Zu is greater than the ith value in the z column...
-            Qd = -999                                                       ! return dummy value -999
-         ELSE
+         IF (Zu <= ZQ(i, 1, ZQref)) THEN
             Qd = ZQ(i, zcol(ZQref), ZQref)                                  ! when Zu is found, finds Qd from zcol, and assigns to Qd
             EXIT                                                            ! exit loop, preserving Qd. NB STOP wipes variable assignment
          END IF

@@ -89,7 +89,7 @@ Tick when the commit is done.
 | [x] | [0.3](0.03_baselines.md) | Baselines of the unmodified code |
 | [x] | [1.1](1.01_series_end.md) | End of met and boundary series |
 | [x] | [1.2](1.02_vegetation_tables.md) | Vegetation tables |
-| [ ] | [1.3](1.03_zq_table.md) | Sluice (ZQ) table |
+| [x] | [1.3](1.03_zq_table.md) | Sluice (ZQ) table |
 | [ ] | [1.4](1.04_array_sizes.md) | Fixed array sizes |
 | [ ] | [1.5](1.05_input_combinations.md) | Input combinations that cannot work |
 | [ ] | [1.6](1.06_snow_state.md) | Snow state |

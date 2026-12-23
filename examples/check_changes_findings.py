@@ -294,6 +294,9 @@ def check_zq_interpolation() -> tuple[str, str]:
 
 
 def check_zq_above_table() -> tuple[str, str]:
+    time = _fatal_error("change-zq-above-table", 1074)
+    if time is not None:
+        return NOT_REPRODUCED, f"stopped with error 1074 at {time:.2f} h"
     status, details = _value_check("change-zq-above-table",
                                    "Cumulative_Discharge", 5.571, 0.605)
     n = len(re.findall(r"WARNING\s+1060", _pri_text("change-zq-above-table")))

@@ -214,6 +214,8 @@ expected_exit_codes = {
     "change-met-end-early": 1,
     # fatal error 1075, the vegetation tables end before the run
     "change-veg-end-early": 1,
+    # fatal error 1074, level above the ZQ table
+    "change-zq-above-table": 1,
     # fatal error 4820, blank line at the end of a dated met file
     "change-met-blank-line": 1,
 }

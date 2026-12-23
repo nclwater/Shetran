@@ -1,13 +1,11 @@
 # Code review finding: reservoir level above the ZQ table
 
-Covers a new finding, see `docs/code_analysis/_changes_results.md` (N2), and
-observation 2 in `docs/time_control/overview_current.md`. Check it with
+Covers finding N2 in `docs/code_analysis/_changes_results.md`. Check it with
 `check_changes_findings.py`.
 
-Above the last row of the table, the flow is set to −999 m³/s. The overland
-flow correction then produces oscillating flows and warnings. The model also
-reaches the step reduction after error 1060, so it shows the effect of ÷10
-against ÷100 (observation 2).
+Fixed: a level above the last row of the table is a fatal error. Before, the flow
+was set to −999 m³/s. The overland flow correction then produced oscillating
+flows and warnings.
 
 Base model: `reservoir-ZQmodule-example`.
 
@@ -22,10 +20,10 @@ Base model: `reservoir-ZQmodule-example`.
 
 ## Expected signature
 
-* Cumulative discharge 5.571 mm; 0.605 mm with the last row of the table used
-  above its end. Highest discharge 3.37 m³/s instead of 0.02 m³/s.
-* More than 10000 steps, and warnings 1024, 1030 and 1060 in the PRI file.
-  With ÷100 after error 1060 the discharge is 5.578 mm and error 1060 occurs 2
-  times instead of 6.
+* The run stops in the first step, at 0.05 h, with fatal error 1074: `Water level
+  above ZQ table 3: level 103.000 m, last table row 97.000 m`.
+* Before the fix, the run ended normally with a cumulative discharge of 5.571 mm
+  (0.605 mm with the last row of the table used above its end), more than 10000
+  steps, and warnings 1024, 1030 and 1060. It was the only example with error 1060.
 
-The run finishes normally (exit code 0).
+The run stops with an error (exit code 1).

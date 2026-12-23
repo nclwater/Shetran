@@ -310,7 +310,7 @@ signature, with and without the fix.
 | `change-met-blank-line` | `Cobres1D` | rest 1.6: blank last line is fatal error 4820 | 1 |
 | `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6: constant ZQ derivative | 0 |
 | `change-zq-interpolation` | `reservoir-ZQmodule-example` | ZQ table used without interpolation | 0 |
-| `change-zq-above-table` | `reservoir-ZQmodule-example` | N2: level above the table gives −999 m³/s; obs. 2 | 0 |
+| `change-zq-above-table` | `reservoir-ZQmodule-example` | N2 (fixed): level above the ZQ table is a fatal error | 1 |
 
 The hot file of `timestep-snow-hotstart-transit` is committed in its
 `model/` directory. It comes from `timestep-snow-hotstart-write`
