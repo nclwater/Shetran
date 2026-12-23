@@ -21,6 +21,10 @@ Met files:
 - after a hotstart, the first step no longer gets the rain from before the restart time a second time
 - the nitrate component no longer changes the air temperature of the snow component
 
+Vegetation tables:
+
+- are now updated in every step in both met modes. In full-met mode they waited for a new `MED` record
+
 Boundary series:
 
 - a record before the start of the run no longer changes the flux of the first step

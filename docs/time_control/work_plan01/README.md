@@ -105,7 +105,7 @@ Tick when the commit is done.
 | [x] | [3.3](3.03_time_stamps.md) | Time stamps determine the record times |
 | [x] | [3.4](3.04_blank_lines.md) | Blank lines at the end of a dated file |
 | [x] | [3.5](3.05_boundary_series.md) | Boundary series |
-| [ ] | [3.6](3.06_vegetation_every_step.md) | Vegetation tables in full-met mode |
+| [x] | [3.6](3.06_vegetation_every_step.md) | Vegetation tables in full-met mode |
 | [ ] | [3.7](3.07_et_outputs_under_snow.md) | ET outputs when snow or frost skips ET |
 | [ ] | [3.8](3.08_thin_pack.md) | Thin snow pack in the energy budget |
 | [ ] | [3.9](3.09_snow_mass_balance.md) | Snow in the mass balance |

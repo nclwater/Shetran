@@ -3,9 +3,9 @@
 Covers 1.7 in `docs/code_analysis/analysis_rest.md`. Check it with
 `check_changes_findings.py`.
 
-The time-varying `PLAI`/`CLAI` tables are updated in every time step only in
-`BMETAL` mode. In full-met mode they are updated only when a new `MED` record is
-read, here once per day, and stay constant in between.
+Fixed: the time-varying `PLAI`/`CLAI` tables are updated in every time step in both
+met modes. Before, full-met mode updated them only when a new `MED` record was read,
+here once per day.
 
 Base model: `Slapton-1D-1year-nitrate`.
 
@@ -23,7 +23,7 @@ Base model: `Slapton-1D-1year-nitrate`.
 
 ## Expected signature
 
-* Cumulative canopy evaporation 66.520 mm; with the fix 68.423 mm. Soil
-  evaporation 27.002 mm; with the fix 26.101 mm.
+* Cumulative canopy evaporation 68.423 mm (before the fix 66.520 mm), soil
+  evaporation 26.101 mm (before 27.002 mm).
 
 The run finishes normally (exit code 0).

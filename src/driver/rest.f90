@@ -451,15 +451,15 @@ CONTAINS
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-12-23 | SvB | - | Initial version, from `METIN`. |
    !> @endhistory
-   SUBROUTINE use_met_record(position, is_new)
+   SUBROUTINE use_met_record(position)
 
       ! Arguments
       INTEGER(KIND=I_P), INTENT(IN) :: position !! Position in the buffer of the series.
-      LOGICAL, INTENT(OUT)          :: is_new !! The record has not been used before.
 
       ! Locals
       INTEGER                       :: i !! Station.
       INTEGER                       :: k !! Position before the values of a met station.
+      LOGICAL                       :: is_new !! The record has not been used before.
       REAL(KIND=R8P)                :: record_end !! End of the record (h).
       REAL(KIND=R8P)                :: record(NRAIN + MERGE(0, N_MED_STATES*NM, BMETAL)) !! Values of the record.
 
@@ -580,8 +580,7 @@ CONTAINS
 !> \]
 !>
 !> Finally PE is averaged over the step, the temperature is taken at its end, and
-!> [[update_vegetation]] sets the vegetation parameters from their tables. In
-!> full-met mode, this is only done with a new record.
+!> [[update_vegetation]] sets the vegetation parameters from their tables.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -595,6 +594,7 @@ CONTAINS
 !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with named `DO`/`CYCLE`/`EXIT` loop constructs. |
 !> | 2026-12-23 | SvB | - | Moved the rules for the length of the step to [[mod_time_control]]. |
 !> | 2026-12-23 | SvB | - | The met files are read with [[mod_time_series]]. After a hotstart they are positioned before the rain limit of the first step. |
+!> | 2026-12-23 | SvB | - | The vegetation tables are used in every step, also in full-met mode, where they waited for a new `MED` record. |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
@@ -605,8 +605,6 @@ CONTAINS
       DOUBLE PRECISION    :: TSOFT, PTOT(NRAIN)
       REAL(KIND=R8P)      :: PETOT(NM) !! PE in the step (mm).
       LOGICAL             :: is_limited_by_rain, is_melt_possible
-      LOGICAL             :: is_new_record !! The met record has not been used before.
-      LOGICAL             :: is_vegetation_due !! The vegetation tables are used in this step.
 !----------------------------------------------------------------------*
 
 ! ----------------------------------------------------------------------
@@ -635,16 +633,13 @@ CONTAINS
 
       ! rain of the step, with the current record
       position = 1
-      CALL use_met_record(position, is_new_record)
-      ! in full-met mode, the tables are only used with a new record
-      is_vegetation_due = BMETAL .OR. is_new_record
+      CALL use_met_record(position)
       CALL time_limit_rain_current(METIME, pinp, PTOT, is_limited_by_rain)
 
       ! read further records up to the end of the step
       DO WHILE (.NOT. is_limited_by_rain .AND. METIME < UZNOW + UZNEXT)
          position = position + 1
-         CALL use_met_record(position, is_new_record)
-         is_vegetation_due = is_vegetation_due .OR. is_new_record
+         CALL use_met_record(position)
          CALL time_limit_rain_record(MELAST, METIME, pinp, PTOT, is_limited_by_rain)
       END DO
 
@@ -679,7 +674,7 @@ CONTAINS
          END IF
       END IF
 
-      IF (is_vegetation_due) CALL update_vegetation()
+      CALL update_vegetation()
 
    END SUBROUTINE TMSTEP
 

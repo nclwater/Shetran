@@ -77,7 +77,7 @@ MODULE mod_time_series
 
    REAL(KIND=R8P), PARAMETER :: MISSING_VALUE = -HUGE(1.0_R8P) !! Marks a value that the file does not give.
    INTEGER(KIND=I_P), PARAMETER :: CAPACITY_START = 8 !! Records the buffer can hold at first.
-   INTEGER(KIND=I_P), PARAMETER :: LENGTH_STAMP = 20 !! Length of a time stamp and the character behind it, e.g. `1980-01-01T00:00:00 `.
+   INTEGER(KIND=I_P), PARAMETER :: LENGTH_STAMP = 20 !! Length of `1980-01-01T00:00:00` and the character behind it.
 
    ABSTRACT INTERFACE
       !> Reads one record that is neither list-directed nor dated.
@@ -168,8 +168,8 @@ CONTAINS
       REAL(KIND=R8P), INTENT(IN) :: hour_start !! Start of the run, absolute hour count [h].
       REAL(KIND=R8P), INTENT(IN) :: hour_end !! End of the run, absolute hour count [h].
       LOGICAL, INTENT(IN) :: is_dated !! Records start with a time stamp.
-      PROCEDURE(read_values_interface), OPTIONAL :: read_values !! Read routine for a layout that is neither list-directed nor dated.
-      LOGICAL, INTENT(IN), OPTIONAL :: is_zero_after_end(:) !! Values that are 0 in the overshoot of the last step; default: all for a depth, otherwise none.
+      PROCEDURE(read_values_interface), OPTIONAL :: read_values !! Read routine for any other layout.
+      LOGICAL, INTENT(IN), OPTIONAL :: is_zero_after_end(:) !! 0 in the overshoot of the last step (default: depths only).
 
       INTEGER :: status
       CHARACTER(LEN=LENGTH_FILEPATH) :: filename
