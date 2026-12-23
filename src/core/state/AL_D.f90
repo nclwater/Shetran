@@ -133,7 +133,6 @@ MODULE AL_D
    DOUBLEPRECISION :: TOUTPUT !! Interval for regular text/CSV outputs; defaults to 24 h (h).
 
 ! Per-step scalar state.
-   DOUBLEPRECISION :: UZVAL  !! Next upper-zone/VSS solution time used in hotstart handling (h).
    DOUBLEPRECISION :: HRUZ   !! Current element's surface-water depth workspace (m).
    DOUBLEPRECISION :: PNET   !! Current element's net throughfall rate workspace (mm/s).
    DOUBLEPRECISION :: PE     !! Current element's available potential-evaporation rate (mm/s).
@@ -144,7 +143,6 @@ MODULE AL_D
    DOUBLEPRECISION :: AE     !! Current cell's actual-evapotranspiration rate workspace (mm/s).
    DOUBLEPRECISION :: CSTOLD !! Current element's canopy storage at step start (mm).
    DOUBLEPRECISION :: CPLAI  !! Current element's intercepted-area fraction, `min(CLAI,1)*PLAI`.
-   DOUBLEPRECISION :: PREST  !! Unused legacy value set to `1+PALFA` during frame initialization.
    DOUBLEPRECISION :: HOTIME !! Current/last hotstart time (h).
 
 ! Process and optional-file switches.

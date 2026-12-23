@@ -18,6 +18,10 @@
 * **Additions.** Section 3 is a complete inventory of every place the step
   is set or changed. Section 8 covers hotstart. Observations 10–17 in
   section 9 are new.
+* **Later changes.** Sections 1 to 11 describe the state above, before the work in
+  [`work_plan01/`](work_plan01/README.md). [Section 12](#12-step-control-since-step-2-of-the-work-plan)
+  describes the step control since step 2 of that plan. Section 9 marks the
+  observations that are closed.
 * **Not updated.** The SVG that came with the original
   (`docs/code_analysis/timestep_control.svg`, which exists only in `e7fb064`)
   repeats several of the corrected statements.
@@ -464,17 +468,18 @@ them is checked with `≥` against `UZNOW` after the step:
 
 ## 9. Observations from reading the code
 
-Nothing was changed. **Bold** labels mark the observations that are new or
+Nothing was changed for this analysis. *Closed* names the commit of the work plan
+that fixed an observation later. **Bold** labels mark the observations that are new or
 substantially corrected compared with `e7fb064`.
 
-1. **A request to reduce the step can be lost.** Every
+1. *(Closed by commit 2.2.)* **A request to reduce the step can be lost.** Every
    `RAISE_ERROR` clears both flags (section 5), so any diagnostic raised after
    `OCFIX` in the same step cancels the pending reduction. In the current code
    that can only come from the sediment input checks (`SYERR3`), the nitrate
    warnings 3015–3018, or warnings 2 and 2011 while sediment, contaminant or
    nitrate input is read. Nothing in `TMSTEP` before line 1130 can raise an
    error. This is documented in `sglobal.f90:51-56`.
-2. **The worse OC outcome gets the milder cut.** If `OCFIX` fails to converge
+2. *(Closed by commit 2.3.)* **The worse OC outcome gets the milder cut.** If `OCFIX` fails to converge
    (1060), the step is cut ÷10. If it converges but created depth (1024/1030),
    the cut is ÷100. And because 1060 is always raised *after* the 1024/1030
    warnings of pass 100 and clears their flag, a failed `OCFIX` always ends
@@ -484,12 +489,12 @@ substantially corrected compared with `e7fb064`.
    including the depth that `OCFIX` created. The `TMSTEP` header says the
    reduction "retries after selected flow errors" (`rest.f90:1039`). It does
    not: only the **next** step is shorter.
-4. **The floor can make a step longer.** `MAX(0.0003, UZNEXT/10)` returns
+4. *(Closed by commit 2.2.)* **The floor can make a step longer.** `MAX(0.0003, UZNEXT/10)` returns
    0.0003 h if `UZNEXT/10` was already below it. If `UZNEXT` itself was below
    0.0003 h (section 4.6 lists the ways), the "reduction" lengthens the step.
    The `PMAX` stage runs afterwards and re-imposes the rainfall limit, so the
    effect is bounded when rain caused the small step.
-5. **The flags have no initial value.** `sglobal.f90:170-171` has no
+5. *(Closed by commit 2.2.)* **The flags have no initial value.** `sglobal.f90:170-171` has no
    initialiser. They become defined at the first `RAISE_ERROR` call (possibly
    during input checking) or after the first `TMSTEP` clears them. In the
    second case they have already been read once. In practice both compilers
@@ -497,13 +502,13 @@ substantially corrected compared with `e7fb064`.
 6. **The snow cap is coarse.** It applies to the whole catchment, uses the
    previous step's `TA` and `SD`, and is a fixed 0.5 h with no user control
    (4.2).
-7. **`TMAX > 2 h` is silently capped.** The only notice is a line in the log
+7. *(Closed by commit 2.4.)* **`TMAX > 2 h` is silently capped.** The only notice is a line in the log
    (`FRmod.f90:5458-5461`).
 8. **VSS convergence does not affect the step.** When the global
    iteration hits `NITMAX = 10` (column solver: 100), only error 1039 (or
    1036) is printed, capped at 1000 messages each (`errcntallowed`,
    `VSmod.f90:163`). The step continues with the partly converged solution.
-9. **Dead state.** `PREST` (`FRmod.f90:5463`) and `UZVAL`
+9. *(Closed by commit 2.6.)* **Dead state.** `PREST` (`FRmod.f90:5463`) and `UZVAL`
    (`FRmod.f90:1400`) are set but never read.
 10. **The first hotstart step gets extra rain, and its `PMAX` cut is
     offset.** On hotstart, `METIME`, `MELAST` and `PINP` start at 0
@@ -607,12 +612,12 @@ substantially corrected compared with `e7fb064`.
     effect; with a real temperature, monthly rates change by −90 to +75 %),
     what `Z2` does in `MNTEMP`, and the other MN assumptions are in
     [`mn/analysis.md`](mn/analysis.md) and [`mn/proposal.md`](mn/proposal.md).
-14. **FR20 values are not range-checked** (`FRmod.f90:5453-5463`).
+14. *(Closed by commit 2.4.)* **FR20 values are not range-checked** (`FRmod.f90:5453-5463`).
     `PMAX ≤ 0` turns the first rain into `UZNEXT ≤ 0` and fatal error 1025.
     `PALFA = 0` stops the step from ever growing after a cut (or after the
     soft start). `PALFA < 0` shrinks it every step until the 0.0003 h floor
     and `PMAX` interact. `TMAX ≤ 0` breaks the selector.
-15. **The `TMSTEP` header is inaccurate** (`rest.f90:1024-1039`). It
+15. *(Closed by commit 2.2.)* **The `TMSTEP` header is inaccurate** (`rest.f90:1024-1039`). It
     says the step is limited by "forcing-data record boundaries" (it is not;
     only by `PMAX`, see 4.5), and that the error reduction "retries"
     (observation 3).
@@ -672,6 +677,45 @@ code (`examples/_methods/settings.py`) need updating.
 There are no examples for observations 1–9, which come from the original
 document, or for the new observations 14 (missing FR20 range checks), 15
 (header text) and 17 (no `OCSIM` iteration).
+
+## 12. Step control since step 2 of the work plan
+
+Step, simulation clock and run window are in `src/util/mod_time_control.f90`
+(commits 2.1 to 2.6). All other modules can read them, but only the routines of
+that module change them.
+
+| Variables | Content |
+|:----------|:--------|
+| `TIH`, `TTH` | Start and end of the run, absolute hours |
+| `TMAX`, `PALFA`, `PMAX`, `BSOFT` | Settings (FR20) |
+| `UZNEXT`, `OCNEXT`, `DTUZ`, `NSTEP` | Current step in h, h and s, and its number |
+| `UZNOW`, `OCNOW`, `TIMEUZ` | Clock, hours since `TIH` |
+
+Calls in one step:
+
+| Call | From | Effect |
+|:-----|:-----|:-------|
+| `time_start_step` | `rest:TMSTEP` | Stages 1 to 4 of the overview above: growth, soft start, snow cap, requested cut |
+| `time_limit_rain_current`, `time_limit_rain_record` | `rest:TMSTEP` | Stage 5: at most `PMAX` of rain |
+| `time_commit_step` | `rest:TMSTEP` | Stage 6 (error 1025); then the step is fixed and `NSTEP` counts it |
+| `time_advance_et`, `time_advance`, `time_finish_oc` | `ETSIM`, `SIMULATION` | Move `TIMEUZ`, `UZNOW` and `OCNOW` |
+| `time_request_reduction` | `OCmod2:OCFIX` | Asks for a cut of the next step |
+
+What is different from sections 1 to 11:
+
+* **Requests for a cut** come from `OCFIX` itself, not from `RAISE_ERROR`. The largest
+  one counts, and no message cancels it. Errors 1024, 1030 and 1060 all request ÷100.
+* **A cut never lengthens the step.** The floor of 0.0003 h only applies to longer steps.
+* **FR20 and the run window are checked at input.** `TMAX` ≤ 0 or > 2 h, `PMAX` ≤ 0,
+  `PALFA` < 0 and an end that is not after the start are fatal (1070). `PALFA` = 0 or ≥ 1
+  gives a warning (1072).
+* **Calls outside the sequence** stop the run with error 1071.
+* **The time in messages** is passed by the caller. Errors before the first step have
+  no time in their header, if they come from a status check (`errstat_*`).
+
+Unchanged: a failed step is not repeated (observation 3), the snow cap
+(observation 6), no reaction to VSS convergence (observation 8), and the hotstart
+(observations 10 and 11). The rules are covered by the unit tests `time_control.*`.
 
 ## Appendix A: corrections to the `e7fb064` document
 

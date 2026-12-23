@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+Input that led to wrong results or a crash without a message now stops the run:
+
+- met and boundary series, and vegetation tables, that end before the run (error 1075)
+- levels above the sluice (ZQ) table (error 1074)
+- input that exceeds a fixed array size (error 1076)
+- input options that cannot work together (error 1077)
+- a snow pack that is not finite, or with too many meltwater slugs (error 1078)
+- hotstarts without a usable record (error 1080), or with sediment, contaminants or nitrate (error 1082)
+- step settings and run windows that cannot work (error 1070). This includes `TMAX` above 2 h, which was capped at 2 h before. Unusual values of `PALFA` give warning 1072
+
+Time step:
+
+- the time step and the simulation clock are in the new module `mod_time_control`
+- after error 1060 (overland/channel flow criteria not met) the next step is cut by 100 instead of 10
+- a requested cut of the step can no longer be cancelled by another message, or lengthen a very short step
+- removed the line `DEPTH OF SURFACE WATER BELOW GROUND` after warning 1024. It printed an undefined value; the text of the warning contains the depth
+
 ## V4.7.5 121026
 
 - replaced the `-error` command line option with `-wait-on-error`: a fatal error now waits for Enter only when it is given (dialog launches still always wait). `-error` is no longer accepted.

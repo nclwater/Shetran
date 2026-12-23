@@ -61,7 +61,7 @@ MODULE FRmod
    USE stdlib_system, ONLY: join_path
    USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: ERROR_UNIT, IOSTAT_END
    USE SGLOBAL
-   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH, TMAX, PALFA, PMAX, &
+   USE mod_time_control, ONLY: DTUZ, UZNOW, TIH, TTH, TMAX, PALFA, PMAX, &
                    time_set_window, time_configure, time_restore
    USE CONT_CC, ONLY: CCAPE, CCAPR, CCAPB, GNN, alphbd, alphbs, alpha, fads
    USE AL_G, ONLY: NX, NY, ICMREF, ICMXY, NGDBGN
@@ -81,8 +81,8 @@ MODULE FRmod
                    IOCORS, ICLNUM, NCLASS, ICLIST, IODATA, IOELEM, IOSTA, IOSTEP, IOEND, IORES, IOTIME, INGRID, &
                    LCODEY, LCODEX, MBLINK, MBFACE, MBFLAG, MBYEAR, MSM, MAS, MED, MBMON, MBDAY, &
                    NXM1, NYM1, NRAINC, NMC, NM, NSET, NXP1, NYP1, NXE, NYE, NSMC, NGRID, NOCBCC, NOCBCD, NRAIN, NXEP1, NYEP1, &
-                   OCD, OFB, OHB, precip_m_per_s, PSTART, PRD, PPD, PREST, QMAX, RES, RHOSAR, RESFIL, &
-                   SF, SMD, SD, TS, TIM, UZVAL, VHT, VED, VSE, TOUTPUT, zqd
+                   OCD, OFB, OHB, precip_m_per_s, PSTART, PRD, PPD, QMAX, RES, RHOSAR, RESFIL, &
+                   SF, SMD, SD, TS, TIM, VHT, VED, VSE, TOUTPUT, zqd
    USE OCmod, ONLY: LINKNO, OCLTL
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
@@ -1418,7 +1418,6 @@ CONTAINS
 
          ALLOUT = HOTIME + DTAO
          CALL time_restore(HOTIME, step_last)
-         UZVAL = UZNOW + UZNEXT
          BHOTTI = HOTIME
 
          ! --- WRITE SET OF DATA TO RES FILES AT HOTSTART TIME
@@ -5337,7 +5336,7 @@ CONTAINS
 !> |:------|:---------------------|
 !> | Run identity and dimensions | Print version/banner, read catchment title, `NX`, `NY`, simulation start/end, and sediment/contaminant start dates. |
 !> | Grid and output timing | Read `DXIN`, `DYIN`, `DTAO`, `IAOUT`, `BINFRP`, `BFRTS1`, `BFRTS2`, `BSTORE`, and `PSTART`. |
-!> | Timestep controls | Read `PMAX`, `PALFA`, `QMAX`, `TMAX`, and `BSOFT`, pass them to [[mod_time_control:time_configure]] and set `PREST=1+PALFA`. |
+!> | Timestep controls | Read `PMAX`, `PALFA`, `QMAX`, `TMAX`, and `BSOFT`, pass them to [[mod_time_control:time_configure]]. |
 !> | Optional printed arrays | Read `BPPNET`, `BPEPOT`, `BPQOC`, `BPDEP`, `BPQF`, `BPQH`, `BPQSZ`, `BPHSZ`, `BPBAL`, and `BPSD` only when `IAOUT=2`. |
 !> | Component flags and hot start | Read optional-component flags `BEXSM`, `BEXBK`, `BEXSY`, `BEXCM`, then hot-start controls. |
 !> | Codes and geometry | Read station/type counts, discard obsolete river-lining record, read default codes, grid mask, OC link-code layouts, and call [[frind]]. |
@@ -5527,8 +5526,6 @@ CONTAINS
       CALL errstat_read(ios, location, emsg)
 
       CALL time_configure(step_longest, growth, rain_largest, use_soft_start)
-
-      PREST = (1.0D0 + PALFA)
 
       IF (IAOUT == 2) THEN
          ! :FR22
