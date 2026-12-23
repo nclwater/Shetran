@@ -39,8 +39,8 @@
 !> @endhistory
 MODULE mod_time_control
 
-   USE MOD_PARAMETERS, ONLY: I_P, R8P
-   USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, FID_logfile
+   USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_LINE
+   USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile
 
    IMPLICIT NONE
    PRIVATE
@@ -101,6 +101,8 @@ CONTAINS
 
    !> summary: Sets start and end of the simulation.
    !>
+   !> An end that is not after the start is a fatal error (1070).
+   !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
@@ -110,6 +112,14 @@ CONTAINS
       REAL(KIND=R8P), INTENT(IN) :: hour_start !! Start of the simulation, absolute hour count [h].
       REAL(KIND=R8P), INTENT(IN) :: hour_end !! End of the simulation, absolute hour count [h].
 
+      CHARACTER(LEN=LENGTH_LINE) :: message
+
+      IF (hour_end <= hour_start) THEN
+         WRITE (message, '(A,G0.6,A)') 'The end of the simulation (FRD, FR6) must be after its start (FR4). Length of the run: ', &
+            hour_end - hour_start, ' h.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1070, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END IF
+
       TIH = hour_start
       TTH = hour_end
 
@@ -118,6 +128,14 @@ CONTAINS
    !> summary: Sets the step settings (FR20) and the first step.
    !>
    !> The first estimate of the first step is `TMAX`.
+   !>
+   !> | Condition | Reaction | Reason |
+   !> |:----------|:---------|:-------|
+   !> | `TMAX` <= 0 or > 2 h | Fatal 1070 | No valid step, or longer than the components allow |
+   !> | `PMAX` <= 0 | Fatal 1070 | The first rain gives a step of 0 |
+   !> | `PALFA` < 0 | Fatal 1070 | Every step is shorter than the last one |
+   !> | `PALFA` = 0 | Warning 1072 | The step never grows again after a cut or the soft start |
+   !> | `PALFA` >= 1 | Warning 1072 | The step can double each time, so its growth is not limited in practice |
    !>
    !> @history
    !> | Date | Author | Description |
@@ -130,15 +148,21 @@ CONTAINS
       REAL(KIND=R8P), INTENT(IN) :: rain_largest !! `PMAX` [mm].
       LOGICAL, INTENT(IN) :: use_soft_start !! `BSOFT`.
 
+      IF (step_longest <= 0.0_R8P .OR. step_longest > STEP_LIMIT_TMAX) &
+         CALL report_setting(ERRLVL_fatal, 'TMAX', step_longest, 'The longest step must be above 0 and at most 2 h.')
+      IF (rain_largest <= 0.0_R8P) &
+         CALL report_setting(ERRLVL_fatal, 'PMAX', rain_largest, 'The largest depth of rain in one step must be above 0 mm.')
+      IF (growth < 0.0_R8P) &
+         CALL report_setting(ERRLVL_fatal, 'PALFA', growth, 'The growth of the step must not be negative.')
+      IF (.NOT. growth > 0.0_R8P) &
+         CALL report_setting(ERRLVL_warn, 'PALFA', growth, 'The step cannot grow again after the soft start or after a cut.')
+      IF (growth >= 1.0_R8P) &
+         CALL report_setting(ERRLVL_warn, 'PALFA', growth, 'The step can at least double each time. A usual value is 0.15.')
+
       TMAX = step_longest
       PALFA = growth
       PMAX = rain_largest
       BSOFT = use_soft_start
-
-      IF (TMAX > STEP_LIMIT_TMAX) THEN
-         WRITE (FID_logfile, *) '^^^ TIMESTEP LIMITED TO 2 HOURS ^^^'
-         TMAX = STEP_LIMIT_TMAX
-      END IF
 
       UZNEXT = TMAX
 
@@ -374,6 +398,26 @@ CONTAINS
       is_complete = UZNOW >= TTH - TIH
 
    END FUNCTION time_run_is_complete
+
+   !> summary: Reports a questionable or invalid step setting (FR20).
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE report_setting(severity, name, value, reason)
+      INTEGER(KIND=I_P), INTENT(IN) :: severity !! `ERRLVL_fatal` (1070) or `ERRLVL_warn` (1072).
+      CHARACTER(LEN=*), INTENT(IN) :: name !! Name of the setting.
+      REAL(KIND=R8P), INTENT(IN) :: value !! Its value.
+      CHARACTER(LEN=*), INTENT(IN) :: reason !! What is wrong with it.
+
+      CHARACTER(LEN=LENGTH_LINE) :: message
+
+      WRITE (message, '(3A,G0.6,2A)') 'Step setting ', name, ' = ', value, ' (FRD, FR20). ', reason
+      CALL RAISE_ERROR(severity, MERGE(1070, 1072, severity == ERRLVL_fatal), FID_logfile, 0, 0, TRIM(message), UZNOW)
+
+   END SUBROUTINE report_setting
 
    !> summary: Shortens the current step to `limit`; never lengthens it.
    !>

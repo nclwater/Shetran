@@ -175,7 +175,8 @@ target_include_directories(time_control_tests PRIVATE
 apply_shetran_fortran_options(time_control_tests)
 
 foreach(case growth soft_start melt rain_current rain_record requests floor hotstart clock
-             late_limit commit_twice invalid_step)
+             late_limit commit_twice invalid_step warnings
+             tmax_zero tmax_large pmax_zero palfa_negative window)
     add_test(
         NAME time_control.${case}
         COMMAND $<TARGET_FILE:time_control_tests> ${case}
@@ -192,6 +193,10 @@ set_tests_properties(time_control.late_limit time_control.commit_twice PROPERTIE
 )
 set_tests_properties(time_control.invalid_step PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1025"
+)
+set_tests_properties(time_control.tmax_zero time_control.tmax_large time_control.pmax_zero
+    time_control.palfa_negative time_control.window PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1070"
 )
 
 file(GLOB VISUALISATION_PLAN_SOURCES

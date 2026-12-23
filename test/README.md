@@ -162,6 +162,9 @@ are compared exactly.
 | `clock` | Order in which `TIMEUZ`, `UZNOW` and `OCNOW` move; end of the run |
 | `late_limit`, `commit_twice` | A call outside the sequence stops with error 1071 |
 | `invalid_step` | A step below 5·10⁻⁵ h stops with error 1025 |
+| `warnings` | Unusual values of `PALFA` give warning 1072, usual ones do not |
+| `tmax_zero`, `tmax_large`, `pmax_zero`, `palfa_negative` | Invalid settings stop with error 1070 |
+| `window` | An end that is not after the start stops with error 1070 |
 
 No example reaches the cases `requests` and `floor`.
 

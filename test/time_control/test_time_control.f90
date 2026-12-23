@@ -38,12 +38,24 @@ PROGRAM test_time_control
       CALL test_hotstart()
    CASE ('clock')
       CALL test_clock()
+   CASE ('warnings')
+      CALL test_warnings()
    CASE ('late_limit')
       CALL stop_late_limit()
    CASE ('commit_twice')
       CALL stop_commit_twice()
    CASE ('invalid_step')
       CALL stop_invalid_step()
+   CASE ('tmax_zero')
+      CALL time_configure(0.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+   CASE ('tmax_large')
+      CALL time_configure(2.001_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+   CASE ('pmax_zero')
+      CALL time_configure(2.0_R8P, 0.15_R8P, 0.0_R8P, .FALSE.)
+   CASE ('palfa_negative')
+      CALL time_configure(2.0_R8P, -0.01_R8P, 5.0_R8P, .FALSE.)
+   CASE ('window')
+      CALL time_set_window(100.0_R8P, 100.0_R8P)
    CASE DEFAULT
       ERROR STOP 'unknown test case'
    END SELECT
@@ -99,13 +111,12 @@ CONTAINS
       CALL assert_same(UZNEXT, 1.5_R8P, 'back at TMAX')
    END SUBROUTINE test_growth
 
-   !> TMAX above 2 h is limited; the soft start limit holds up to NSTEP = 102.
+   !> The soft start limit holds up to NSTEP = 102.
    SUBROUTINE test_soft_start()
       INTEGER :: i
       REAL(KIND=R8P) :: limit
 
-      CALL time_configure(3.0_R8P, 0.15_R8P, 5.0_R8P, .TRUE.)
-      CALL assert_same(TMAX, 2.0_R8P, 'TMAX limited to 2 h')
+      CALL time_configure(2.0_R8P, 0.15_R8P, 5.0_R8P, .TRUE.)
       DO i = 0, 102
          CALL assert_equal_integer(NSTEP, i, 'number of steps before the step')
          limit = 2.0_R8P*0.05_R8P*1.03_R8P**i
@@ -249,6 +260,33 @@ CONTAINS
       CALL do_step()
       CALL assert_true(time_run_is_complete(), 'run complete')
    END SUBROUTINE test_clock
+
+   !> Unusual values of PALFA are accepted with a warning, usual ones without.
+   SUBROUTINE test_warnings()
+      CALL time_configure(2.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_equal_integer(count_warnings(), 0, 'usual values')
+      CALL time_configure(2.0_R8P, 0.0_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_equal_integer(count_warnings(), 1, 'PALFA = 0')
+      CALL time_configure(2.0_R8P, 1.0_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_equal_integer(count_warnings(), 2, 'PALFA = 1')
+      CALL time_configure(1.0E-3_R8P, 0.999_R8P, 1.0E-3_R8P, .FALSE.)
+      CALL assert_equal_integer(count_warnings(), 2, 'small but valid values')
+   END SUBROUTINE test_warnings
+
+   !> Number of warnings 1072 in the log so far.
+   INTEGER FUNCTION count_warnings() RESULT(n)
+      CHARACTER(LEN=200) :: line
+      INTEGER :: ios
+
+      n = 0
+      REWIND (FID_logfile)
+      DO
+         READ (FID_logfile, '(A)', IOSTAT=ios) line
+         IF (ios /= 0) EXIT
+         IF (INDEX(line, 'WARNING 1072') > 0) n = n + 1
+      END DO
+      BACKSPACE (FID_logfile)
+   END FUNCTION count_warnings
 
    !> Must stop with 1071.
    SUBROUTINE stop_late_limit()
