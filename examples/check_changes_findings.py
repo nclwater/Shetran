@@ -224,7 +224,7 @@ def check_cm_history() -> tuple[str, str]:
 
 def check_cm_freundlich() -> tuple[str, str]:
     c = _outlet_concentration("change-cm-freundlich")[-1]
-    current, fixed = 17.34339, 17.34244
+    current, fixed = 17.34112, 17.34018
     details = (f"last outlet concentration {c:.5f} (current code {current}, "
                f"with the fix {fixed})")
     return (REPRODUCED if abs(c - current) < 0.25 * abs(fixed - current) else

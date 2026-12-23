@@ -25,6 +25,8 @@ Snow:
 
 - no root extraction, net rain or drainage from an earlier step or element where snow or frost stops evapotranspiration
 - energy budget: the melt of packs up to 100 mm no longer depends on the length of the step
+- the mass balance contains the meltwater that is still in the pack (snow storage) and the evaporation from the pack (soil evaporation). Only the balance output changes
+- the PRI file gives the highest number of meltwater slugs in one element (limit 400)
 
 Vegetation tables:
 

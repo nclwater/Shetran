@@ -94,7 +94,7 @@ MODULE FRmod
                         errstat_rewind, errstat_read, errstat_write, &
                         RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
 
-   USE SMmod, ONLY: head, binsmp, ddf, rhos, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt
+   USE SMmod, ONLY: head, binsmp, ddf, rhos, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, snow_evaporation
    USE ETmod, ONLY: BAR, BMETP, BINETP, BMETAL, BMETDATES, CSTCAP, CSTCA1, CK, CB, CLAI1, FET, &
                     MEASPE, MODE, MODECS, MODEVH, MODEPL, MODECL, NCTCLA, NCTVHT, NCTCST, NF, NCTPLA, &
                     PS1, PLAI1, RELPLA, RELCST, RA, RC, RCF, RELCLA, RELVHT, RTOP, TIMCST, TIMPLA, TIMVHT, TIMCLA, VHT1, &
@@ -1612,8 +1612,13 @@ CONTAINS
 !> \]
 !>
 !> \[
-!> BALANC_{14}=\sum_e SD_e\,RHOSAR_e\,cellarea_e\,10^{-3}.
+!> BALANC_{14}=\sum_e \left(SD_e\,RHOSAR_e+\sum_{k=1}^{NSMC_e} SMELT_{k,e}\right)
+!> cellarea_e\,10^{-3}.
 !> \]
+!>
+!> The snow storage contains the meltwater that is still in the pack (`SMELT`).
+!> `RHODEF` replaces a density of 0, as in [[smmod:smet]]. The evaporation from the
+!> pack is part of `SEVAPM`.
 !>
 !> Subsurface, land-surface, and channel storages are
 !>
@@ -1651,6 +1656,7 @@ CONTAINS
 !> |:-----|:-------|:--------|:------------|
 !> | Legacy | - | - | Implemented daily/monthly catchment water-balance accumulation and calendar advancement. |
 !> | 2026-04-05 | SvB | 4.6.1 | Replaced legacy array-initialisation calls with explicit slices. |
+!> | 2026-12-23 | SvB | - | The balance contains the meltwater in the snow pack and the evaporation from it. |
 !> @endhistory
    SUBROUTINE FRMB
 
@@ -1665,19 +1671,20 @@ CONTAINS
       INTEGER :: IEL, IPSTN, ICBOTM, IL, I, ICL, LYEAR
       DOUBLE PRECISION :: AT, QBK, AREAE, AREAEM
       DOUBLE PRECISION :: PRECM, CEVAPM, SEVAPM, TRANSM, AQFLXM, DISCHM, BFLOW
+      REAL(KIND=R8P) :: density !! Specific gravity of the snow.
       CHARACTER(LEN=50) :: AIOSTO
       LOGICAL :: r
 
       ! Water flow mass bal variables (BALANC) are (time integrals of):
       ! 1    precipitation
       ! 2    canopy evaporation
-      ! 3    evaporation from soil or surface water
+      ! 3    evaporation from soil, surface water or snow
       ! 4    transpiration
       ! 5    regional aquifer upflow (flow through the model base)
       ! 6    outlet discharge
       ! 7-12 cumulative totals for variables 1-6
       ! 13   storage in canopy
-      ! 14      "    in snowpack
+      ! 14      "    in snowpack, including meltwater
       ! 15      "    in subsurface
       ! 16      "    in surface water
       ! 17      "    in channels
@@ -1705,6 +1712,7 @@ CONTAINS
          SEVAPM = SEVAPM + EEVAP(IEL)*AT
          TRANSM = TRANSM + ERZA(IEL)*AT
          AQFLXM = AQFLXM + QVSV(ICBOTM, IEL)*AT
+         IF (ALLOCATED(snow_evaporation)) SEVAPM = SEVAPM + snow_evaporation(IEL)*AT
       END DO
 
       !     * variable 6 (and 12)
@@ -1740,7 +1748,12 @@ CONTAINS
          AREAE = cellarea(IEL)
          AREAEM = AREAE*MPMM
          BALANC(13) = BALANC(13) + CSTORE(IEL)*AREAEM
-         BALANC(14) = BALANC(14) + SD(IEL)*RHOSAR(IEL)*AREAEM
+         IF (BEXSM) THEN
+            density = RHOSAR(IEL)
+            IF (ISZERO(density)) density = RHODEF
+            BALANC(14) = BALANC(14) + SD(IEL)*density*AREAEM
+            IF (ALLOCATED(smelt)) BALANC(14) = BALANC(14) + SUM(smelt(1:NSMC(IEL), IEL))*AREAEM
+         END IF
          BALANC(16) = BALANC(16) + (GETHRF(IEL) - ZGRUND(IEL))*AREAE
 
          DO ICL = NLYRBT(IEL, 1), top_cell_no
@@ -5968,7 +5981,7 @@ CONTAINS
          I = COUNT(ISZERO(rhosar(ngdbgn:total_no_elements)))
          IF (I > 0) THEN
             WRITE (message, '(A,I0,A,F0.3,A)') 'The snow density is 0 for ', I, ' elements. The default ', RHODEF, &
-               ' is used there for melt, but not in the water balance.'
+               ' is used there.'
             CALL RAISE_ERROR(ERRLVL_warn, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
       END IF

@@ -51,7 +51,7 @@ MODULE SMmod
 !USE SGLOBAL, ONLY : NVEE
 
    USE tolerance_testing, ONLY: gtzero, lezero, ltzero, iszero
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
    USE mod_time_control, ONLY: DTUZ, TIMEUZ, UZNOW
@@ -62,6 +62,12 @@ MODULE SMmod
    IMPLICIT NONE
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: smelt !! Routed meltwater slugs by slug number and element (mm water).
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: tmelt !! Release time for each routed meltwater slug (h).
+   REAL(KIND=R8P), ALLOCATABLE :: snow_evaporation(:) !! Evaporation from the pack in the current step by element (m/s of water).
+
+   ! highest number of slugs in an element, for the report at the end of the run
+   INTEGER(KIND=I_P) :: max_slugs = 0 !! Highest number of slugs in one element.
+   INTEGER(KIND=I_P) :: max_slugs_element = 0 !! Element with this number.
+   REAL(KIND=R8P)    :: max_slugs_time = 0.0_R8P !! Time when it was first reached (h).
 
    DOUBLEPRECISION :: USM    !! Snowmelt during the current timestep (mm snow).
    DOUBLEPRECISION :: DDF    !! Degree-day melt factor (mm/s/C).
@@ -91,12 +97,13 @@ MODULE SMmod
    DOUBLEPRECISION, PARAMETER :: HFG = 2.0d0        !! Ground heat flux to snow (W/m^2).
 
    PRIVATE
-   PUBLIC :: SMIN, rhos, head, binsmp, ddf, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, initialise_smmod
+   PUBLIC :: SMIN, rhos, head, binsmp, ddf, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, initialise_smmod, &
+             snow_evaporation, report_slug_store
 CONTAINS
 
 !> Allocates snowmelt slug storage arrays.
 !>
-!> The routine allocates `TMELT` and `SMELT` once, on the first call, using
+!> The routine allocates `TMELT`, `SMELT` and `snow_evaporation` once, on the first call, using
 !> the maximum configured number of snowmelt slugs (`max_no_snowmelt_slugs`,
 !> see [[sglobal]]) and the active element count (`total_no_elements`). It is
 !> called unconditionally from [[smin]] on every timestep; the local `FIRST`
@@ -127,9 +134,34 @@ CONTAINS
          CALL errstat_alloc(ios, "TMELT", location, emsg, sim_time=UZNOW)
          ALLOCATE (SMELT(max_no_snowmelt_slugs, total_no_elements), STAT=ios, ERRMSG=emsg)
          CALL errstat_alloc(ios, "SMELT", location, emsg, sim_time=UZNOW)
+         ALLOCATE (snow_evaporation(total_no_elements), SOURCE=0.0_R8P, STAT=ios, ERRMSG=emsg)
+         CALL errstat_alloc(ios, "snow_evaporation", location, emsg, sim_time=UZNOW)
          FIRST = .FALSE.
       end if
    END SUBROUTINE initialise_smmod
+
+   !> Writes the highest number of meltwater slugs in one element to the PRI file.
+   !>
+   !> Many short steps with melt fill the store, and a full one stops the run (1078).
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE report_slug_store()
+
+      CHARACTER(LEN=20) :: time_text
+
+      IF (max_slugs == 0) THEN
+         WRITE (FID_logfile, '(/, A, I0, A)') 'Meltwater slugs in the snow pack: none (limit ', max_no_snowmelt_slugs, ' per element)'
+      ELSE
+         WRITE (time_text, '(F20.2)') max_slugs_time
+         WRITE (FID_logfile, '(/, 3(A, I0), 3A)') 'Meltwater slugs in the snow pack: at most ', max_slugs, &
+            ' in one element (limit ', max_no_snowmelt_slugs, '), element ', max_slugs_element, ' at ', TRIM(ADJUSTL(time_text)), ' h'
+      END IF
+
+   END SUBROUTINE report_slug_store
 
    !> Updates snowpack and meltwater delivery for one element.
    !>
@@ -304,6 +336,7 @@ CONTAINS
    !> | 2026-04-07 | SvB | 4.6.1 | Pre-computed the repeated `ESAT`/`ESATA` temperature-ratio subexpression as `TEMP_RATIO`. |
    !> | 2026-04-13 | SvB | 4.6.1 | Replaced the `DLOG` double-precision-specific intrinsic with the generic `LOG`. |
    !> | 2026-12-23 | SvB | - | Fatal error 1078 if the pack is not finite, and instead of the console message for a full slug store. |
+   !> | 2026-12-23 | SvB | - | Stores the evaporation from the pack for the mass balance and the highest number of slugs. |
    !> | 2026-12-23 | SvB | - | The limit of the heat loss of packs up to 100 mm cannot be a gain any more; it melted snow in every step with `TA` above `TS`. |
    !> @endhistory
    SUBROUTINE SM(IEL)
@@ -456,6 +489,7 @@ CONTAINS
       ELSE
          SD(IEL) = SD(IEL) - TSM
       END IF
+      snow_evaporation(IEL) = ESM*RHOS/1000.0_R8P/DTUZ
 
       IF (.NOT. (ieee_is_finite(SD(IEL)) .AND. ieee_is_finite(TS(IEL)))) THEN
          WRITE (message, '(A,I0,2(A,G0.4),4(A,G0.4),A)') 'Snow pack is not a finite number. Element ', IEL, &
@@ -496,6 +530,12 @@ CONTAINS
       ELSE
          NSMC(IEL) = NSMC(IEL) - 1
          NNC = NSMC(IEL)
+      END IF
+
+      IF (NSMC(IEL) > max_slugs) THEN
+         max_slugs = NSMC(IEL)
+         max_slugs_element = IEL
+         max_slugs_time = UZNOW
       END IF
 
       ! CHECK IF THERE ARE ANY MELTWATER SLUGS STILL IN SNOWPACK
@@ -732,6 +772,9 @@ CONTAINS
          END IF
 
       ELSE
+
+         ! no evaporation from snow, unless SM runs for the element in this step
+         snow_evaporation(IEL) = zero
 
          ! IF ET CALCULATIONS HAVE NOT YET BEEN CARRIED OUT,
          ! IS THERE A SNOWPACK OR IS TEMPERATURE BELOW FREEZING?

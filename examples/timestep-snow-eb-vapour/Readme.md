@@ -6,7 +6,8 @@ C2/C3 in `docs/code_analysis/analysis_smmod.md`. Check it with
 
 The humidity formula mixes hPa and Pa, so the vapour flux is about 100 times
 too small. `ESAT` is also a fit for warm air and becomes negative below −7 °C.
-Snow evaporation is not part of the mass balance.
+F4 is fixed: the mass balance contains the evaporation from the snow and the meltwater
+in the pack.
 
 Base model: `timestep-snow-ta-warm`.
 
@@ -25,7 +26,7 @@ Base model: `timestep-snow-ta-warm`.
 
 * Snow storage at 240 h: 96.1 mm. With the units fixed 107.7 mm, with a Magnus
   `ESAT` as well 121.8 mm.
-* With F12 but without F4 the residual grows from 0.06 to 5.5 or 6.9 mm,
-  because the evaporated snow is not reported.
+* Evaporation from the snow: 0.10 mm (`Cumulative_Soil_Evaporation`). Before F4 it was
+  not reported; with the units fixed the residual would then grow to 5.5 or 6.9 mm.
 
 The run finishes normally (exit code 0).

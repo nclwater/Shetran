@@ -288,7 +288,7 @@ signature, with and without the fix.
 | `timestep-snow-eb-thin-002h` | `timestep-snow-ta-warm` | F3: as above, `TMAX` 0.02 h | 0 |
 | `timestep-snow-eb-calm` | `timestep-snow-ta-warm` | F10: calm hour gives a NaN pack, fatal error | 1 |
 | `timestep-snow-eb-bmetal` | `timestep-snow-ta-cold` | F10 (fixed): energy budget in `BMETAL` mode is a fatal error | 1 |
-| `timestep-snow-eb-vapour` | `timestep-snow-ta-warm` | F12/F4: vapour flux units, sublimation | 0 |
+| `timestep-snow-eb-vapour` | `timestep-snow-ta-warm` | F12: vapour flux units; F4 (fixed): evaporation from snow in the balance | 0 |
 | `timestep-snow-eb-condensation` | `timestep-snow-ta-warm` | smmod C6: condensation mass dropped (with F12) | 0 |
 | `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2 (fixed): nitrate must not change `TA` in full-met mode | 0 |
 | `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 1 |

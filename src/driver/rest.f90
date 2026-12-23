@@ -40,6 +40,7 @@ MODULE rest
    USE ETmod, ONLY: MODECS, CSTCAP, RELCST, TIMCST, NCTCST, CSTCA1, MODEPL, RELPLA, TIMPLA, NCTPLA, &
       PLAI1, MODECL, RELCLA, TIMCLA, NCTCLA, CLAI1, MODEVH, RELVHT, TIMVHT, NCTVHT, &
       VHT1, BMETP, BMETAL, BMETDATES, MEASPE, del, NROWCST, NROWPLA, NROWCLA, NROWVHT
+   USE SMmod, ONLY: report_slug_store
    USE UTILSMOD, ONLY: TERPO1
    USE mod_time_series, ONLY: time_series, SERIES_DEPTH, SERIES_STATE, SERIES_RATE
 
@@ -110,6 +111,7 @@ CONTAINS
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2005-01-25 | SB | - | Added the spatially averaged cumulative-flux and storage summary output. |
+!> | 2026-12-23 | SvB | - | Added the highest number of meltwater slugs. |
 !> @endhistory
    SUBROUTINE extra_output()
       INTEGER :: i
@@ -140,6 +142,7 @@ CONTAINS
          IF (ISTA) CALL series_ta_high%report()
          IF (ISTA) CALL series_ta_low%report()
       END IF
+      IF (BEXSM) CALL report_slug_store()
 !
       WRITE (*, *)
 
