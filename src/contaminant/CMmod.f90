@@ -86,9 +86,11 @@ MODULE CMmod
    LOGICAL :: islk(2)              !! True where the corresponding end of the current link connects to another link.
    DOUBLEPRECISION :: qqqdum       !! Current link well inflow rate, set by [[linkw]] for [[linksm]].
    DOUBLEPRECISION :: QQQSL1       !! Current effective rainfall input rate to the link, using the contaminant sign convention.
+   !> Concentration of the flow from bank to stream; [[colmsm]] keeps it until the next bank column.
+   DOUBLEPRECISION :: bank_flow_concentration = 0.0D0
 
    PRIVATE
-   PUBLIC :: CMSIM, CMRD
+   PUBLIC :: CMSIM, CMRD, start_nitrate
 CONTAINS
 
 !> @brief Reads the contaminant data file and initialises contaminant controls.
@@ -688,10 +690,7 @@ CONTAINS
          ! Modern Fix: Replaced 'ICMREF(1,5)' with explicit array slice 'ICMREF(1:NEL, 5)'
          ! to prevent rank-mismatch and AD aliasing compiler crashes.
          IF (.NOT. MNISINITIALISED()) THEN
-            CALL MNINITIALISE(MND, MNFC, MNFN, MNPL, MNPR, MNOUTPL, NCETOP, NCON, NEL, NLF, NS, NV, NX, NY, &
-                              ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NVC, NLYRBT, NTSOIL, &
-                              D0, TIH, RHOPL, Z2, DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, &
-                              BEXBK, LINKNS, CLAI, start_time, SSS1, SSS2)
+            CALL start_nitrate(start_time)
          ELSE
             CALL MNCONT(MNFC, MNFN, MNPR, MNOUT1, MNOUT2, NCETOP, NEL, NLF, NS, NV, NX, NY, &
                         ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NRD, NLYRBT, NTSOIL, &
@@ -739,6 +738,32 @@ CONTAINS
       END DO contaminant_loop
 
    END SUBROUTINE CMSIM
+
+   !> Reads the input of the nitrate component and sets its initial state.
+   !>
+   !> Called in the first step of [[cmsim]].
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Taken from [[cmsim]], so that a hotstart can call it before the main loop. |
+   !> @endhistory
+   SUBROUTINE start_nitrate(start_time)
+      USE CONT_CC
+      USE COLM_C1
+      USE COLM_CG, ONLY: NCOLMB
+      USE PLANT_CC
+      USE MOD_PARAMETERS, ONLY: R8P
+
+      REAL(KIND=R8P), INTENT(IN) :: start_time !! Start of the contaminant simulation (h since the start of the run).
+
+      ! explicit slice of ICMREF, to avoid a rank mismatch
+      CALL MNINITIALISE(MND, MNFC, MNFN, MNPL, MNPR, MNOUTPL, NCETOP, NCON, NEL, NLF, NS, NV, NX, NY, &
+                        ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NVC, NLYRBT, NTSOIL, &
+                        D0, TIH, RHOPL, Z2, DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, &
+                        BEXBK, LINKNS, CLAI, start_time, SSS1, SSS2)
+
+   END SUBROUTINE start_nitrate
 
 !> @brief Assembles and solves one contaminant balance for one soil column.
 !>
@@ -1066,8 +1091,8 @@ CONTAINS
 !> to `GNN-1`.
 !>
 !> @warning The module flag `ISPLT` used here is not assigned anywhere in the
-!> current source. The locally initialised `CDUM` also has implicit
-!> `SAVE`; only bank calls recalculate it before element-1 concentration storage.
+!> current source. Only bank calls recalculate `bank_flow_concentration` before it is stored as
+!> the concentration of element 1; other columns store the last value.
 !> @endwarning
 !>
 !> @history
@@ -1113,7 +1138,6 @@ CONTAINS
       INTEGER :: NCONT, NCE, JA, NDUM, NOLDUM, NOLP, JCEA, JSED
       DOUBLE PRECISION :: CCBT, SUM, SUMQ, SUMQC, SUMW
       DOUBLE PRECISION :: DUM, DUM0, DUM1, DUM2, DUM3, DUMBED
-      DOUBLE PRECISION :: CDUM = 0.0D0 !! Saved bank-to-stream concentration workspace due to declaration initialization.
       DOUBLE PRECISION :: GNDUM, QDUM, QCDUM, QCDUM1, UDUMP, UDUMM, UCDUMP, UCDUMM
       DOUBLE PRECISION :: FBO(NSEDEE), FB(NSEDEE), FDLO(NSEDEE), FDL(NSEDEE), KDDUM(NSEDEE)
 
@@ -1308,7 +1332,7 @@ CONTAINS
             END DO bank_src_loop
 
             IF (NOTZERO(SUMQ)) SUMQ = SUM/SUMQ
-            CDUM = SUMQ
+            bank_flow_concentration = SUMQ
             ! SET EFFECTIVE CONCENTRATION IN WATER FLOW INTO STREAM FROM BANK
 
             NCE = NCEBD(NLINKA, JBK) + 1
@@ -1390,8 +1414,8 @@ CONTAINS
 
          ! FLOW RATE AVERAGED CONC. IN WATER FLOW FROM BANK TO STREAM STORED AS ELEMENT 1
          ! IN GLOBAL CONTAMINANT ARRAYS
-         CCCCO(NCL, 1, NCONT) = CDUM
-         CCCC(NCL, 1, NCONT) = CDUM
+         CCCCO(NCL, 1, NCONT) = bank_flow_concentration
+         CCCC(NCL, 1, NCONT) = bank_flow_concentration
 
          ! SAVE THE UPDATED CONCENTRATIONS
          save_conc_loop: DO NCE = 1, NCETOP

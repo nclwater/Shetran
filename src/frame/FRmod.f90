@@ -29,17 +29,6 @@
 !> they define important file-format and coupling behaviour.
 !>
 !> @warning
-!> [[froutput]] declares saved local variables named `next_hour`, `qoctot`,
-!> `uzold`, `sedtot`, `sedfinetot`, and `contamtot`. They shadow the same-named
-!> public module variables imported by [[run_sim]] for automatic
-!> differentiation. Consequently the public copies retain their
-!> declaration-time values while output uses the local copies; only
-!> module-level `icounter2` is updated by the current output path. The private
-!> module `hour_now`, `uznowt`, and `qoctotextra` are likewise shadowed and
-!> unused.
-!> @endwarning
-!>
-!> @warning
 !> `PREVTM` and `GNUCUM` have no declaration initialisation and no assignment
 !> before their first use in [[frresp]]. Output id 44 therefore relies on
 !> processor/startup state on its first result-output call. This documentation
@@ -56,6 +45,7 @@
 !> | 2026-05-03 | SvB | 4.6.1 | Decomposed `FROUTPUT` into phase, sampling, accumulation, formatting, and I/O helpers without changing its output contracts. |
 !> | 2026-07-11 | SvB | 4.6.1 | Made rundata input record-based so blank records, normal EOF, and genuine read failures are distinguished. |
 !> | 2026-09-07 | SvB | 4.6.1 | Routed the previously unchecked `READ` statements in [[frinit]], [[frltl]], [[inbk]], [[inet]], [[infr]], and [[insm]] through [[mod_error:errstat_read]], reporting `IOSTAT`/`IOMSG`; the hot-start reader now separates a genuine read error from end of file. |
+!> | 2026-12-23 | SvB | 4.6.1 | Schedule and sums of [[froutput]] are module variables, so that the hotstart can reach them. |
 !> @endhistory
 MODULE FRmod
    USE stdlib_system, ONLY: join_path
@@ -142,17 +132,16 @@ MODULE FRmod
    CHARACTER(LEN=80) :: TITLE !! Current run title or input-section heading.
    CHARACTER(256)    :: msg   !! Shared formatted diagnostic message.
 
-   INTEGER, SAVE   :: next_hour = 1     !! AD-exported compatibility copy; shadowed by [[froutput]] and remains 1.
-   INTEGER, SAVE   :: icounter2 = 0     !! Next whole-day mass-balance output threshold (h).
-   INTEGER         :: hour_now          !! Unused module copy shadowed by [[froutput]].
-   DOUBLEPRECISION :: qoctot = 0.0d0    !! AD-exported compatibility copy shadowed by [[froutput]].
-   DOUBLEPRECISION :: uzold = 0.0d0     !! AD-exported compatibility copy shadowed by [[froutput]].
-   DOUBLEPRECISION :: uznowt            !! Unused module copy shadowed by [[froutput]].
-   DOUBLEPRECISION :: sedtot = 0.0d0    !! Public compatibility copy shadowed by [[froutput]].
-   DOUBLEPRECISION :: sedfinetot = 0.0d0 !! Public compatibility copy shadowed by [[froutput]].
-   DOUBLEPRECISION :: contamtot = 0.0d0 !! Public compatibility copy shadowed by [[froutput]].
-   DOUBLEPRECISION, DIMENSION(:), ALLOCATABLE :: qoctotextra
-   !! Unused private module copy shadowed by [[froutput]].
+   ! Schedule and sums of the regular text output, see [[froutput]]. Times are in output intervals (`TOUTPUT`),
+   ! sums are values multiplied by the part of the interval for which they hold.
+   INTEGER :: icounter2 = 0                !! Next whole-day mass-balance output threshold (h).
+   REAL(KIND=R8P) :: uzold = zero          !! End of the previous step.
+   REAL(KIND=R8P) :: next_hour = zero      !! End of the current output interval.
+   REAL(KIND=R8P) :: qoctot = zero         !! Discharge at the outlet (m3/s).
+   REAL(KIND=R8P) :: sedtot = zero         !! Sediment discharge at the outlet, all sizes (kg/s).
+   REAL(KIND=R8P) :: sedfinetot = zero     !! Sediment discharge at the outlet, finest size (kg/s).
+   REAL(KIND=R8P) :: contamtot = zero      !! Relative concentration at the outlet, contaminant 1.
+   REAL(KIND=R8P), ALLOCATABLE :: qoctotextra(:) !! Discharge at the extra discharge points (m3/s).
    DOUBLEPRECISION :: PREVTM            !! Previous [[frresp]] call time (h); undefined before the first call.
    DOUBLEPRECISION :: TIMB = zero       !! Next monthly-balance reporting time (h).
    LOGICAL         :: FIRST_frmb = .TRUE. !! True until [[frmb]] initialises its persistent schedule.
@@ -163,8 +152,7 @@ MODULE FRmod
    PRIVATE
 
    PUBLIC :: FROPEN, FRINIT, FRSORT, FROUTPUT, FRMB, FRRESP, FRIND, FRLTL, INCM, & !REST NEEDED FOR AD ONLY
-             qoctot, uzold, tsh, tch, bstore, btime, next_hour, icounter2, DATE_FROM_HOUR, &
-             sedtot, sedfinetot, contamtot
+             tsh, tch, bstore, btime, DATE_FROM_HOUR
 
 CONTAINS
 
@@ -2270,12 +2258,6 @@ CONTAINS
       ! Persistent state between calls
       INTEGER, SAVE :: disextrapoints = 0
       INTEGER, SAVE :: pslextrapoints = 0
-      DOUBLE PRECISION, SAVE :: uzold = ZERO
-      DOUBLE PRECISION, SAVE :: next_hour = ZERO
-      DOUBLE PRECISION, SAVE :: qoctot = ZERO
-      DOUBLE PRECISION, SAVE :: sedtot = ZERO
-      DOUBLE PRECISION, SAVE :: sedfinetot = ZERO
-      DOUBLE PRECISION, SAVE :: contamtot = ZERO
 
       ! Persistent optional-output metadata/state
       INTEGER, ALLOCATABLE, SAVE :: pslextraelement(:)

@@ -168,12 +168,38 @@ module MNmod
       LOGICAL :: ISCROP(NELEE, NPELEE)
    END TYPE MN_PLANT_STATE_TYPE
 
+   !> Carbon and nitrogen budget since the start of the nitrate simulation, written by [[mnout]].
+   !> The totals are sums over time per unit of area, by element and cell (kg/m2 of N or C).
+   TYPE :: MN_BUDGET_TYPE
+      INTEGER :: n_printed = 0 !! Number of budgets written.
+      REAL(KIND=R8P) :: start_time = 0.0_R8P !! Time of the first call (h).
+      REAL(KIND=R8P), ALLOCATABLE :: ADAMMT(:, :) !! Ammonium added.
+      REAL(KIND=R8P), ALLOCATABLE :: ADDCT(:, :) !! Organic carbon added.
+      REAL(KIND=R8P), ALLOCATABLE :: ADNITT(:, :) !! Nitrate added.
+      REAL(KIND=R8P), ALLOCATABLE :: ADORNT(:, :) !! Organic nitrogen added.
+      REAL(KIND=R8P), ALLOCATABLE :: CDOTOT(:, :) !! Carbon dioxide released.
+      REAL(KIND=R8P), ALLOCATABLE :: DETOT(:, :) !! Denitrification.
+      REAL(KIND=R8P), ALLOCATABLE :: GAMTOT(:, :) !! Net mineralisation before the limits.
+      REAL(KIND=R8P), ALLOCATABLE :: IMAMMT(:, :) !! Ammonium immobilised.
+      REAL(KIND=R8P), ALLOCATABLE :: IMNITT(:, :) !! Nitrate immobilised.
+      REAL(KIND=R8P), ALLOCATABLE :: MINTOT(:, :) !! Gross mineralisation.
+      REAL(KIND=R8P), ALLOCATABLE :: NTRTOT(:, :) !! Nitrification.
+      REAL(KIND=R8P), ALLOCATABLE :: PLAMMT(:, :) !! Ammonium taken up by plants.
+      REAL(KIND=R8P), ALLOCATABLE :: PLNITT(:, :) !! Nitrate taken up by plants.
+      REAL(KIND=R8P), ALLOCATABLE :: STOT(:, :) !! Net nitrate source.
+      REAL(KIND=R8P), ALLOCATABLE :: VOLTOT(:, :) !! Ammonia volatilised.
+   END TYPE MN_BUDGET_TYPE
+
+   INTEGER, PARAMETER :: N_TEMPERATURE = 11 !! Nodes of the soil temperature profile.
+
    TYPE(MN_CONFIG_TYPE) :: MN_CONFIG
    TYPE(MN_WORKSPACE_TYPE) :: MN_WORK
    TYPE(MN_PLANT_STATE_TYPE) :: MN_PLANT_STATE
    TYPE(MN_ADDITION_FILE_TYPE) :: additions_nitrogen !! `MNFN`, inorganic nitrogen.
    TYPE(MN_ADDITION_FILE_TYPE) :: additions_carbon !! `MNFC`, organic carbon.
    LOGICAL :: is_additions_open = .FALSE. !! `.TRUE.` once the two files are at the start of the nitrate simulation.
+   TYPE(MN_BUDGET_TYPE) :: MN_BUDGET
+   REAL(KIND=R8P) :: soil_temperature(N_TEMPERATURE) = 12.0_R8P !! Temperature profile of [[mntemp]] (deg C).
    LOGICAL :: MN_INITIALISED = .FALSE.
    INTEGER :: MN_ALLOCATED_NEL = 0, MN_ALLOCATED_NCETOP = 0
 
@@ -3649,9 +3675,9 @@ CONTAINS
 !>
 !> | Stage | Accounting |
 !> | --- | --- |
-!> | First call | Allocate saved cumulative flux arrays, zero them over active soil-layer cells, compute total land area, and write initial carbon and nitrogen stores. |
+!> | First call | Allocate the totals in `MN_BUDGET` with [[allocate_budget]] and write the initial carbon and nitrogen stores. |
 !> | Every call | Accumulate cell-depth-integrated rates over the current timestep, including ammonium/nitrate additions, organic additions, CO2 production, denitrification, mineralisation, immobilisation, nitrification, plant uptake, source/sink totals, and volatilisation. |
-!> | Periodic output | When `UZNOW >= MNSTRT + 24*NPRNT`, recompute current nitrogen and carbon stores from updated pools, increment `NPRNT`, and write current total/addition/loss summaries normalised by total land area. Ammonium storage uses the nonlinear retardation factor \(1 + KDDSOL(NAMM1/MNCREF)^{GNN-1}/VSTHE\). |
+!> | Periodic output | When `UZNOW >= start_time + 24*n_printed`, recompute current nitrogen and carbon stores from updated pools, increment `n_printed`, and write current total/addition/loss summaries normalised by total land area. Ammonium storage uses the nonlinear retardation factor \(1 + KDDSOL(NAMM1/MNCREF)^{GNN-1}/VSTHE\). |
 !>
 !> The routine does not reset cumulative flux arrays after each write; reported
 !> additions and losses are cumulative since the initial `MNOUT` call.
@@ -3671,6 +3697,7 @@ CONTAINS
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
 !> | 2026-09-07 | SvB | - | Status-checked the carbon/nitrogen budget `WRITE`s through [[mod_error:errstat_write]]. |
+!> | 2026-12-23 | SvB | - | The totals and the output schedule are in `MN_BUDGET`, so that the hotstart can reach them. |
    SUBROUTINE MNOUT(MNOUT1, MNOUT2, NBOTCE, NCETOP, NEL, NLF, NS, NCOLMB, NLYR, NLYRBT, NTSOIL, CNRHUM, GNN, MNCREF, DELTAZ, &
       KDDSOL, PPHI, DTUZ, UZNOW, DXQQ, DYQQ, CNRALT, CNRAMN, VSTHE, VSTHEO, ISBOTC)
 
@@ -3711,13 +3738,7 @@ CONTAINS
       DOUBLE PRECISION :: RETAMM
       DOUBLE PRECISION :: TOTADC, TOTADN, TOTC, TOTCO2, TOTLOS, TOTN
 
-      ! Saved Static State
-      INTEGER, SAVE :: NPRNT = 0, PASS = 0
-      DOUBLE PRECISION, SAVE :: MNSTRT = 0.0D0, TAREA = 0.0D0
-
-      ! Allocatable workspace
-      DOUBLE PRECISION, DIMENSION(:, :), ALLOCATABLE, SAVE :: ADAMMT, ADDCT, ADNITT, ADORNT, CDOTOT, DETOT, GAMTOT, IMAMMT
-      DOUBLE PRECISION, DIMENSION(:, :), ALLOCATABLE, SAVE :: IMNITT, MINTOT, NTRTOT, PLAMMT, PLNITT, STOT, VOLTOT
+      DOUBLE PRECISION :: TAREA
 
       ! declarations for output for specific cells (Commented to suppress unused var warnings)
       ! INTEGER, PARAMETER :: nout = 9
@@ -3731,47 +3752,18 @@ CONTAINS
 
       !-------------------------------------------------------------------*
 
-      PASS = PASS + 1
+      TAREA = 0.0D0
+      DO NELM = NLF + 1, NEL
+         TAREA = TAREA + DXQQ(NELM)*DYQQ(NELM)
+      END DO
 
       ! * if it is the first pass the initial concentrations are printed
-      IF (PASS == 1) THEN
+      IF (.NOT. ALLOCATED(MN_BUDGET%ADAMMT)) THEN
 
-         ALLOCATE (ADAMMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADAMMT", location, emsg, sim_time=sim_time)
-         ALLOCATE (ADDCT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADDCT", location, emsg, sim_time=sim_time)
-         ALLOCATE (ADNITT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADNITT", location, emsg, sim_time=sim_time)
-         ALLOCATE (ADORNT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADORNT", location, emsg, sim_time=sim_time)
-         ALLOCATE (CDOTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "CDOTOT", location, emsg, sim_time=sim_time)
-         ALLOCATE (DETOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DETOT", location, emsg, sim_time=sim_time)
-
-         ALLOCATE (GAMTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "GAMTOT", location, emsg, sim_time=sim_time)
-         ALLOCATE (IMAMMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IMAMMT", location, emsg, sim_time=sim_time)
-         ALLOCATE (IMNITT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IMNITT", location, emsg, sim_time=sim_time)
-         ALLOCATE (MINTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "MINTOT", location, emsg, sim_time=sim_time)
-         ALLOCATE (NTRTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "NTRTOT", location, emsg, sim_time=sim_time)
-         ALLOCATE (PLAMMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "PLAMMT", location, emsg, sim_time=sim_time)
-
-         ALLOCATE (PLNITT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "PLNITT", location, emsg, sim_time=sim_time)
-         ALLOCATE (STOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "STOT", location, emsg, sim_time=sim_time)
-         ALLOCATE (VOLTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "VOLTOT", location, emsg, sim_time=sim_time)
+         CALL allocate_budget(NEL, NCETOP)
 
          TOTC = 0.0D0
          TOTN = 0.0D0
-         TAREA = 0.0D0
 
          DO NELM = NLF + 1, NEL
             IF (ISBOTC) THEN
@@ -3780,30 +3772,12 @@ CONTAINS
                NBOTM = NCOLMB(NELM)
             END IF
 
-            TAREA = TAREA + DXQQ(NELM)*DYQQ(NELM)
             NCEBOT = NBOTM
 
             DO JLYR = 1, NLYR(NELM)
                JSOIL = NTSOIL(NELM, JLYR)
                DO NCL = MAX(NCEBOT, NLYRBT(NELM, JLYR)), NLYRBT(NELM, JLYR + 1) - 1
-                  ADAMMT(NELM, NCL) = 0.0D0
-                  ADDCT(NELM, NCL) = 0.0D0
-                  ADNITT(NELM, NCL) = 0.0D0
-                  ADORNT(NELM, NCL) = 0.0D0
-                  CDOTOT(NELM, NCL) = 0.0D0
-                  DETOT(NELM, NCL) = 0.0D0
-                  GAMTOT(NELM, NCL) = 0.0D0
-                  IMAMMT(NELM, NCL) = 0.0D0
-                  IMNITT(NELM, NCL) = 0.0D0
-                  MINTOT(NELM, NCL) = 0.0D0
-                  NTRTOT(NELM, NCL) = 0.0D0
-                  PLAMMT(NELM, NCL) = 0.0D0
-                  PLNITT(NELM, NCL) = 0.0D0
-                  STOT(NELM, NCL) = 0.0D0
-                  VOLTOT(NELM, NCL) = 0.0D0
-
                   RETAMM = 1.0D0 + (KDDSOL(JSOIL)*(NAMM(NELM, NCL)/MNCREF)**(GNN - 1.0D0))/VSTHEO(NELM, NCL)
-
                   TOTN = TOTN + DELTAZ(NCL, NELM)*DXQQ(NELM)*DYQQ(NELM)*(NAMM(NELM, NCL)*VSTHEO(NELM, NCL)*RETAMM + &
                      NLIT(NELM, NCL) + NMAN(NELM, NCL) + CHUM(NELM, NCL)/CNRHUM)
 
@@ -3812,13 +3786,18 @@ CONTAINS
             END DO
          END DO
 
-         MNSTRT = UZNOW
+         MN_BUDGET%start_time = UZNOW
 
          ios = 0
          IF (ios == 0) WRITE (MNOUT2, '(/A30,G16.8)', IOSTAT=ios, IOMSG=emsg) 'initial nitrogen (kg n m-2) = ', TOTN/TAREA
          IF (ios == 0) WRITE (MNOUT1, '(/A28,G16.8)', IOSTAT=ios, IOMSG=emsg) 'initial carbon (kg c m-2) = ', TOTC/TAREA
          CALL errstat_write(ios, location//' (initial carbon/nitrogen budget)', emsg, sim_time=sim_time)
       END IF
+
+      ASSOCIATE (ADAMMT => MN_BUDGET%ADAMMT, ADDCT => MN_BUDGET%ADDCT, ADNITT => MN_BUDGET%ADNITT, ADORNT => MN_BUDGET%ADORNT, &
+                 CDOTOT => MN_BUDGET%CDOTOT, DETOT => MN_BUDGET%DETOT, GAMTOT => MN_BUDGET%GAMTOT, IMAMMT => MN_BUDGET%IMAMMT, &
+                 IMNITT => MN_BUDGET%IMNITT, MINTOT => MN_BUDGET%MINTOT, NTRTOT => MN_BUDGET%NTRTOT, PLAMMT => MN_BUDGET%PLAMMT, &
+                 PLNITT => MN_BUDGET%PLNITT, STOT => MN_BUDGET%STOT, VOLTOT => MN_BUDGET%VOLTOT)
 
       ! Main simulation timestep updates
       DO NELM = NLF + 1, NEL
@@ -3848,7 +3827,7 @@ CONTAINS
       END DO
 
       ! Output reporting block
-      IF (UZNOW >= HRPRNT*NPRNT + MNSTRT) THEN
+      IF (UZNOW >= HRPRNT*MN_BUDGET%n_printed + MN_BUDGET%start_time) THEN
          TOTADN = 0.0D0
          TOTADC = 0.0D0
          TOTLOS = 0.0D0
@@ -3885,7 +3864,7 @@ CONTAINS
             END DO
          END DO
 
-         NPRNT = NPRNT + 1
+         MN_BUDGET%n_printed = MN_BUDGET%n_printed + 1
 
          ios = 0
          IF (ios == 0) WRITE (MNOUT1, '(///A7,G12.5,A6)', IOSTAT=ios, IOMSG=emsg) 'time = ', UZNOW, ' hours'
@@ -3900,7 +3879,33 @@ CONTAINS
          CALL errstat_write(ios, location//' (periodic carbon/nitrogen budget)', emsg, sim_time=sim_time)
       END IF
 
+      END ASSOCIATE
+
    END SUBROUTINE MNOUT
+
+   !> Allocates the totals of the carbon and nitrogen budget and sets them to zero.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Taken from [[mnout]]. |
+   !> @endhistory
+   SUBROUTINE allocate_budget(n_elements, n_cells)
+      INTEGER, INTENT(IN) :: n_elements !! Number of elements.
+      INTEGER, INTENT(IN) :: n_cells !! Number of cells in a column.
+
+      INTEGER(KIND=I_P) :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      ALLOCATE (MN_BUDGET%ADAMMT(n_elements, n_cells), MN_BUDGET%ADDCT(n_elements, n_cells), MN_BUDGET%ADNITT(n_elements, n_cells), &
+                MN_BUDGET%ADORNT(n_elements, n_cells), MN_BUDGET%CDOTOT(n_elements, n_cells), MN_BUDGET%DETOT(n_elements, n_cells), &
+                MN_BUDGET%GAMTOT(n_elements, n_cells), MN_BUDGET%IMAMMT(n_elements, n_cells), MN_BUDGET%IMNITT(n_elements, n_cells), &
+                MN_BUDGET%MINTOT(n_elements, n_cells), MN_BUDGET%NTRTOT(n_elements, n_cells), MN_BUDGET%PLAMMT(n_elements, n_cells), &
+                MN_BUDGET%PLNITT(n_elements, n_cells), MN_BUDGET%STOT(n_elements, n_cells), MN_BUDGET%VOLTOT(n_elements, n_cells), &
+                SOURCE=0.0_R8P, STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, "totals of the carbon and nitrogen budget", "MNmod:allocate_budget", emsg, sim_time=sim_time)
+
+   END SUBROUTINE allocate_budget
 
 !> @brief Calculates potential plant nitrogen uptake by rooted cell.
 !>
@@ -5003,7 +5008,7 @@ CONTAINS
 !> \]
 !>
 !> The internal temperature profile has `NUM = 11` nodes, initialised to
-!> 12 deg C and saved between calls. With thermal diffusivity
+!> 12 deg C and kept in `soil_temperature`. With thermal diffusivity
 !> `DIFF = 2D-5`, timestep `DTUZ`, and model depth scale `Z2`, the diffusion
 !> coefficient used in the finite-difference equations is
 !>
@@ -5036,7 +5041,7 @@ CONTAINS
 !>
 !> Cell depths are accumulated from the top cell downward over
 !> `NCOLMB(element):NCETOP`; this routine does not use `ISBOTC`/`NBOTCE`.
-!> After all columns are mapped, the saved temperature profile `TEMPR` is
+!> After all columns are mapped, the temperature profile `soil_temperature` is
 !> replaced by the newly solved profile for the next call.
 !>
 !> @note [[mnmain]] passes the constant `AIR_TEMPERATURE` of 10 deg C, so the
@@ -5073,7 +5078,7 @@ CONTAINS
 
       ! locals etc
       INTEGER :: IEL, NCE, NCEBOT, NCELLS, NNUM, NSERCH
-      INTEGER, PARAMETER :: NUM = 11
+      INTEGER, PARAMETER :: NUM = N_TEMPERATURE
 
       DOUBLE PRECISION :: CELLDP, CELLFC, KFCT, GRDTEM
       DOUBLE PRECISION :: AMAT(NUM), BMAT(NUM), CMAT(NUM), DEPTH(NUM)
@@ -5082,9 +5087,6 @@ CONTAINS
       DOUBLE PRECISION, PARAMETER :: DEPTHC = 10.0D0
       DOUBLE PRECISION, PARAMETER :: DIFF = 2.0D-5
       DOUBLE PRECISION, PARAMETER :: DIFFGA = 2.0D0
-
-      ! Saved temperature profile carried between timesteps.
-      DOUBLE PRECISION, SAVE :: TEMPR(NUM) = 12.0D0
 
       !--------------------------------------------------------------------*
 
@@ -5097,8 +5099,8 @@ CONTAINS
 
       ! * position in the matrix are one lower than in the column,
       ! * this is because the ground surface value is known
-      RHS(1) = KFCT*GRDTEM + KFCT*(-2.0D0*TEMPR(2) + TEMPR(3))
-      RHS(NUM - 1) = (TEMPR(NUM - 1) - TEMPR(NUM))*KFCT
+      RHS(1) = KFCT*GRDTEM + KFCT*(-2.0D0*soil_temperature(2) + soil_temperature(3))
+      RHS(NUM - 1) = (soil_temperature(NUM - 1) - soil_temperature(NUM))*KFCT
 
       AMAT(1) = 0.0D0
       BMAT(1) = 1.0D0 + 2.0D0*KFCT*DTUZ
@@ -5112,14 +5114,14 @@ CONTAINS
          AMAT(NCE) = -KFCT*DTUZ
          BMAT(NCE) = 1.0D0 + 2.0D0*KFCT*DTUZ
          CMAT(NCE) = -KFCT*DTUZ
-         RHS(NCE) = KFCT*(TEMPR(NCE) - 2.0D0*TEMPR(NCE + 1) + TEMPR(NCE + 2))
+         RHS(NCE) = KFCT*(soil_temperature(NCE) - 2.0D0*soil_temperature(NCE + 1) + soil_temperature(NCE + 2))
       END DO
 
       CALL TRIDAG(AMAT, BMAT, CMAT, RHS, OME, NUM - 1)
 
       ! * new temperature at each node
       DO NCE = 2, NUM
-         TEMPR1(NCE) = TEMPR(NCE) + OME(NCE - 1)*DTUZ
+         TEMPR1(NCE) = soil_temperature(NCE) + OME(NCE - 1)*DTUZ
       END DO
 
       ! * depth of each node
@@ -5162,7 +5164,7 @@ CONTAINS
       END DO element_loop
 
       ! Update the saved temperature state for the next timestep
-      TEMPR(1:NUM) = TEMPR1(1:NUM)
+      soil_temperature(1:NUM) = TEMPR1(1:NUM)
 
    END SUBROUTINE MNTEMP
 

@@ -114,7 +114,7 @@ Tick when the commit is done.
 | [x] | [3.12](3.12_mn_first_contaminant.md) | Nitrate sources only for contaminant 1 (clean-up) |
 | [x] | [3.13](3.13_canopy_table_end.md) | Nitrate: end of the canopy table |
 | [x] | [3.14](3.14_contaminant_history.md) | Contaminants: history of the sediment fractions |
-| [ ] | [4.1](4.01_prepare_state.md) | Prepare the state for the hot file |
+| [x] | [4.1](4.01_prepare_state.md) | Prepare the state for the hot file |
 | [ ] | [4.2](4.02_state_store.md) | Module `mod_state_store` |
 | [ ] | [4.3](4.03_hotstart_water_snow.md) | Hotstart: clock, ET, snow, subsurface, channels |
 | [ ] | [4.4](4.04_hotstart_balance_output.md) | Hotstart: water balance and output |

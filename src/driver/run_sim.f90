@@ -18,7 +18,8 @@
 !> | Surface routing | [[ocmod:ocsim]], then [[mod_time_control:time_finish_oc]]. |
 !> | Optional sediment | [[symod:symain]] when `BEXSY` and `UZNOW >= TSH-TIH`. |
 !> | Optional contaminants | [[frmod:incm]] on the first active contaminant step, then [[cmmod:cmsim]] on later active steps. |
-!> | Output and balances | [[rest:balwat]], [[frmod:frmb]], optional [[symod:balsed]], result/hotstart/time-counter output, visualisation, and [[frmod:froutput]]. |
+!> | Output and balances | [[rest:balwat]], [[frmod:frmb]], optional [[symod:balsed]], result/time-counter output, visualisation, and [[frmod:froutput]]. |
+!> | Hotstart | State dump at the end of the step. |
 !>
 !> @note Contaminant setup is intentionally split: contaminant and column
 !> helper arrays are allocated before the loop when `BEXCM` is true, but
@@ -99,8 +100,6 @@ MODULE run_sim
    USE ETmod, ONLY: rc, ra, cstcap, del, &
       nctcst, nctvht, nctcla, nctpla !these here only for AD
    USE SYmod, ONLY: issyok_symain  !"JE"
-   USE FRmod, ONLY: qoctot, uzold, &
-      next_hour, icounter2  !these here only for AD
    USE CONT_CC, ONLY: initialise_cont_cc
    USE COLM_CG, ONLY: initialise_colm_cg, deallocate_colm_cg
    USE COLM_CO, ONLY: initialise_colm_co
@@ -134,7 +133,8 @@ CONTAINS
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
 !> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
 !> | Sediment and contaminants | `FRSORT` refreshes ordering; `SYMAIN` runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
-!> | Output | Water balance, monthly balance, optional sediment balance, result output, hot-start output, visualisation, progress, and `FROUTPUT('main ')` are written. |
+!> | Output | Water balance, monthly balance, optional sediment balance, result output, visualisation, `FROUTPUT('main ')` and progress are written. |
+!> | Hotstart | The state is dumped at the end of the step, after all output. |
 !>
 !> Sediment yield uses a per-element surface-water-elevation buffer, `hrf`,
 !> which is allocated (to `total_no_elements`) only when `BEXSY` is true,
@@ -184,6 +184,7 @@ CONTAINS
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
 !> | 2026-09-06 | SvB | - | Checked the `OUTPUT_UNIT` open through [[mod_error:errstat_fileopen]]. |
 !> | 2026-09-07 | SvB | - | Status-checked the hotstart state-dump `WRITE` through [[mod_error:errstat_write]]. |
+!> | 2026-12-23 | SvB | - | Moved the hotstart dump from before the last output to the end of the step. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -348,7 +349,21 @@ CONTAINS
          ! !testcc end of temporary code
          ! dsat specific - for contaminant averaging
          IF (BSTORE) CALL FRRESP(AIOSTO, UZNOW, .FALSE.)
-         ! hotstart output
+         ! time-couter file
+         IF (BTIME) THEN
+            REWIND (TIM, IOSTAT=ios, IOMSG=emsg)
+            CALL errstat_rewind(ios, fid=TIM, iomsg=emsg, sim_time=UZNOW)
+            WRITE (TIM, 9800) UZNOW, NSTEP
+         END IF
+         CALL RECORD_VISUALISATION_DATA(REAL(uznow, KIND=4))  !VISVISVIS
+         CALL FROUTPUT('main ')  !sb 02/05/07 additional output
+         IF (uznow > icounter3) then
+            call cpu_time(current_time)
+            write(OUTPUT_UNIT,9751,advance="no") achar(13), uznow, min(100*uznow/(TTH - TIH),100.00),int(current_time - start_time), int((current_time - start_time)/(uznow/(TTH - TIH))-(current_time - start_time))
+            call flush (OUTPUT_UNIT)
+            icounter3 = icounter3 + 24
+         end if
+         ! hotstart output, after everything that belongs to the step
          IF (BHOTPR) THEN
             IF (UZNOW .GE. HOTIME) THEN
                ! uznow=current time (hours)
@@ -380,20 +395,6 @@ CONTAINS
                HOTIME = HOTIME + BHOTST
             END IF
          END IF
-         ! time-couter file
-         IF (BTIME) THEN
-            REWIND (TIM, IOSTAT=ios, IOMSG=emsg)
-            CALL errstat_rewind(ios, fid=TIM, iomsg=emsg, sim_time=UZNOW)
-            WRITE (TIM, 9800) UZNOW, NSTEP
-         END IF
-         CALL RECORD_VISUALISATION_DATA(REAL(uznow, KIND=4))  !VISVISVIS
-         CALL FROUTPUT('main ')  !sb 02/05/07 additional output
-         IF (uznow > icounter3) then
-            call cpu_time(current_time)
-            write(OUTPUT_UNIT,9751,advance="no") achar(13), uznow, min(100*uznow/(TTH - TIH),100.00),int(current_time - start_time), int((current_time - start_time)/(uznow/(TTH - TIH))-(current_time - start_time))
-            call flush (OUTPUT_UNIT)
-            icounter3 = icounter3 + 24
-         end if
          IF (time_run_is_complete()) EXIT
       END DO
 
