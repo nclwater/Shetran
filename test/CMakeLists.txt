@@ -177,8 +177,8 @@ target_include_directories(time_control_tests PRIVATE
 
 apply_shetran_fortran_options(time_control_tests)
 
-foreach(case growth soft_start melt shorten blocks requests floor undo hotstart restart clock
-             late_limit commit_twice invalid_step warnings
+foreach(case growth soft_start melt shorten blocks repeats undo hotstart restart clock
+             late_limit commit_twice invalid_step no_solution warnings
              tmax_zero tmax_large pmax_zero palfa_negative window)
     add_test(
         NAME time_control.${case}
@@ -194,6 +194,8 @@ endforeach()
 set_tests_properties(time_control.late_limit time_control.commit_twice PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1071"
 )
+set_tests_properties(time_control.no_solution PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1073")
 set_tests_properties(time_control.invalid_step PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1025"
 )

@@ -29,7 +29,7 @@
 !> | 2026-08-31 | SvB | - | Split fatal from ordinary termination in `ALSTOP`, added `err_set_wait_on_exit`, and widened the help-line buffer to `LENGTH_LINE`. |
 !> | 2026-10-08 | SvB | - | Replaced the suppressing `error_mode` with the opt-in `err_set_wait_on_error` for `-wait-on-error`. |
 !> | 2026-12-23 | SvB | - | The simulation time is an argument of the reporting routines; the module no longer reads `UZNOW`. |
-!> | 2026-12-23 | SvB | - | Messages no longer request or cancel a cut of the time step, see [[mod_time_control:time_request_reduction]]. |
+!> | 2026-12-23 | SvB | - | Messages no longer request or cancel a cut of the time step; this is a task of [[mod_time_control]]. |
 !> | 2026-12-23 | SvB | - | Removed the lines after 1003 and 1024, which printed the undefined `EARRAY(1)`. |
 !> | 2026-12-23 | SvB | - | Messages can be held, and then printed or dropped. |
 !> @endhistory

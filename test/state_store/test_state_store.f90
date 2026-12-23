@@ -238,7 +238,7 @@ CONTAINS
 
       OPEN (UNIT=UNIT_FILE, FILE=file_name, STATUS='OLD', ACTION='READ')
       READ (UNIT_FILE, '(A)') line
-      CALL assert_equal_character(TRIM(line(1)), ' time=  5.0475000000000000E+002  1.0000000000000000E+000 45 version= 3', &
+      CALL assert_equal_character(TRIM(line(1)), ' time=  5.0475000000000000E+002  1.0000000000000000E+000 45 version= 4', &
                                   'layout: first line')
       CALL assert_equal_character(TRIM(line(2)), 'item vss/psi real 2 3', 'layout: item')
       CALL assert_equal_character(TRIM(line(3)), ' 3*2.5000000000000000E-001 3*0.0', 'layout: repeated values')

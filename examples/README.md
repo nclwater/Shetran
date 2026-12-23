@@ -265,7 +265,7 @@ CLI options:
 - `-e`, `--shetran-exe <path>`: Path to SHETRAN executable.
 
 Exit code 0 if all tests pass. The cases take about 3 minutes, most of it in
-`pending-cut`; the others take a few seconds each (`banks` about one minute).
+`repeat`; the others take a few seconds each (`banks` about one minute).
 
 ```bash
 python check_hotstart.py
@@ -284,8 +284,8 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-hotstart-rain-continuous` | `Cobres1D` | 10: reference run, writes a hot file | 0 |
 | `timestep-hotstart-rain-restart` | `Cobres1D` | 10 (fixed): rain in the first step after a hotstart | 0 |
 | `timestep-hotstart-rain-restart-fatal` | `Cobres1D` | 10 (fixed): `PMAX` limit in the first step after a hotstart | 0 |
-| `timestep-hotstart-ocflag-continuous` | `foston100m` | 11: reference run, writes a hot file (≈2 min) | 0 |
-| `timestep-hotstart-ocflag-restart` | `foston100m` | 11: restart from an old hot file, which does not contain a pending OC step reduction | 0 |
+| `timestep-hotstart-ocflag-continuous` | `foston100m` | 11 (fixed): a failed overland/channel step is repeated; writes a hot file (≈1 min) | 0 |
+| `timestep-hotstart-ocflag-restart` | `foston100m` | 11 (fixed): restart from a hot file in the old format | 0 |
 | `timestep-hotstart-well` | `Cobres1D` | Irrigation from a well, for `check_hotstart.py` | 0 |
 | `timestep-hotstart-sluice` | `change-zq-derivative` | Sluice that changes the column of its (ZQ) table, for `check_hotstart.py` | 0 |
 | `timestep-hotstart-initial-write` | `change-met-date-gap-ref` | Spin-up run that writes a dump with snow | 0 |

@@ -92,7 +92,7 @@ The hot file is a text file. Each dump begins with its time and the last step (b
 has a name, a type and its shape, and `end_dump` closes the dump:
 
 ```
- time=  4.8000000000000000E+002  5.0000000000000000E-001 24 version= 3
+ time=  4.8000000000000000E+002  5.0000000000000000E-001 24 version= 4
 item run/time real
  4.8000000000000000E+002
 ...
@@ -110,10 +110,10 @@ end_dump
 Files without `version=` hold only the water and the snow. They can still be used in all modes. In mode 0 the run is close to the
 continuous run, but not exact (warning 1081): the totals start at zero, and sediment, contaminants and nitrate start from their input files.
 
-### Files with `version= 2`
+### Files with `version= 2` or `3`
 
-These do not hold the position of the step between two multiples of `TMAX`. In mode 0 the first step ends at the next multiple or before
-it, and warning 1081 names the missing items. Modes 1 and 2 are not affected.
+Version 2 does not hold the position of the step between two multiples of `TMAX`. In mode 0 the first step ends at the next multiple or before
+it. Version 3 does not hold the number of steps since the last failed step, so the step can grow earlier. Warning 1081 names the missing items. Modes 1 and 2 are not affected.
 
 ## Tests
 

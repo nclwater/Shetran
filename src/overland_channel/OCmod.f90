@@ -32,7 +32,8 @@
 !> @endhistory
 MODULE OCmod
    USE SGLOBAL
-   USE mod_time_control, ONLY: OCNOW, OCNEXT, UZNOW, TIH, TTH, time_report_value, STEP_CHANNEL_FLOW, STEP_LEVEL_CHANGE
+   USE mod_time_control, ONLY: OCNOW, OCNEXT, UZNOW, TIH, TTH, time_report_value, time_report_failure, &
+      STEP_CHANNEL_FLOW, STEP_LEVEL_CHANGE
    USE AL_C, ONLY: IDUM, NBFACE, CWIDTH, ZBFULL, &
                    DUMMY, ZBEFF, ICMBK, BEXBK, QBKB, QBKF, ICMRF2, &
                    DHF, CLENTH, CLENTH, PNETTO, QH, QOC, LINKNS, ARXL, ISORT
@@ -103,7 +104,7 @@ MODULE OCmod
 
    PRIVATE
 
-   PUBLIC :: OCINI, OCSIM, OCLTL, LINKNO, FINALISE_OCSIM_WORKSPACE, oc_state
+   PUBLIC :: OCINI, OCSIM, OCLTL, LINKNO, FINALISE_OCSIM_WORKSPACE, oc_state, print_oc_step
 
 CONTAINS
 
@@ -2210,7 +2211,7 @@ CONTAINS
 !> \]
 !>
 !> If `QMAX > 0`, all channel-link face flows are checked against this
-!> maximum and a fatal diagnostic is issued when it is exceeded.
+!> maximum. If it is exceeded, the step is rejected.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -2227,7 +2228,7 @@ CONTAINS
       INTEGER :: I, IELs, IND, IROW, IBC, IBR, ICOD, IFACE, IHB, IM, IRSV
       INTEGER :: J, JEL, JND, JROW, K0, LINK, N, NCR, NPR, NSV
 
-      DOUBLE PRECISION :: DDI, DH, DQ, DW, H, HI, HM, OCTIME, WI, WM, Z
+      DOUBLE PRECISION :: DDI, DH, DQ, DW, H, HI, HM, WI, WM, Z
 
       REAL(KIND=R8P) :: level_start(total_no_links) !! Water levels of the channels at the start of the step (m).
       LOGICAL :: found_level, channel_blowup
@@ -2426,10 +2427,6 @@ CONTAINS
             END IF
          END DO link_loop
 
-         ! ----- Print results
-         OCTIME = OCNOW + OCNEXT
-         IF ((OCTIME >= TDC) .AND. (OCTIME <= TFC)) CALL OCPRI(OCTIME, ARXL, QOC)
-
          ! ----- CHECK FOR CHANNEL BLOW-UP
          channel_blowup = .FALSE.
          IF (GTZERO(QMAX)) THEN
@@ -2446,13 +2443,25 @@ CONTAINS
          END IF
 
          IF (channel_blowup) THEN
-            MSG = 'CHANNEL FLOWS EXCEED MAXIMUM ALLOWED'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1029, FID_logfile, iels, 0, MSG, UZNOW)
+            CALL time_report_failure('the channel flow is above QMAX (1029)', iels)
          END IF
 
       END ASSOCIATE
 
    END SUBROUTINE OCSIM
+
+!> @brief Prints the results of the step, if its end is in the printing period (`TDC` to `TFC`).
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | Initial version, from [[OCSIM]], for accepted steps only. |
+!> @endhistory
+   SUBROUTINE print_oc_step()
+
+      IF (OCNOW >= TDC .AND. OCNOW <= TFC) CALL OCPRI(OCNOW, ARXL, QOC)
+
+   END SUBROUTINE print_oc_step
 
 !> @brief Builds channel cross-section area and conveyance lookup tables.
 !>

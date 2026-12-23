@@ -52,11 +52,12 @@ MODULE run_sim
 
    USE SGLOBAL
    USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, UZNOW, TIH, TTH, first_time, time_advance, time_finish_oc, &
-                               time_run_is_complete, time_restart_step
+                               time_run_is_complete, time_restart_step, time_reject_step, &
+                               time_step_has_failed
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, &
-                        ERRLVL_fatal, err_hold_messages, err_drop_held_messages
+                        ERRLVL_fatal, err_hold_messages, err_drop_held_messages, err_print_held_messages
 
 !USE SGLOBAL, ONLY : nxee, nyee, nlfee, nvee, nelee, &
 !                 llee, NVSEE, NLYREE, NOCTAB, NXSCEE !NEEDED ONLY FOR AD
@@ -77,7 +78,7 @@ MODULE run_sim
    !start_impact_window, end_impact_window, per_rain, mx_cnt_rain, cnt_rain !these here only for AD
    USE FRmod, ONLY: FRINIT, start_contaminants, cm_has_started
    USE mod_hotstart, ONLY: start_from_hotstart, write_hotstart
-   USE OCmod, ONLY: OCSIM, oc_state
+   USE OCmod, ONLY: OCSIM, oc_state, print_oc_step
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE OCmod2, ONLY: HRFZZ !HRFZZ NEEDED ONLY FOR AD
    USE FRmod, ONLY: FRSORT, FROUTPUT, FRMB, FRRESP, DATE_FROM_HOUR
@@ -129,7 +130,7 @@ CONTAINS
 !> |:-----|:-------|
 !> | Select timestep | `TMSTEP` sets `UZNEXT`, `DTUZ`, `OCNEXT` and `NSTEP` through [[mod_time_control]]. |
 !> | Forcing | [[rest:set_step_forcing]] sets rain, PE, temperature and vegetation. |
-!> | Water flow | [[compute_step]], the next three rows. |
+!> | Water flow | [[compute_step]], the next three rows. If a component reports a failure, the step is undone and computed again with half the length. |
 !> | Land hydrology | `ETSIM` runs first, then `VSSIM`; only after both does `UZNOW` advance. |
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
 !> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
@@ -170,6 +171,7 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | The hotstart is in [[mod_hotstart]]. It is read after the initialisation, and written at the end of the step instead of before the last output. |
 !> | 2026-12-23 | SvB | - | The first step of sediment and contaminants is in [[symod:sy_step]] and [[frmod:start_contaminants]], for the hotstart. |
 !> | 2026-12-23 | SvB | - | Moved the water flow to [[compute_step]]. A step can be undone. |
+!> | 2026-12-23 | SvB | - | Failed steps are repeated with half the length. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -186,6 +188,7 @@ CONTAINS
       CHARACTER(LEN=128) :: dum
       REAL :: start_time, current_time, elapsed_time
       CHARACTER(LEN=8) :: test_undo !! Value of the environment variable `SHETRAN_TEST_UNDO`.
+      LOGICAL :: is_first_attempt !! The step has not been repeated.
       LOGICAL :: is_testing_undo !! Compute and undo a half step before each step.
 
       INTEGER(KIND=I_P) :: ios
@@ -252,8 +255,20 @@ CONTAINS
       DO
          CALL TMSTEP   !set timestep
          IF (is_testing_undo) CALL try_half_step()
-         CALL set_step_forcing(is_printing=.TRUE.)
-         CALL compute_step()
+         CALL save_step()
+         is_first_attempt = .TRUE.
+         DO
+            CALL set_step_forcing(is_printing=is_first_attempt)
+            CALL err_hold_messages()
+            CALL compute_step()
+            IF (.NOT. time_step_has_failed()) EXIT
+            CALL time_reject_step() ! stops the run if the step cannot be shorter
+            CALL err_drop_held_messages()
+            CALL restore_step()
+            is_first_attempt = .FALSE.
+         END DO
+         CALL err_print_held_messages()
+         CALL print_oc_step()
          !-----------------------------------
          !         SY/CM COMPONENTS
          !-----------------------------------
@@ -402,21 +417,46 @@ CONTAINS
    !> @endhistory
    SUBROUTINE try_half_step()
 
-      CALL saved_step%start_save(UZNOW)
-      CALL step_state(saved_step)
-      CALL saved_step%finish_save()
-
+      CALL save_step()
       CALL time_restart_step(1)
       CALL set_step_forcing(is_printing=.FALSE.) ! its messages are about the input, which is read once
       CALL err_hold_messages()
       CALL compute_step()
       CALL err_drop_held_messages()
 
-      CALL saved_step%start_restore()
-      CALL step_state(saved_step)
-      CALL saved_step%finish_restore()
+      CALL restore_step()
       CALL time_restart_step(-1)
 
    END SUBROUTINE try_half_step
+
+   !> summary: Saves the state at the start of the step.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE save_step()
+
+      CALL saved_step%start_save(UZNOW)
+      CALL step_state(saved_step)
+      CALL saved_step%finish_save()
+
+   END SUBROUTINE save_step
+
+   !> summary: Sets the state back to the start of the step.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE restore_step()
+
+      CALL saved_step%start_restore()
+      CALL step_state(saved_step)
+      CALL saved_step%finish_restore()
+
+   END SUBROUTINE restore_step
 
 END MODULE run_sim

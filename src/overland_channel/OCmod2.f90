@@ -68,7 +68,7 @@ MODULE OCmod2
    USE tolerance_testing, ONLY: notzero, iszero, gtzero, dimje
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_warn, FID_logfile
-   USE mod_time_control, ONLY: UZNOW, time_request_reduction, time_report_value, time_report_failure, STEP_DEPTH_CREATED
+   USE mod_time_control, ONLY: UZNOW, time_report_value, time_report_failure, STEP_DEPTH_CREATED
 
    USE ZQmod, ONLY: get_ZQTable_value
    USE AL_D, ONLY: ZQweirsill, ZQTableRef
@@ -1691,7 +1691,8 @@ CONTAINS
    !> | 2026-04-06 | SvB | - | Replaced the labelled `DO`/`CYCLE`/`GOTO`-style pass, element, face, and confluence loops with named `pass_loop`/`element_loop`/`face_loop`/`confluence_loop` constructs using `EXIT`/`CYCLE`; replaced the per-element `HRF`/`QSA` copy loop with whole-array assignment; and unrolled the `rdum4` array-slice arguments to the two diagnostic `WRITE` statements. |
    !> | 2026-08-20 | - | - | Changed the topology arguments to the native `ICMREF(NELEE,12)` and `ICMRF2(NLFEE,6)` layouts, eliminating caller-side staging. |
    !> | 2026-08-22 | - | - | Dropped the `inhrf`/`GGGETHRF`/`inqsa`/`GGGETQSA` buffer arguments and corrected `HRFZZ`/`QSAZZ` in place, removing three round trips of the full OC state per timestep. |
-   !> | 2026-12-23 | SvB | - | Requests the cut of the next step itself ([[mod_time_control:time_request_reduction]]): by 100 after 1024, 1030 and 1060. The cut after 1060 was 10 before. |
+   !> | 2026-12-23 | SvB | - | Requested the cut of the next step itself: by 100 after 1024, 1030 and 1060. The cut after 1060 was 10 before. |
+   !> | 2026-12-23 | SvB | - | 1024, 1030 and 1060 reject the step ([[mod_time_control:time_report_failure]]), so that it is computed again. |
    !> @endhistory
    SUBROUTINE OCFIX(afromICMREF, afromICMRF2, nel, dtoc)
 
@@ -1706,8 +1707,6 @@ CONTAINS
       DOUBLE PRECISION, PARAMETER :: UHCRIT = 1.0D-7 !! Minimum admissible flow rate, \([L^2/T]\).
       DOUBLE PRECISION, PARAMETER :: HCRIT = 1.0D-7  !! Minimum admissible surface water depth, \([L]\).
       DOUBLE PRECISION, PARAMETER :: HERROR = 1.0D-5 !! Minimum inoffensive negative surface water depth, \([L]\), used as the diagnostic-warning threshold.
-      REAL(KIND=R8P), PARAMETER :: DIVISOR_DEPTH_CREATED = 100.0_R8P !! Cut of the next step if water had to be created.
-      REAL(KIND=R8P), PARAMETER :: DIVISOR_NOT_CONVERGED = 100.0_R8P !! Cut of the next step if the criteria could not be met.
 
       INTEGER          :: IELc, IFACE, IBR, idum
       INTEGER          :: JEL, JFACE, PPP, PASSS, PEL, PEL0, PFACE, PFACE0
@@ -1869,7 +1868,6 @@ CONTAINS
                         ! PERF FIX: Unrolled the array slice rdum4(1:2)
                         WRITE (MSG, 91030) rdum4(1), rdum4(2), idum, rdum4(4)
                         CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG, UZNOW)
-                        CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
                         CALL time_report_failure('a correction of the flow created water (1030)', ielc)
                      END IF
                   END IF
@@ -1892,7 +1890,6 @@ CONTAINS
                   ! PERF FIX: Unrolled the array slice rdum4(1:3)
                   WRITE (MSG, 91024) rdum4(1), rdum4(2), rdum4(3)
                   CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG, UZNOW)
-                  CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
                   CALL time_report_failure('a correction of the water level created water (1024)', ielc)
                END IF
             END IF
@@ -1907,7 +1904,6 @@ CONTAINS
 
       IF (.NOT. AOK) THEN
          CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
-         CALL time_request_reduction(DIVISOR_NOT_CONVERGED)
          CALL time_report_failure('the correction of the flow did not converge (1060)', 0)
       END IF
       CALL time_report_value(STEP_DEPTH_CREATED, depth_created)

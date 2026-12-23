@@ -26,7 +26,7 @@
 !> **Format.** Text, with these lines in a dump:
 !>
 !> ```text
-!>  time=  5.0475000000000000E+002  1.0000000000000000E+000  45 version= 3
+!>  time=  5.0475000000000000E+002  1.0000000000000000E+000  45 version= 4
 !> item vss/psi real 45 1250
 !>  1.2816000000000001E-001 3*2.5000000000000000E-001 1200*0.0
 !> end_dump
@@ -66,7 +66,7 @@ MODULE mod_state_store
    PUBLIC :: state_store, dump_info
    PUBLIC :: STORE_VERSION, STORE_VERSION_OLD
 
-   INTEGER(KIND=I_P), PARAMETER :: STORE_VERSION = 3 !! Version of the dumps that this module writes.
+   INTEGER(KIND=I_P), PARAMETER :: STORE_VERSION = 4 !! Version of the dumps that this module writes.
    INTEGER(KIND=I_P), PARAMETER :: STORE_VERSION_OLD = 1 !! Dumps without named items, written before version 2.
 
    INTEGER(KIND=I8P), PARAMETER :: MINUS_ZERO = IBSET(0_I8P, 63) !! Bits of −0.0, which ifx writes without the sign.

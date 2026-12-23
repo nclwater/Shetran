@@ -4,7 +4,7 @@
 PROGRAM test_time_control
 
    USE MOD_PARAMETERS, ONLY: R8P, I_P
-   USE mod_error, ONLY: RAISE_ERROR, ERRLVL_warn, FID_logfile
+   USE mod_error, ONLY: FID_logfile
    USE mod_time_control
    USE mod_state_store, ONLY: state_store
    USE shetran_test_support, ONLY: assert_equal_integer, assert_true, finish_tests
@@ -33,10 +33,10 @@ PROGRAM test_time_control
       CALL test_blocks()
    CASE ('restart')
       CALL test_restart()
-   CASE ('requests')
-      CALL test_requests()
-   CASE ('floor')
-      CALL test_floor()
+   CASE ('repeats')
+      CALL test_repeats()
+   CASE ('no_solution')
+      CALL stop_no_solution()
    CASE ('undo')
       CALL test_undo()
    CASE ('hotstart')
@@ -94,6 +94,25 @@ CONTAINS
       CALL time_finish_oc()
    END SUBROUTINE do_step
 
+   !> One step that is halved `n` times, because it fails.
+   SUBROUTINE do_failing_step(n)
+      INTEGER, INTENT(IN) :: n
+      INTEGER :: i
+
+      CALL time_start_step(.FALSE., step_soft_start)
+      CALL time_commit_step()
+      DO i = 1, n
+         CALL time_advance_et()
+         CALL time_advance()
+         CALL time_finish_oc()
+         CALL time_report_failure('test', 0)
+         CALL time_reject_step()
+      END DO
+      CALL time_advance_et()
+      CALL time_advance()
+      CALL time_finish_oc()
+   END SUBROUTINE do_failing_step
+
    !> `n` steps without rain, all with the length `expected`.
    SUBROUTINE do_steps(n, expected, name)
       INTEGER, INTENT(IN) :: n
@@ -117,8 +136,8 @@ CONTAINS
 
       CALL time_configure(1.5_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
       CALL do_steps(1, 1.5_R8P, 'first step is TMAX')
-      CALL time_request_reduction(100.0_R8P)
-      CALL do_steps(1, 1.5_R8P/128, 'cut to at most 1/100')
+      CALL do_failing_step(7)
+      CALL assert_same(UZNEXT, 1.5_R8P/128, 'halved seven times')
 
       ! 6 steps, because the sixth ends at a multiple of the next length; then 5, 5, 5, ... as the grid allows
       n = 1
@@ -142,8 +161,7 @@ CONTAINS
       DO k = 1, 3
          CALL time_configure(2.0_R8P, GROWTHS(k), 5.0_R8P, .FALSE.)
          CALL time_start_at(0.0_R8P)
-         CALL time_request_reduction(1.0E3_R8P)
-         CALL do_step()
+         CALL do_failing_step(10)
          step = UZNEXT
          n = 1
          DO
@@ -155,7 +173,7 @@ CONTAINS
       END DO
 
       CALL start_again()
-      CALL time_request_reduction(4.0_R8P)
+      CALL do_failing_step(2)
       CALL do_steps(100, 0.5_R8P, 'no growth without PALFA')
    END SUBROUTINE test_growth
 
@@ -245,7 +263,7 @@ CONTAINS
       CALL time_set_window(100.0_R8P, 142.0_R8P)
       CALL time_configure(0.29_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
       DO i = 1, 100
-         IF (MOD(i, 7) == 0) CALL time_request_reduction(3.0_R8P)
+         IF (MOD(i, 7) == 0) CALL do_failing_step(2)
          DO
             CALL do_step()
             IF (UZNOW >= 0.29_R8P*i - 1.0E-9_R8P) EXIT
@@ -296,8 +314,9 @@ CONTAINS
          CALL time_advance()
          CALL time_finish_oc()
          CALL assert_same(UZNOW, time + 0.5_R8P*EXPECTED(i), 'end of the half step')
-         CALL time_request_reduction(100.0_R8P)
+         CALL time_report_failure('test', 0)
          CALL time_restart_step(-1)
+         CALL assert_true(.NOT. time_step_has_failed(), 'the failure is undone')
 
          CALL assert_same(UZNOW, time, 'UZNOW is back')
          CALL assert_same(OCNOW, time, 'OCNOW is back')
@@ -312,46 +331,45 @@ CONTAINS
       END DO
    END SUBROUTINE test_undo
 
-   !> The largest request counts, in any order, and messages do not cancel it.
-   SUBROUTINE test_requests()
-      CALL start_again()
-      CALL time_request_reduction(100.0_R8P)
-      CALL time_request_reduction(10.0_R8P)
-      CALL do_steps(1, 2.0_R8P/128, 'order 100, 10')
+   !> A failed step goes back to its start, with half the length. The next one waits before it doubles.
+   SUBROUTINE test_repeats()
+      CALL time_configure(2.0_R8P, 0.25_R8P, 5.0_R8P, .FALSE.)
+      CALL do_steps(1, 2.0_R8P, 'first step')
+      CALL time_start_step(.FALSE., step_soft_start)
+      CALL time_commit_step()
+      CALL time_report_value(STEP_LEVEL_CHANGE, 0.3_R8P)
+      CALL time_report_value(STEP_LEVEL_CHANGE, 0.1_R8P)
+      CALL assert_same(time_step_value(STEP_LEVEL_CHANGE), 0.3_R8P, 'the largest value counts')
+      CALL time_advance_et()
+      CALL time_advance()
+      CALL time_finish_oc()
+      CALL assert_true(.NOT. time_step_has_failed(), 'no failure yet')
+      CALL time_report_failure('test', 0)
+      CALL assert_true(time_step_has_failed(), 'failure')
+      CALL time_reject_step()
 
-      CALL start_again()
-      CALL time_request_reduction(10.0_R8P)
-      CALL time_request_reduction(100.0_R8P)
-      CALL do_steps(2, 2.0_R8P/128, 'order 10, 100; used once')
-
-      CALL start_again()
-      CALL time_request_reduction(100.0_R8P)
-      CALL RAISE_ERROR(ERRLVL_warn, 1072, FID_logfile, 0, 0, 'An unrelated warning.', UZNOW)
-      CALL do_steps(1, 2.0_R8P/128, 'request survives a message')
-
-      ! a message alone does not cut the step
-      CALL start_again()
-      CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
-      CALL do_steps(1, 2.0_R8P, 'message without a request')
-   END SUBROUTINE test_requests
+      CALL assert_true(.NOT. time_step_has_failed(), 'the repeat starts without a failure')
+      CALL assert_same(time_step_value(STEP_LEVEL_CHANGE), 0.0_R8P, 'the repeat starts without values')
+      CALL assert_same(UZNOW, 2.0_R8P, 'UZNOW is back')
+      CALL assert_same(TIMEUZ, 2.0_R8P, 'TIMEUZ is back')
+      CALL assert_same(OCNOW, 2.0_R8P, 'OCNOW is back')
+      CALL assert_same(UZNEXT, 1.0_R8P, 'half the length')
+      CALL assert_same(DTUZ, 3600.0_R8P, 'half the length in seconds')
+      CALL assert_same(step_end, 3.0_R8P, 'end of the step')
+      CALL assert_equal_integer(NSTEP, 2, 'the number of the step does not change')
+      CALL assert_equal_integer(n_repeats, 1, 'number of repeats')
+      CALL time_advance_et()
+      CALL time_advance()
+      CALL time_finish_oc()
+      CALL do_steps(3, 1.0_R8P, 'waiting time of four steps')
+      CALL do_steps(1, 2.0_R8P, 'full step again')
+   END SUBROUTINE test_repeats
 
    !> Start of a run with steps of 2 h that do not grow.
    SUBROUTINE start_again()
       CALL time_configure(2.0_R8P, 0.0_R8P, 5.0_R8P, .FALSE.)
       CALL time_start_at(0.0_R8P)
    END SUBROUTINE start_again
-
-   !> A cut does not go below 0.0003 h, and never lengthens a step that is shorter.
-   SUBROUTINE test_floor()
-      CALL time_configure(2.0_R8P, 0.0_R8P, 5.0_R8P, .FALSE.)
-      CALL time_restore(0.0_R8P, 2.0_R8P/2**10)
-      CALL time_request_reduction(100.0_R8P)
-      CALL do_steps(1, 2.0_R8P/2**12, 'last level above 0.0003 h')
-
-      CALL time_restore(0.0_R8P, 2.0_R8P/2**14)
-      CALL time_request_reduction(10.0_R8P)
-      CALL do_steps(1, 2.0_R8P/2**14, 'step below the floor is not lengthened')
-   END SUBROUTINE test_floor
 
    !> A restart from an old file continues the clock and the step without a soft start. A later start changes
    !> only the clock. In both cases the first block ends at the next multiple of TMAX.
@@ -388,8 +406,8 @@ CONTAINS
 
       CALL time_configure(2.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
       CALL do_step()
-      CALL time_request_reduction(30.0_R8P)
-      DO i = 1, 9
+      CALL do_failing_step(5)
+      DO i = 1, 8
          CALL do_step()
       END DO
       CALL assert_true(.NOT. is_multiple(UZNOW, 2.0_R8P), 'dump within a block')
@@ -498,6 +516,15 @@ CONTAINS
       CALL do_step()
       CALL time_commit_step()
    END SUBROUTINE stop_commit_twice
+
+   !> Must stop with 1073, when the step is 2 h/2**12.
+   SUBROUTINE stop_no_solution()
+      CALL time_configure(2.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL do_failing_step(12)
+      CALL assert_same(UZNEXT, 2.0_R8P/2**12, 'last length that is allowed')
+      CALL time_report_failure('no solution', 17)
+      CALL time_reject_step()
+   END SUBROUTINE stop_no_solution
 
    !> Must stop with 1025.
    SUBROUTINE stop_invalid_step()

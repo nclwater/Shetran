@@ -1,12 +1,12 @@
-# Timestep finding: pending OC reduction, continuous reference run
+# Timestep finding: failed overland/channel step, continuous run
 
-Continuous run that writes the hotstart dump used by
-`timestep-hotstart-ocflag-restart`. It covers observation 11 in
-`docs/time_control/overview_current.md`.
+Covers observations 3 and 11 in `docs/time_control/overview_current.md`. The step from 255 h to
+256 h needs a correction of the overland flow that creates water (warning 1024). Check it with
+`python check_timestep_findings.py -f 11-hotstart-ocflag` (this needs the outputs of
+`timestep-hotstart-ocflag-restart` as well).
 
 Base model: `foston100m` (Foston Beck at Foston Mill, 100 m grid). The run is
-shortened to 258 h so that it ends shortly after the first overland/channel
-warning. It still takes about 2 minutes.
+shortened to 258 h, so that it ends shortly after this step. It takes about 1 minute.
 
 ## Changes from the base
 
@@ -16,23 +16,18 @@ warning. It still takes about 2 minutes.
 | `input_Foston_Beck_at_Foston_Mill_frd.txt` FR26 | `F T 0. 255.5`: write hotstart dumps every 255.5 h |
 | `rundata_Foston_Beck_at_Foston_Mill.txt` entry 28 | `input_output_Foston_Beck_at_Foston_Mill_hot.txt` |
 
-## What it shows
+## Expected signature
 
-The run writes a dump at 255.78309 h, the first step end after 255.5 h, and one at the end. The step that ends there (254.78309 →
-255.78309 h, 1.0 h) raises the run's only overland/channel warning:
+* The step is undone and computed again with 0.5 h, to 255.5 h. The PRI file has no warning 1024, and says
+  at its end `Repeats of time steps without a valid solution: 1`.
+* Before commit 5.5 of `docs/time_control/work_plan01/`, the step was accepted with the warning, and only the next one was cut to
+  1/100. A hot file written in between lost this cut (observation 11). Now nothing is pending between two steps.
 
-```
-WARNING 1024 at time =      255.78 hours, iel =  130
-```
-
-The warning sets the reduction flag, so the next step is cut ÷100 to 0.01 h
-(→ 255.79309 h). The dump contains the pending cut, so a run restarted from it takes the
-same step.
+The dump at 255.5 h is the end of the repeated step. `check_hotstart.py` restarts the model there (case `repeat`).
 
 The run finishes normally (exit code 0).
 
 ## The hot file of the restart example
 
-It has the old format and holds only the dump at 255.78309 h (about 9 MB). Only an executable
-from before commit 4.3 of `docs/time_control/work_plan01/` can write it again. `check_hotstart.py`
-restarts this model from its own dump (case `pending-cut`).
+It has the old format and holds a dump at 255.78309 h (about 9 MB), the time at which the failed step ended with the
+old time steps. Only an executable from before commit 4.3 can write it again.

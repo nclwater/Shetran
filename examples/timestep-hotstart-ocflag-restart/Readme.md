@@ -1,4 +1,4 @@
-# Timestep finding: restart from an old hot file with a pending OC step reduction
+# Timestep finding: restart from an old hot file after a failed overland/channel step
 
 Covers observation 11 in `docs/time_control/overview_current.md`. Check it
 with `python check_timestep_findings.py -f 11-hotstart-ocflag` (this needs
@@ -18,18 +18,12 @@ Base model: `foston100m`. The run restarts from the 255.78309 h dump of
 
 ## Expected signature
 
-The step that ended at the dump raised warning 1024 in the continuous run. Old hot
-files do not contain the cut that it requests, so the run warns (1081) and does not take
-it. Files in the current format contain it (`check_hotstart.py`, case `pending-cut`).
+In the original program, the step that ended at the dump raised warning 1024, and the next step had to be cut to 1/100
+(0.01 h). The hot file did not contain this cut, so the restarted run went on with 1.0 h.
 
-| Run | Step after 255.78309 h |
-|:----|:-----------------------|
-| `timestep-hotstart-ocflag-continuous` | 0.01 h (÷100 cut), to 255.79309 h |
-| this run | 1.0 h, to 256.78309 h |
-
-From its first step on, the restarted run differs from the continuous run. In
-this run the next warning 1024 comes at 257.78 h (element 133), and only then
-is the step cut.
+Now a step with such a correction is repeated at once, so no cut can be pending (see
+`timestep-hotstart-ocflag-continuous`). The run still tests that a file in the old format can be read: it warns (1081) and
+continues from 255.78309 h to the next multiple of `TMAX`.
 
 The run finishes normally (exit code 0).
 

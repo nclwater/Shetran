@@ -209,34 +209,23 @@ def check_hotstart_ocflag() -> tuple[str, str]:
     """
     Observation 11: a pending OC timestep reduction is lost on hotstart.
 
-    The hot file of the restart model has the old format, which does not contain
-    the reduction. The run must say so (1081). `check_hotstart.py` tests that files
-    in the current format keep it.
+    A step with a correction of the overland/channel flow is repeated since commit
+    5.5, so no reduction can be pending when the file is written. The run must not
+    accept such a step.
     """
 
     model_cont = "timestep-hotstart-ocflag-continuous"
     model_rest = "timestep-hotstart-ocflag-restart"
-    h, u_dump = _hot_record(model_rest)
-    times_c = _step_times(model_cont)
-    idx = [i for i, t in enumerate(times_c) if abs(t - h) < TOL_TIME]
-    if not idx or idx[0] + 1 >= len(times_c):
-        return PRECONDITION, (f"continuous run has no step ending at the dump "
-                              f"time {h:.5f} h")
-    step_cont = times_c[idx[0] + 1] - times_c[idx[0]]
-    warnings = re.findall(
-        rf"WARNING\s+(1024|1030|1060)\s+at time =\s+{h:.2f} hours", _pri_text(
-            model_cont))
-    step_rest = _step_times(model_rest)[0] - h
-    details = (f"dump at {h:.5f} h (step {u_dump:.4f} h); warnings at the "
-               f"dump step: {sorted(set(warnings)) or 'none'}; next step "
-               f"continuous {step_cont:.5f} h, restarted {step_rest:.5f} h")
-    if not warnings:
-        return PRECONDITION, details
+    pri = _pri_text(model_cont)
+    warnings = re.findall(r"WARNING\s+(1024|1030|1060)\s+at time =", pri)
+    repeats = re.search(r"Repeats of time steps .*: (\d+)", pri)
+    details = (f"accepted steps with a correction: {len(warnings)}, repeats: "
+               f"{repeats.group(1) if repeats else 0}")
     if "WARNING 1081" in _pri_text(model_rest):
-        return NOT_REPRODUCED, details + "; old hot file, warning 1081"
-    if step_rest > 5.0 * step_cont:
+        details += "; restart from the old hot file with warning 1081"
+    if warnings:
         return REPRODUCED, details
-    return NOT_REPRODUCED, details
+    return (NOT_REPRODUCED if repeats else PRECONDITION), details
 
 
 def _fatal_error(model: str, code: int) -> float | None:

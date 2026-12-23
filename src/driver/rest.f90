@@ -27,7 +27,7 @@
 MODULE rest
    USE SGLOBAL
 !USE SGLOBAL,    ONLY : NELEE, NVEE
-   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, TIMEUZ, UZNOW, TIH, TTH, PMAX, &
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, TIMEUZ, UZNOW, TIH, TTH, PMAX, n_repeats, &
       step_end, time_start_step, time_shorten_step, time_step_is_valid, time_commit_step
    USE AL_G, ONLY: icmref
    USE AL_C, ONLY: ARXL, CWIDTH, CLAI, DELTAZ, EEVAP, ERUZ, &
@@ -146,6 +146,7 @@ CONTAINS
          IF (ISTA) CALL series_ta_low%report()
       END IF
       IF (BEXSM) CALL report_slug_store()
+      IF (n_repeats > 0) WRITE (FID_logfile, '(/, A, I0)') 'Repeats of time steps without a valid solution: ', n_repeats
 !
       WRITE (*, *)
 

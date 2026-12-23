@@ -411,10 +411,6 @@ CONTAINS
    !! interpolate.
    !! @endnote
    !!
-   !! @note The warning clears a pending step cut, see [[mod_error:raise_error]].
-   !! This has no effect here, because the function runs before [[ocmod2:ocfix]],
-   !! the only routine that requests one.
-   !! @endnote
    FUNCTION get_ZQTable_value(ZQref, zu) RESULT(qd)
 
       ! IO variables

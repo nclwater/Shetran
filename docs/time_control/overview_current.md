@@ -488,7 +488,7 @@ substantially corrected compared with `e7fb064`.
    warnings of pass 100 and clears their flag, a failed `OCFIX` always ends
    with ÷10. This may be deliberate (see the 2020-07-08 history in
    `OCmod2.f90:1689`), but it is not obvious.
-3. **No rollback.** The step that triggers 1024/1030/1060 is accepted,
+3. *(Closed by commit 5.5.)* **No rollback.** The step that triggers 1024/1030/1060 is accepted,
    including the depth that `OCFIX` created. The `TMSTEP` header says the
    reduction "retries after selected flow errors" (`rest.f90:1039`). It does
    not: only the **next** step is shorter.
@@ -535,7 +535,7 @@ substantially corrected compared with `e7fb064`.
     inside a 20 mm/h record. Its first step (0.0525 h) gets 7.716 mm instead
     of 1.05 mm. With `PMAX` = 1 mm the restart stops with error 1025 and
     `UZNEXT = −0.2833 h`. The record-end case was not run.
-11. *(Closed by commit 4.3, for hot files in the new format.)* **Hotstart drops a pending OC reduction** (section 8). A restarted
+11. *(Closed by commit 4.3, for hot files in the new format; since 5.5 no reduction is pending.)* **Hotstart drops a pending OC reduction** (section 8). A restarted
     run can diverge from the continuous run from its first step. Confirmed by
     a run (section 11). In `foston100m`, the step ending at the 255.78 h dump
     raises warning 1024. The continuous run's next step is 0.01 h; the

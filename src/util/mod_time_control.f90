@@ -12,10 +12,10 @@
 !> | [[time_start_step]] | [[rest:TMSTEP]] | First choice of the step |
 !> | [[time_shorten_step]] | [[rest:TMSTEP]] | Next shorter step, until it has at most `PMAX` of rain |
 !> | [[time_commit_step]] | [[rest:TMSTEP]] | The step is fixed |
-!> | [[time_restart_step]] | [[run_sim:SIMULATION]] | Back to the start of the step, with another length |
+!> | [[time_reject_step]] | [[run_sim:SIMULATION]] | Back to the start of the step with half the length, if it failed |
 !> | [[time_advance_et]] | [[etmod:ETSIM]] | `TIMEUZ` to the end of the step |
 !> | [[time_advance]] | [[run_sim:SIMULATION]] | `UZNOW` to the end of the step |
-!> | [[time_request_reduction]] | [[ocmod2:OCFIX]] | Cut of the next step, if necessary |
+!> | [[time_report_failure]] | [[ocmod2:OCFIX]], [[ocmod:OCSIM]] | The step has no valid solution |
 !> | [[time_finish_oc]] | [[run_sim:SIMULATION]] | `OCNOW` to the end of the step |
 !>
 !> **Blocks and levels.** The run is divided into blocks. A block ends at the next
@@ -34,13 +34,12 @@
 !>
 !> * The step may get shorter at any time. It gets longer only in
 !>   [[time_start_step]], by one level, if the longer step starts at a multiple of
-!>   its length, and after `n_wait` steps of the same level:
+!>   its length, and after `n_wait` steps of the same level and without a repeat:
 !>   \(n = \lceil \ln 2/\ln(1 + PALFA) \rceil\). On average the step grows at most
 !>   by `1 + PALFA` per step.
 !> * Limits are lengths. The step is the longest one that keeps them.
-!> * A requested cut stays pending until the next step uses it. The largest
-!>   divisor counts; the order of the requests and messages in between have no
-!>   effect.
+!> * A step without a valid solution is computed again with half the length. If it is
+!>   already as short as allowed, the run stops with error 1073.
 !> * After [[time_commit_step]] the step cannot change. A later limit is a fatal
 !>   error (1071).
 !>
@@ -54,6 +53,7 @@
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version. State from `AL_C`, `AL_D`, [[sglobal]] and [[frmod]]; rules from [[rest:TMSTEP]]. |
 !> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k in blocks; every multiple of `TMAX` is the end of a step. |
+!> | 2026-12-23 | SvB | - | Failed steps are repeated. Replaces the cut of the next step. |
 !> @endhistory
 MODULE mod_time_control
 
@@ -65,11 +65,10 @@ MODULE mod_time_control
    PRIVATE
 
    PUBLIC :: time_set_window, time_configure, time_restore, time_start_at, clock_state
-   PUBLIC :: time_request_reduction
    PUBLIC :: time_report_value, time_step_value, time_report_failure, time_step_has_failed
    PUBLIC :: STEP_DEPTH_CREATED, STEP_ITERATIONS, STEP_CHANNEL_FLOW, STEP_LEVEL_CHANGE
    PUBLIC :: time_start_step, time_shorten_step
-   PUBLIC :: time_step_is_valid, time_commit_step, time_restart_step
+   PUBLIC :: time_step_is_valid, time_commit_step, time_restart_step, time_reject_step
    PUBLIC :: time_advance_et, time_advance, time_finish_oc, time_run_is_complete
 
    ! --------------------------------------------------------------------
@@ -94,6 +93,7 @@ MODULE mod_time_control
    REAL(KIND=R8P), PUBLIC, PROTECTED :: OCNEXT = 0.0_R8P !! Length of the current overland and channel step [h].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: step_end = 0.0_R8P !! End of the current step [h].
    INTEGER(KIND=I_P), PUBLIC, PROTECTED :: NSTEP = 0 !! Number of steps, including the current one.
+   INTEGER(KIND=I_P), PUBLIC, PROTECTED :: n_repeats = 0 !! Number of repeats of failed steps in this run.
 
    ! --------------------------------------------------------------------
    ! Simulation clock, in hours since `TIH`
@@ -108,7 +108,7 @@ MODULE mod_time_control
    ! --------------------------------------------------------------------
    REAL(KIND=R8P), PARAMETER :: STEP_LIMIT_TMAX = 2.0_R8P !! Largest `TMAX` [h].
    REAL(KIND=R8P), PARAMETER :: STEP_LIMIT_MELT = 0.5_R8P !! Longest step while snow can melt [h].
-   REAL(KIND=R8P), PARAMETER :: STEP_FLOOR_REDUCTION = 0.0003_R8P !! A requested cut does not go below this step [h].
+   REAL(KIND=R8P), PARAMETER :: STEP_SHORTEST_REPEAT = 0.0003_R8P !! A failed step is not repeated with a shorter step [h].
    REAL(KIND=R8P), PARAMETER :: STEP_SMALLEST = 5.0E-5_R8P !! Shorter steps are invalid [h].
    INTEGER(KIND=I_P), PARAMETER :: SOFT_START_STEPS = 102 !! Last value of `NSTEP` with a soft start limit.
    REAL(KIND=R8P), PARAMETER :: SOFT_START_FRACTION = 0.05_R8P !! First step of the soft start, as fraction of `TMAX`.
@@ -132,7 +132,6 @@ MODULE mod_time_control
    ! --------------------------------------------------------------------
    ! Private state
    ! --------------------------------------------------------------------
-   REAL(KIND=R8P) :: pending_divisor = 1.0_R8P !! Requested cut of the next step; 1 means none.
    LOGICAL :: is_selecting_step = .FALSE. !! Between `time_start_step` and `time_commit_step`.
 
    INTEGER(KIND=I_P), PARAMETER :: LEVEL_FINEST = 20 !! Shorter steps than `STEP_SMALLEST` for every valid `TMAX`.
@@ -143,6 +142,7 @@ MODULE mod_time_control
    INTEGER(KIND=I_P) :: level = 0 !! Level of the current step.
    INTEGER(KIND=I_P) :: last_level = 0 !! Level of the step before.
    INTEGER(KIND=I_P) :: steps_at_level = 0 !! Number of steps in sequence with this level.
+   INTEGER(KIND=I_P) :: steps_since_repeat = HUGE(1_I_P) !! Steps since the last repeated one, which counts; `HUGE`: none.
    INTEGER(KIND=I_P) :: steps_before = 0 !! `steps_at_level` before the current step.
    REAL(KIND=R8P) :: step_begin = 0.0_R8P !! Start of the current step [h].
    INTEGER(KIND=I_P) :: position_begin = 0 !! Start of the current step in the block, in units.
@@ -282,13 +282,13 @@ CONTAINS
 
       CALL store%item('clock/step_number', NSTEP)
       CALL store%item('clock/soft_start', BSOFT)
-      CALL store%item('clock/pending_divisor', pending_divisor)
       CALL store%item('clock/first_time', first_time)
       CALL store%item('clock/block_start', block_start)
       CALL store%item('clock/block_end', block_end)
       CALL store%item('clock/position', position)
       CALL store%item('clock/level', level)
       CALL store%item('clock/steps_at_level', steps_at_level)
+      CALL store%item('clock/steps_since_repeat', steps_since_repeat)
 
       ! the block does not fit if TMAX has changed, or if it was cut at the end of the first run
       IF (store%is_reading() .AND. position < BLOCK_UNITS) THEN
@@ -296,22 +296,6 @@ CONTAINS
       END IF
 
    END SUBROUTINE clock_state
-
-   !> summary: Requests a cut of the next step.
-   !>
-   !> The largest divisor counts, until the next [[time_start_step]] uses it.
-   !>
-   !> @history
-   !> | Date | Author | Description |
-   !> |:-----|:-------|:------------|
-   !> | 2026-12-23 | SvB | Initial version, replaces the two flags that [[mod_error:RAISE_ERROR]] set and cleared. |
-   !> @endhistory
-   SUBROUTINE time_request_reduction(divisor)
-      REAL(KIND=R8P), INTENT(IN) :: divisor !! The next step is divided by this (> 1).
-
-      pending_divisor = MAX(pending_divisor, divisor)
-
-   END SUBROUTINE time_request_reduction
 
    !> summary: Chooses the level of the next step, without the limit for rain.
    !>
@@ -321,19 +305,17 @@ CONTAINS
    !> |:------|:------|
    !> | Soft start | \( 0.05\,T_{MAX}\,1.03^{NSTEP} \) for \( NSTEP \le 102 \) |
    !> | Snow can melt | 0.5 h |
-   !> | Pending cut | Last step divided by the divisor, but not below 0.0003 h |
    !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
-   !> | 2026-12-23 | SvB | Initial version, from [[rest:TMSTEP]]. A cut no longer lengthens a step below 0.0003 h. |
+   !> | 2026-12-23 | SvB | Initial version, from [[rest:TMSTEP]]. |
    !> @endhistory
    SUBROUTINE time_start_step(is_melt_possible, step_soft_start)
       LOGICAL, INTENT(IN) :: is_melt_possible !! Snow is present and the air temperature is above 0 degrees C.
       REAL(KIND=R8P), INTENT(OUT) :: step_soft_start !! Soft start limit, otherwise `TMAX` [h].
 
       REAL(KIND=R8P) :: block_length, limit
-      INTEGER(KIND=I_P) :: level_cut
 
       IF (is_selecting_step) CALL raise_sequence_error('time_start_step')
       is_selecting_step = .TRUE.
@@ -358,20 +340,11 @@ CONTAINS
 
       ! the only place where the step can get longer
       last_level = level
-      IF (steps_at_level >= n_wait) level = MAX(level - 1, 0)
+      IF (steps_at_level >= n_wait .AND. steps_since_repeat >= n_wait) level = MAX(level - 1, 0)
       DO WHILE (MOD(position, units_of(level)) /= 0)
          level = level + 1
       END DO
       level = MAX(level, level_for(limit, block_length))
-
-      IF (pending_divisor > 1.0_R8P) THEN
-         level_cut = level_for(UZNEXT/pending_divisor, block_length)
-         DO WHILE (level_cut > 0 .AND. block_length/2.0_R8P**level_cut < STEP_FLOOR_REDUCTION)
-            level_cut = level_cut - 1
-         END DO
-         level = MAX(level, level_cut)
-         pending_divisor = 1.0_R8P
-      END IF
 
       CALL set_step()
 
@@ -423,6 +396,7 @@ CONTAINS
 
       is_selecting_step = .FALSE.
       NSTEP = NSTEP + 1
+      IF (steps_since_repeat < HUGE(1_I_P)) steps_since_repeat = steps_since_repeat + 1
       step_begin = UZNOW
       position_begin = position
       steps_before = steps_at_level
@@ -449,11 +423,35 @@ CONTAINS
       TIMEUZ = step_begin
       position = position_begin
       level = level + level_change
-      pending_divisor = 1.0_R8P ! a cut that the undone step has requested
       CALL set_step()
       CALL use_step()
 
    END SUBROUTINE time_restart_step
+
+   !> summary: Goes back to the start of a failed step and halves its length.
+   !>
+   !> If the step would be shorter than `STEP_SHORTEST_REPEAT`, the run stops with error 1073. The
+   !> message names the reason from [[time_report_failure]].
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE time_reject_step()
+
+      CHARACTER(LEN=2*LENGTH_LINE) :: message
+
+      IF (0.5_R8P*UZNEXT < STEP_SHORTEST_REPEAT) THEN
+         WRITE (message, '(2(A,G0.6),3A)') 'The time step that starts at ', step_begin, ' h has no valid solution, even with a length of ', &
+            UZNEXT, ' h. Reason: ', failure, '. The results up to this time are valid.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1073, FID_logfile, failed_element, 0, TRIM(message), step_begin)
+      END IF
+      n_repeats = n_repeats + 1
+      steps_since_repeat = 1
+      CALL time_restart_step(1)
+
+   END SUBROUTINE time_reject_step
 
    !> summary: Sets the values that follow from the length of the step.
    !>
@@ -627,9 +625,9 @@ CONTAINS
       DO
          n = n + 1.0_R8P
          time_end = ANINT(n*TMAX*BLOCK_PARTS)/BLOCK_PARTS
-         IF (time_end - time >= STEP_FLOOR_REDUCTION) EXIT
+         IF (time_end - time >= STEP_SHORTEST_REPEAT) EXIT
       END DO
-      IF (time_end > TTH - TIH - STEP_FLOOR_REDUCTION) time_end = TTH - TIH
+      IF (time_end > TTH - TIH - STEP_SHORTEST_REPEAT) time_end = TTH - TIH
 
    END FUNCTION end_of_block
 

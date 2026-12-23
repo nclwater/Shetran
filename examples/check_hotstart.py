@@ -80,7 +80,7 @@ CASES = {
     "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
     "well": Case("timestep-hotstart-well", 24.0, [72.0, 168.0]),
     "banks": Case("dunsop-hot1", 168.0, [168.0, 504.0]),
-    "pending-cut": Case("timestep-hotstart-ocflag-continuous", 255.5, [255.5]),
+    "repeat": Case("timestep-hotstart-ocflag-continuous", 255.5, [255.5]),  # end of a repeated step
     "snow": Case("timestep-snow-hotstart-transit", 24.0, [24.0, 48.0]),
     "sediment": Case("Cobres", 42.0, [126.0, 294.0]),  # 126 h: flood
     "contaminants": Case("Slapton", 100.0, [100.0, 300.0]),
