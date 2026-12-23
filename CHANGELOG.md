@@ -37,6 +37,8 @@ Nitrate:
 - nitrogen and carbon additions are applied in the step that contains their date. Before, they came up to one step too early, and the minutes were ignored
 - several additions in one step are all applied in it, each with its own depth and composition. Before, the second one waited for the next step
 - additions before the start of the nitrate simulation are skipped, with warning 1079. Before, all of them were applied in the first steps
+- each vegetation type uses its own canopy table (`MNP11`). Before, all tables were stored in the place of the last type, and the others had no table and practically no uptake. **Models with several vegetation types change a lot**: in `Slapton-3D-1year-nitrate`, the mean nitrate concentration at the outlet falls by 44 %
+- plants take up nitrate from the same root cells as water. Before, it was one cell more
 
 Boundary series:
 

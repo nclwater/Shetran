@@ -36,8 +36,7 @@
 !> @endnote
 !>
 !> @warning Several retained current-code limitations affect interpretation:
-!> [[mnplant]] stores every vegetation table in row `NV` and can inspect saved,
-!> uninitialised `ISCROP` flags; [[mnred1]] leaves `Q10M` and `Q10N` undefined
+!> [[mnred1]] leaves `Q10M` and `Q10N` undefined
 !> when Q10 mode is disabled although [[mnerr2]] still checks them; and the
 !> nitrogen loss/addition labels in [[mnout]] do not match all terms included in
 !> their totals. These behaviours are documented here and are not corrected by
@@ -3963,7 +3962,7 @@ CONTAINS
 !> \]
 !>
 !> where `k = NCETOP - c + 1` indexes the root-density fraction and uptake is
-!> applied only from the bottom rooted cell `NCETOP - NRD(JPLTY)` to `NCETOP`.
+!> applied only from the bottom rooted cell `NCETOP - NRD(JPLTY) + 1` to `NCETOP`.
 !> The final nitrate/ammonium availability limits are applied later by
 !> [[mnnit]] and [[mnamm]].
 !>
@@ -3977,20 +3976,12 @@ CONTAINS
 !> written.
 !> @endnote
 !>
-!> @warning The current table-read loop stores every vegetation type's `MNP11`
-!> values in `CDI(NV,*)` and `CDIT(NV,*)`, rather than row `i`, and does not
-!> verify that `NVALUE(i)` is at most the fixed limit `NVALEE=30`. The saved
-!> `ISCROP` flags are not initialised before their first possible test. Also,
-!> `NRBOT=NCETOP-NRD(JPLTY)` is included in the root loop, giving `NRD+1` cell
-!> indices when the complete range is valid. These current behaviours can make
-!> multi-vegetation uptake or crop-reset results undefined.
-!> @endwarning
-!>
 !> @history
 !> | Date | Author | Description |
 !> |:-----|:-------|:------------|
 !> | 2026-09-06 | SvB | Checked both plant-file `CLOSE` statements through [[mod_error:errstat_fileclose]], which recovers the filename from the unit. |
 !> | 2026-09-07 | SvB | Status-checked the `MNOUTPL` title `WRITE` through [[mod_error:errstat_write]]. |
+!> | 2026-12-23 | SvB | Each vegetation type uses its own table (all used that of the last type), `ISCROP` has a start value, and the roots reach `NRD` cells instead of one more. |
 !> @endhistory
    SUBROUTINE MNPLANTINITIALISE(MNPL, MNOUTPL, NEL, NLF, NV, NVC, RHOPL, DELONE, DXQQ, DYQQ, PLAI, CLAI)
 
@@ -4026,8 +4017,8 @@ CONTAINS
          CALL ALREDF(0, MNPL, MNOUTPL, ':MNP11', NDATA, 1, DUMMY)
 
          DO NTB = 1, IDUM(1)
-            MN_PLANT_STATE%CDI(NV, NTB) = DUMMY(2*NTB - 1)
-            MN_PLANT_STATE%CDIT(NV, NTB) = DUMMY(2*NTB)
+            MN_PLANT_STATE%CDI(I, NTB) = DUMMY(2*NTB - 1)
+            MN_PLANT_STATE%CDIT(I, NTB) = DUMMY(2*NTB)
          END DO
       END DO
 
@@ -4036,6 +4027,9 @@ CONTAINS
 
       CLOSE (MNOUTPL, IOSTAT=ios, IOMSG=emsg)
       CALL errstat_fileclose(ios, fid=MNOUTPL, iomsg=emsg, sim_time=sim_time)
+
+      MN_PLANT_STATE%ISCROP = .FALSE.
+      MN_PLANT_STATE%CROPTM = 0.0_R8P
 
       DO NELM = NLF + 1, NEL
          DO I = 1, NPLTEE
@@ -4062,7 +4056,6 @@ CONTAINS
                CLAI(JPLTY)*DELONE(JPLTY)/MN_PLANT_STATE%CLAIMX(JPLTY)
             MN_PLANT_STATE%MASSB(NELM, NPLANT) = MN_PLANT_STATE%GMCPBB(NELM, NPLANT)* &
                MN_PLANT_STATE%PFONE(NELM, NPLANT)*DXQQ(NELM)*DYQQ(NELM)*RHOPL
-            MN_PLANT_STATE%CROPTM(NELM, NPLANT) = 0.0D0
          END DO
       END DO
    END SUBROUTINE MNPLANTINITIALISE
@@ -4120,7 +4113,7 @@ CONTAINS
             ! Use the full-density factor after the last table time.
             IF (i > MN_PLANT_STATE%nvalue(jplty)) cdfnc = 1.0d0
 
-            nrbot = ncetop - nrd(jplty)
+            nrbot = ncetop - nrd(jplty) + 1 ! NRD cells, as in ET
             MN_PLANT_STATE%gmcpbb(nelm, nplant) = clai(jplty)*delone(jplty)*cdfnc/MN_PLANT_STATE%claimx(jplty)
             massbo = MN_PLANT_STATE%massb(nelm, nplant)
             MN_PLANT_STATE%massb(nelm, nplant) = MN_PLANT_STATE%gmcpbb(nelm, nplant)* &
