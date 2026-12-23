@@ -3,9 +3,10 @@
 Covers F3 (issue 3) in `docs/time_control/snow/proposal.md`. Check it with
 `check_changes_findings.py`.
 
-For packs up to 100 mm the energy-budget limiter adds a fixed amount of heat
-**per step**, so melt depends on the step length. This model and
-`timestep-snow-eb-thin-002h` differ only in `TMAX`.
+Fixed: for packs up to 100 mm, a limiter reduces the heat loss of a step, but never
+turns it into a gain. Before, it could add a fixed amount of heat **per step**, so melt
+depended on the step length. This model and `timestep-snow-eb-thin-002h` differ only in
+`TMAX`.
 
 Base model: `timestep-snow-ta-warm`.
 
@@ -22,8 +23,8 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* Snow storage at 24 h: 20.5 mm with `TMAX` = 1 h (0.5 h during melt because
-  of the snow cap), but 5.4 mm with `TMAX` = 0.02 h.
-* With F3: 21.7 and 21.0 mm.
+* Snow storage at 24 h: 21.7 mm with `TMAX` = 1 h (0.5 h during melt because
+  of the snow cap) and 21.0 mm with `TMAX` = 0.02 h.
+* Before the fix: 20.5 and 5.4 mm.
 
 The run finishes normally (exit code 0).

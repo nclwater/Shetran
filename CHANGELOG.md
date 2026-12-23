@@ -24,6 +24,7 @@ Met files:
 Snow:
 
 - no root extraction, net rain or drainage from an earlier step or element where snow or frost stops evapotranspiration
+- energy budget: the melt of packs up to 100 mm no longer depends on the length of the step
 
 Vegetation tables:
 

@@ -304,6 +304,7 @@ CONTAINS
    !> | 2026-04-07 | SvB | 4.6.1 | Pre-computed the repeated `ESAT`/`ESATA` temperature-ratio subexpression as `TEMP_RATIO`. |
    !> | 2026-04-13 | SvB | 4.6.1 | Replaced the `DLOG` double-precision-specific intrinsic with the generic `LOG`. |
    !> | 2026-12-23 | SvB | - | Fatal error 1078 if the pack is not finite, and instead of the console message for a full slug store. |
+   !> | 2026-12-23 | SvB | - | The limit of the heat loss of packs up to 100 mm cannot be a gain any more; it melted snow in every step with `TA` above `TS`. |
    !> @endhistory
    SUBROUTINE SM(IEL)
       IMPLICIT NONE
@@ -404,10 +405,10 @@ CONTAINS
          ! TOTAL HEAT FLUX FROM AIR AND SOIL TO SNOW IN TIME DTUZ (J/M^^2)
          HFT = HFC + HFR - HFE + (HFG + RN(MS))*DTUZ
 
-         ! Fix incorporated to stop excessive energy fluxes in/out
-         ! of thin snowpacks. SPA, 05/11/92.
+         ! limit the heat loss of a thin pack, so that it does not get colder than the
+         ! air; the limit is never a gain of heat
          IF ((SD(IEL) <= 100.0d0) .AND. (LTZERO(HFT))) THEN
-            HFT = (TA(MS) - TS(IEL))*(CPI*RHOS*SD(IEL))
+            HFT = MAX(HFT, MIN(TA(MS) - TS(IEL), zero)*(CPI*RHOS*SD(IEL)))
          END IF
 
          ! CALCULATE SNOWMELT USM (MM OF SNOW)

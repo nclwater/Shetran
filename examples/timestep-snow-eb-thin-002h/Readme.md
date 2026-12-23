@@ -21,7 +21,7 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* See `timestep-snow-eb-thin-1h`: snow storage at 24 h is 5.4 mm instead of
-  about 21 mm.
+* See `timestep-snow-eb-thin-1h`: snow storage at 24 h is 21.0 mm (5.4 mm before the
+  fix).
 
 The run finishes normally (exit code 0).
