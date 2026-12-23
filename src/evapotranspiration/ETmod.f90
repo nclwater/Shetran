@@ -24,10 +24,10 @@
 !> | `PSI4`, `UZALFA` | [[etsim]] | [[et]] and exported AD state |
 !>
 !> `NCTCST`, `NCTPLA`, `NCTCLA`, and `NCTVHT` are current lower-breakpoint
-!> cursors. [[frmod:inet]] initializes each enabled cursor to one; the number
-!> of rows read from the corresponding manual `ET12` record remains local to
-!> `INET`. [[utilsmod:terpo1]] advances the cursor while interpolating a ratio
-!> from `REL*`/`TIM*`, then multiplies it by the fixed `*1` reference value.
+!> cursors. [[frmod:inet]] initializes each enabled cursor to one and keeps the
+!> number of rows of each table in `NROW*`. [[utilsmod:terpo1]] advances the
+!> cursor while interpolating a ratio from `REL*`/`TIM*`, then multiplies it by
+!> the fixed `*1` reference value.
 !>
 !> @warning
 !> Private [[etchk2]] has no caller in the current source. If called, its
@@ -108,6 +108,11 @@ MODULE ETmod
    INTEGER :: NCTCLA(NVEE) !! Current lower-breakpoint cursor for canopy-LAI interpolation.
    INTEGER :: NCTVHT(NVEE) !! Current lower-breakpoint cursor for vegetation-height interpolation.
 
+   INTEGER(KIND=I_P), DIMENSION(:), ALLOCATABLE :: NROWCST !! Number of rows of the canopy-storage table by vegetation type.
+   INTEGER(KIND=I_P), DIMENSION(:), ALLOCATABLE :: NROWPLA !! Number of rows of the ground-cover table by vegetation type.
+   INTEGER(KIND=I_P), DIMENSION(:), ALLOCATABLE :: NROWCLA !! Number of rows of the canopy-LAI table by vegetation type.
+   INTEGER(KIND=I_P), DIMENSION(:), ALLOCATABLE :: NROWVHT !! Number of rows of the vegetation-height table by vegetation type.
+
    DOUBLEPRECISION, DIMENSION(:), ALLOCATABLE :: RA !! Aerodynamic resistance by vegetation type (s/m).
    DOUBLEPRECISION, DIMENSION(:), ALLOCATABLE :: RC !! Canopy resistance by vegetation type (s/m).
    DOUBLEPRECISION, DIMENSION(:), ALLOCATABLE :: RTOP !! Wind-independent `RA*U` factor by vegetation type.
@@ -138,7 +143,7 @@ MODULE ETmod
    PUBLIC :: ETSIM, BMETP, BINETP, BMETAL, BMETDATES, MEASPE, CSTCAP, RC, BAR, RA, MODE, &
              NF, CK, CB, MODECS, MODEPL, MODECL, MODEVH, NCTCST, CSTCA1, RELCST, TIMCST, &
              NCTPLA, PLAI1, RELPLA, TIMPLA, NCTCLA, CLAI1, NCTVHT, VHT1, RELVHT, TIMVHT, &
-             PS1, RCF, FET, RTOP, RELCLA, TIMCLA, del, &
+             PS1, RCF, FET, RTOP, RELCLA, TIMCLA, del, NROWCST, NROWPLA, NROWCLA, NROWVHT, &
              psi4, uzalfa, INITIALISE_ETMOD !THESE NEEDED ONLY FOR AD
 CONTAINS
 
@@ -146,8 +151,8 @@ CONTAINS
 !>
 !> [[frmod:frinit]] calls this routine after [[frmod:infr]] has established active
 !> vegetation (`NV`), meteorological (`NM`), and rainfall (`NRAIN`) counts and
-!> before [[frmod:inet]] reads the ET data. All 24 allocatables are initialized to
-!> double-precision zero after allocation.
+!> before [[frmod:inet]] reads the ET data. All 28 allocatables are initialized to
+!> zero after allocation.
 !>
 !> | Arrays | Allocated shape | Role |
 !> |:-------|:----------------|:-----|
@@ -157,6 +162,7 @@ CONTAINS
 !> | `PSI4`, `UZALFA` | `LLEE` | Current vertical-column workspace. |
 !> | `PS1`, `FET`, `RCF` | `NV x NUZTAB` | Soil-tension lookup tables. |
 !> | `REL*`, `TIM*` | `NV x NVBP` | Time-varying vegetation ratios and breakpoint times. |
+!> | `NROW*` | `NV` | Number of rows of these tables. |
 !>
 !> The larger `DEL` extent is intentional current behaviour: [[rest:metin]]
 !> writes it by meteorological-site index, while the three active counts can
@@ -229,8 +235,20 @@ CONTAINS
       CALL errstat_alloc(ios, "RELVHT", location, emsg)
       ALLOCATE (TIMVHT(NV, NVBP), STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "TIMVHT", location, emsg)
+      ALLOCATE (NROWCST(NV), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, "NROWCST", location, emsg)
+      ALLOCATE (NROWPLA(NV), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, "NROWPLA", location, emsg)
+      ALLOCATE (NROWCLA(NV), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, "NROWCLA", location, emsg)
+      ALLOCATE (NROWVHT(NV), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, "NROWVHT", location, emsg)
 
       ! -----Zero-initialise all allocatables
+      NROWCST = 0_I_P
+      NROWPLA = 0_I_P
+      NROWCLA = 0_I_P
+      NROWVHT = 0_I_P
       RA = 0.0d0
       RC = 0.0d0
       RTOP = 0.0d0

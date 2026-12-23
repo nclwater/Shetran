@@ -83,11 +83,11 @@ MODULE FRmod
                    SF, SMD, SD, TIMEUZ, TS, TIM, TMAX, TTH, UZVAL, VHT, VED, VSE, TOUTPUT, zqd
    USE OCmod, ONLY: LINKNO, OCLTL
    USE OCQDQMOD, ONLY: STRXX, STRYY
-   USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR
+   USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
    USE mod_load_filedata, ONLY: ALINTP, ALCHK, ALCHKI
 
    USE tolerance_testing, ONLY: idimje, notzero
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, LENGTH_FILEPATH, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, LENGTH_FILEPATH, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_fileopen, &
                         errstat_rewind, errstat_read, errstat_write, &
                         RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
@@ -96,7 +96,7 @@ MODULE FRmod
    USE ETmod, ONLY: BAR, BMETP, BINETP, BMETAL, BMETDATES, CSTCAP, CSTCA1, CK, CB, CLAI1, FET, &
                     MEASPE, MODE, MODECS, MODEVH, MODEPL, MODECL, NCTCLA, NCTVHT, NCTCST, NF, NCTPLA, &
                     PS1, PLAI1, RELPLA, RELCST, RA, RC, RCF, RELCLA, RELVHT, RTOP, TIMCST, TIMPLA, TIMVHT, TIMCLA, VHT1, &
-                    INITIALISE_ETMOD
+                    NROWCST, NROWPLA, NROWCLA, NROWVHT, INITIALISE_ETMOD
    USE VSmod, ONLY: VSIN, VSPTHE, NVSSOL, VSPKR, VSPETA, VSPDTH, VSPDKR, VSPDET, VSPPSI
    USE OCmod, ONLY: OCINI
    USE OCmod2, ONLY: GETHRF, SETHRF, SETQSA
@@ -4965,6 +4965,7 @@ CONTAINS
 !> | 1994-1998 | RAH | 3.4.1-4.2 | Standardised typing and revised resistance/time-varying tables. |
 !> | 2007-04-30 | SB | - | Added `DTMET2`/`DTMET3` to convert breakpoint meteorological data to regularly spaced data. |
 !> | 2026-03 | SB | 4.6 | Added date-aware meteorological input and allocatable ET tables. |
+!> | 2026-12-23 | SvB | - | Moved the four copies of the vegetation table input to [[read_vegetation_table]], which also checks the tables. |
 !> @endhistory
    SUBROUTINE INET
 
@@ -4973,7 +4974,7 @@ CONTAINS
       ! --- LOCAL VARIABLES ---
 
       ! Scalars
-      INTEGER          :: I, IEL, IIMEAS, J, JJ, JJJ, N1, N2, ios, N
+      INTEGER          :: I, IEL, IIMEAS, J, N1, N2, ios
       DOUBLE PRECISION :: DEPTH, ASUM
       CHARACTER(LEN=80):: HEAD
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
@@ -5090,23 +5091,9 @@ CONTAINS
             NCTCST(I) = 1
             CSTCA1(I) = CSTCAP(I)
 
-            !-----READ NUMBER OF VALUES IN CSTCAP VARIATION TABLE
-            !:ET11(1/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            READ (ETD, '(I7)', IOSTAT=ios, IOMSG=emsg) JJJ
-            CALL errstat_read(ios, location, emsg)
-            !:ET13(1/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(HEAD)
-
-            !-----READ TIME-VARYING CSTCAP VALUES
-            cstcap_loop: DO JJ = 1, JJJ
-               READ (ETD, *, IOSTAT=ios, IOMSG=emsg) RELCST(I, JJ), TIMCST(I, JJ)
-               CALL errstat_read(ios, location, emsg)
-               IF (BINETP) WRITE (FID_logfile, "(2G10.3)") RELCST(I, JJ), TIMCST(I, JJ)
-            END DO cstcap_loop
+            !-----READ CSTCAP VARIATION TABLE
+            !:ET11(1/4), :ET13(1/4)
+            CALL read_vegetation_table(I, 'CSTCAP', RELCST, TIMCST, NROWCST(I))
          END IF
 
          !-----CHECK MODE FOR TIME-VARYING PLAI
@@ -5117,23 +5104,9 @@ CONTAINS
             NCTPLA(I) = 1
             PLAI1(I) = PLAI(I)
 
-            !-----READ NUMBER OF VALUES IN PLAI VARIATION TABLE
-            !:ET11(2/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            READ (ETD, '(I7)', IOSTAT=ios, IOMSG=emsg) JJJ
-            CALL errstat_read(ios, location, emsg)
-            !:ET13(2/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(HEAD)
-
-            !-----READ TIME-VARYING PLAI VALUES
-            plai_loop: DO JJ = 1, JJJ
-               READ (ETD, *, IOSTAT=ios, IOMSG=emsg) RELPLA(I, JJ), TIMPLA(I, JJ)
-               CALL errstat_read(ios, location, emsg)
-               IF (BINETP) WRITE (FID_logfile, "(2G10.3)") RELPLA(I, JJ), TIMPLA(I, JJ)
-            END DO plai_loop
+            !-----READ PLAI VARIATION TABLE
+            !:ET11(2/4), :ET13(2/4)
+            CALL read_vegetation_table(I, 'PLAI', RELPLA, TIMPLA, NROWPLA(I))
          END IF
 
          !-----CHECK MODE FOR TIME-VARYING CLAI
@@ -5144,23 +5117,9 @@ CONTAINS
             NCTCLA(I) = 1
             CLAI1(I) = CLAI(I)
 
-            !-----READ NUMBER OF VALUES IN CLAI VARIATION TABLE
-            !:ET11(3/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            READ (ETD, '(I7)', IOSTAT=ios, IOMSG=emsg) JJJ
-            CALL errstat_read(ios, location, emsg)
-            !:ET13(3/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(HEAD)
-
-            !-----READ TIME-VARYING CLAI VALUES
-            clai_loop: DO JJ = 1, JJJ
-               READ (ETD, *, IOSTAT=ios, IOMSG=emsg) RELCLA(I, JJ), TIMCLA(I, JJ)
-               CALL errstat_read(ios, location, emsg)
-               IF (BINETP) WRITE (FID_logfile, "(2G10.3)") RELCLA(I, JJ), TIMCLA(I, JJ)
-            END DO clai_loop
+            !-----READ CLAI VARIATION TABLE
+            !:ET11(3/4), :ET13(3/4)
+            CALL read_vegetation_table(I, 'CLAI', RELCLA, TIMCLA, NROWCLA(I))
          END IF
 
          !-----CHECK MODE FOR TIME-VARYING VHT
@@ -5171,23 +5130,9 @@ CONTAINS
             NCTVHT(I) = 1
             VHT1(I) = VHT(I)
 
-            !-----READ NUMBER OF VALUES IN VHT VARIATION TABLE
-            !:ET11(4/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            READ (ETD, '(I7)', IOSTAT=ios, IOMSG=emsg) JJJ
-            CALL errstat_read(ios, location, emsg)
-            !:ET13(4/4)
-            READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
-            CALL errstat_read(ios, location, emsg)
-            IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(HEAD)
-
-            !-----READ TIME-VARYING VHT VALUES
-            vht_loop: DO JJ = 1, JJJ
-               READ (ETD, *, IOSTAT=ios, IOMSG=emsg) RELVHT(I, JJ), TIMVHT(I, JJ)
-               CALL errstat_read(ios, location, emsg)
-               IF (BINETP) WRITE (FID_logfile, "(2G10.3)") RELVHT(I, JJ), TIMVHT(I, JJ)
-            END DO vht_loop
+            !-----READ VHT VARIATION TABLE
+            !:ET11(4/4), :ET13(4/4)
+            CALL read_vegetation_table(I, 'VHT', RELVHT, TIMVHT, NROWVHT(I))
          END IF
 
          !    END OF READING TIME-VARYING PARAMETERS
@@ -5257,6 +5202,81 @@ CONTAINS
       END IF
 
    END SUBROUTINE INET
+
+!> @brief Reads the table of a time-varying vegetation parameter and checks it.
+!>
+!> The table (records `ET11` to `ET14`) gives values relative to the constant
+!> parameter at times in days since the start of the run. [[utilsmod:terpo1]]
+!> interpolates in it. The run stops with error 1075 if the times do not increase,
+!> or if the table does not cover the whole run. The run window is known, because
+!> [[infr]] is called before [[inet]].
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | Initial version, from four copies in [[inet]]; added the checks. |
+!> @endhistory
+   SUBROUTINE read_vegetation_table(veg_type, parameter_name, rel_values, times, n_rows)
+
+      ! Arguments
+      INTEGER, INTENT(IN)            :: veg_type !! Number of the vegetation type; first index of the tables.
+      CHARACTER(LEN=*), INTENT(IN)   :: parameter_name !! Name of the parameter for messages.
+      REAL(KIND=R8P), INTENT(INOUT)  :: rel_values(:, :) !! Relative values by vegetation type and row.
+      REAL(KIND=R8P), INTENT(INOUT)  :: times(:, :) !! Times by vegetation type and row (days).
+      INTEGER(KIND=I_P), INTENT(OUT) :: n_rows !! Number of rows of the table.
+
+      ! Locals
+      INTEGER(KIND=I_P)          :: i !! Row of the table.
+      INTEGER                    :: ios !! `IOSTAT=` of a read.
+      REAL(KIND=R8P)             :: run_length !! Length of the run (days).
+      REAL(KIND=R8P)             :: tolerance !! `TIME_TOLERANCE` in days.
+      CHARACTER(LEN=80)          :: heading !! Heading of an input record.
+      CHARACTER(LEN=64)          :: table_name !! Name of the table for messages.
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
+      CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` text from a failed `READ`.
+      CHARACTER(LEN=*), PARAMETER :: location = 'FRmod:read_vegetation_table' !! Location string for read-error reports.
+
+      !----------------------------------------------------------------------*
+
+      WRITE (table_name, '(3A,I0)') 'Table of ', parameter_name, ' (ET11 to ET14) of vegetation type ', veg_type
+
+      ! :ET11 - number of rows
+      READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) heading
+      CALL errstat_read(ios, location, emsg)
+      READ (ETD, '(I7)', IOSTAT=ios, IOMSG=emsg) n_rows
+      CALL errstat_read(ios, location, emsg)
+
+      ! :ET13 - rows
+      READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) heading
+      CALL errstat_read(ios, location, emsg)
+      IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(heading)
+
+      IF (n_rows < 1) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(table_name)//' has no rows.')
+
+      DO i = 1, n_rows
+         READ (ETD, *, IOSTAT=ios, IOMSG=emsg) rel_values(veg_type, i), times(veg_type, i)
+         CALL errstat_read(ios, location, emsg)
+         IF (BINETP) WRITE (FID_logfile, "(2G10.3)") rel_values(veg_type, i), times(veg_type, i)
+      END DO
+
+      ! check the times
+      DO i = 2, n_rows
+         IF (times(veg_type, i) <= times(veg_type, i - 1)) THEN
+            WRITE (message, '(2A,I0,A,F0.3,A,F0.3,A)') TRIM(table_name), ': the times must increase, but row ', i, &
+               ' is at ', times(veg_type, i), ' d, after a row at ', times(veg_type, i - 1), ' d.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+         END IF
+      END DO
+
+      run_length = (TTH - TIH)/24.0_R8P
+      tolerance = TIME_TOLERANCE/24.0_R8P
+      IF (times(veg_type, 1) > tolerance .OR. times(veg_type, n_rows) < run_length - tolerance) THEN
+         WRITE (message, '(2A,F0.3,A,F0.3,A,F0.3,A)') TRIM(table_name), ' covers day ', times(veg_type, 1), &
+            ' to ', times(veg_type, n_rows), ', but the run needs day 0 to ', run_length, '.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+      END IF
+
+   END SUBROUTINE read_vegetation_table
 
 !> @brief Reads global frame data shared by multiple components.
 !>

@@ -19,6 +19,7 @@
 !> | 2026-05-10 | SvB | | Replaced the interactive pause-and-stop in [[hour_from_date]] with `ERROR STOP`, so an invalid date halts non-interactively. |
 !> | 2026-09-07 | SvB | | Routed every `READ` in [[finput]], [[hinput]], [[areadi]], and [[areadr]] through [[mod_error:errstat_read]], reporting `IOSTAT`/`IOMSG`; the breakpoint readers now distinguish a genuine read error from an expected end of file. |
 !> | 2026-12-23 | SvB | | Added `TIME_TOLERANCE`; in [[finput]] and [[hinput]] a series that reaches the end of the run also covers the overshoot of the last step. |
+!> | 2026-12-23 | SvB | | [[terpo1]] looks for the table interval row by row and stays within the table. |
 !> @endhistory
 MODULE utilsmod
    USE SGLOBAL
@@ -692,6 +693,7 @@ CONTAINS
    !> | `YINIT` | Initial or reference parameter values. |
    !> | `TCURR` | Current simulation time, in hours. |
    !> | `TTAB` | Tabulated times, in days. |
+   !> | `NROW` | Number of rows of the table for each parameter. |
    !> | `NCT` | Current table-position counter for each parameter. |
    !> | `NPAR` | Size of the parameter array. |
    !> | `I` | Parameter-array position being updated. |
@@ -714,10 +716,11 @@ CONTAINS
    !> YCURR_I = Y_{rel}\,YINIT_I.
    !> \]
    !>
-   !> @note `NCT(I)` may jump by more than one interval because `ITERP` is computed
-   !> with integer division of the time offset by the current interval length. The
-   !> caller must provide increasing `TTAB` values and enough table entries for the
-   !> updated `NCT(I)+1`; no bounds or zero-interval checks are made here.
+   !> After the last row, the value of the last row holds.
+   !>
+   !> @note `NCT(I)` only moves forward, row by row, so the intervals may have
+   !> different lengths. The caller must provide increasing `TTAB` values; this is
+   !> not checked here.
    !> @endnote
    !>
    !> @history
@@ -726,8 +729,9 @@ CONTAINS
    !> | 1994-10-05 | RAH | 3.4.1 | Removed `IMPLICIT INTEGER*2`. |
    !> | 1997-05-16 | RAH | 4.1 | Added explicit typing; made `*TAB` assumed-size arrays; removed redundant `ITAB` argument. |
    !> | 2026-04-13 | SvB | | Made the routine `PURE`; gave `NCT` and `YCURR` explicit `INOUT` intent (they were previously declared with no intent attribute, an implicit F77-style dummy) to formalise that both are read and updated. |
+   !> | 2026-12-23 | SvB | | Added `NROW`. The interval is searched row by row; before, the length of the current interval gave the size of the jump, which left tables with uneven intervals. |
    !> @endhistory
-   PURE SUBROUTINE TERPO1(YCURR, TCURR, YTAB, TTAB, NCT, YINIT, NPAR, I)
+   PURE SUBROUTINE TERPO1(YCURR, TCURR, YTAB, TTAB, NROW, NCT, YINIT, NPAR, I)
       !----------------------------------------------------------------------*
       !
       !     SERVICE SUBROUTINE TO INTERPOLATE VALUES FOR ONE-DIMENSIONAL
@@ -743,6 +747,7 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN) :: TCURR         !! Current simulation time, in hours.
       DOUBLE PRECISION, INTENT(IN) :: YTAB(NPAR, *)  !! Tabulated relative values of the parameter.
       DOUBLE PRECISION, INTENT(IN) :: TTAB(NPAR, *)  !! Tabulated times, in days.
+      INTEGER, INTENT(IN) :: NROW(NPAR)              !! Number of rows of the table for each parameter.
       DOUBLE PRECISION, INTENT(IN) :: YINIT(NPAR)    !! Initial or reference parameter values.
 
       ! Input/Output arguments
@@ -751,24 +756,30 @@ CONTAINS
       DOUBLE PRECISION, INTENT(INOUT) :: YCURR(NPAR) !! Current parameter array to update.
 
       ! Locals, etc
-      INTEGER :: ITERP, NCTERP
+      INTEGER :: NCTERP
       DOUBLE PRECISION :: DIFFA, DIFFB, DIFFC, YREL
 
       !----------------------------------------------------------------------*
 
       NCTERP = NCT(I)
 
-      ! Calculate interval jump (time is in hours, TTAB is in days)
-      ITERP = INT((TCURR/24.0D0 - TTAB(I, NCTERP))/ &
-                  (TTAB(I, NCTERP + 1) - TTAB(I, NCTERP)))
-      NCTERP = NCTERP + ITERP
+      ! Look for the interval (time is in hours, TTAB is in days)
+      search_loop: DO WHILE (NCTERP < NROW(I) - 1)
+         IF (TCURR/24.0D0 < TTAB(I, NCTERP + 1)) EXIT search_loop
+         NCTERP = NCTERP + 1
+      END DO search_loop
 
-      ! Interpolate
-      DIFFA = YTAB(I, NCTERP + 1) - YTAB(I, NCTERP)
-      DIFFB = (TTAB(I, NCTERP + 1) - TTAB(I, NCTERP))*24.0D0
-      DIFFC = TCURR - TTAB(I, NCTERP)*24.0D0
+      IF (TCURR/24.0D0 >= TTAB(I, NROW(I)) .OR. NCTERP >= NROW(I)) THEN
+         ! after the last row, or only one row
+         YREL = YTAB(I, NROW(I))
+      ELSE
+         ! Interpolate
+         DIFFA = YTAB(I, NCTERP + 1) - YTAB(I, NCTERP)
+         DIFFB = (TTAB(I, NCTERP + 1) - TTAB(I, NCTERP))*24.0D0
+         DIFFC = TCURR - TTAB(I, NCTERP)*24.0D0
 
-      YREL = YTAB(I, NCTERP) + DIFFC*DIFFA/DIFFB
+         YREL = YTAB(I, NCTERP) + DIFFC*DIFFA/DIFFB
+      END IF
       YCURR(I) = YREL*YINIT(I)
 
       NCT(I) = NCTERP

@@ -61,6 +61,7 @@ list_long_running = [
     # "change-met-vegetation",
     # "change-sy-boundary",
     # "change-sy-boundary-zero",
+    # "change-veg-end-early",
     # "change-zq-above-table",
     # "change-zq-derivative",
     # "change-zq-interpolation",
@@ -117,6 +118,7 @@ list_medium_runtime = [
     # "change-met-vegetation",
     # "change-sy-boundary",
     # "change-sy-boundary-zero",
+    # "change-veg-end-early",
     # "change-zq-above-table",
     # "change-zq-derivative",
     # "change-zq-interpolation",
@@ -174,6 +176,7 @@ list_short_runtime = [
     "change-met-vegetation",
     "change-sy-boundary",
     "change-sy-boundary-zero",
+    "change-veg-end-early",
     "change-zq-above-table",
     "change-zq-derivative",
     "change-zq-interpolation",
@@ -209,6 +212,8 @@ expected_exit_codes = {
     "change-met-bad-record": 1,
     # fatal error 1075, the rain series ends before the run
     "change-met-end-early": 1,
+    # fatal error 1075, the vegetation tables end before the run
+    "change-veg-end-early": 1,
     # fatal error 4820, blank line at the end of a dated met file
     "change-met-blank-line": 1,
 }

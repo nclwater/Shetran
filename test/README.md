@@ -123,15 +123,20 @@ are required.
 Status: implemented.
 
 `input_series.unit` covers `FINPUT` and `HINPUT` in `src/util/utilsmod.f90`,
-which read the boundary series. The suite asserts:
+which read the boundary series, and `TERPO1`, which interpolates in the
+vegetation tables. The suite asserts:
 
 - the average flux over a step within one record, over parts of two, and over
   several records;
 - the head interpolated to the middle of the step;
 - a series that ends with the run: its last value holds in the overshoot of the
   last step, and the file is not read again, also if the end of the run is
-  rounded; and
-- a series that ends before the run is reported to the caller.
+  rounded;
+- a series that ends before the run is reported to the caller;
+- interpolation in a table with uneven intervals, also if one step passes several
+  rows; and
+- the last value of a table holds after its last row, also in a table with one
+  row.
 
 The series are written to scratch files, so no input files are required.
 
