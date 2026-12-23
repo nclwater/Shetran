@@ -56,6 +56,8 @@ list_long_running = [
     # "change-met-bad-record-ref",
     # "change-met-blank-line",
     # "change-met-date-gap",
+    # "change-met-end-early",
+    # "change-met-end-exact",
     # "change-met-vegetation",
     # "change-sy-boundary",
     # "change-sy-boundary-zero",
@@ -110,6 +112,8 @@ list_medium_runtime = [
     # "change-met-bad-record-ref",
     # "change-met-blank-line",
     # "change-met-date-gap",
+    # "change-met-end-early",
+    # "change-met-end-exact",
     # "change-met-vegetation",
     # "change-sy-boundary",
     # "change-sy-boundary-zero",
@@ -165,6 +169,8 @@ list_short_runtime = [
     "change-met-bad-record-ref",
     "change-met-blank-line",
     "change-met-date-gap",
+    "change-met-end-early",
+    "change-met-end-exact",
     "change-met-vegetation",
     "change-sy-boundary",
     "change-sy-boundary-zero",
@@ -199,6 +205,10 @@ expected_exit_codes = {
     # segmentation fault in FRINIT (signal 11; subprocess returns the negative
     # signal number on Linux/macOS)
     "timestep-snow-hotstart-transit": -11,
+    # fatal error 24, unreadable record in the MED file
+    "change-met-bad-record": 1,
+    # fatal error 1075, the rain series ends before the run
+    "change-met-end-early": 1,
     # fatal error 4820, blank line at the end of a dated met file
     "change-met-blank-line": 1,
 }

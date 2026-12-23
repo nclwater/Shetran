@@ -102,7 +102,7 @@ MODULE VSmod
 
    USE tolerance_testing, ONLY: dimje, ltzero, gtzero, gezero, iszero, notzero, &
                                 isone, notone, eqmarker
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
 
@@ -3166,6 +3166,7 @@ CONTAINS
 
       ! Locals
       INTEGER :: I, II, III, NDUM
+      REAL(KIND=R8P) :: run_end !! End of the run, in model hours.
 
       ! Modernization Fix: Resurrected the saved state variables from the comments!
       ! These must be SAVED to track time-series interpolation across timesteps.
@@ -3192,9 +3193,11 @@ CONTAINS
 
       !----------------------------------------------------------------------*
 
+      run_end = TTH - TIH
+
       ! wells
       IF (NVSWL > 0) THEN
-         CALL FINPUT(WLD, TIH, UZNOW, UZNEXT, WLLAST, WLTIME, RWELIN, NVSWL, WLNOW)
+         CALL FINPUT(WLD, TIH, UZNOW, UZNEXT, run_end, WLLAST, WLTIME, RWELIN, NVSWL, WLNOW)
 
          IF (EQMARKER(WLTIME)) THEN
             CALL RAISE_ERROR(ERRLVL_fatal, 1042, FID_logfile, 0, 0, 'End of well abstraction file (WLD)')
@@ -3203,7 +3206,7 @@ CONTAINS
 
       ! lateral flow boundary condition
       IF (NVSLF > 0) THEN
-         CALL FINPUT(LFB, TIH, UZNOW, UZNEXT, RLFLST, RLFTIM, RLFPRV, NVSLFT, RLFDUM)
+         CALL FINPUT(LFB, TIH, UZNOW, UZNEXT, run_end, RLFLST, RLFTIM, RLFPRV, NVSLFT, RLFDUM)
 
          IF (EQMARKER(RLFTIM)) THEN
             CALL RAISE_ERROR(ERRLVL_fatal, 1043, FID_logfile, 0, 0, 'End of lateral flow boundary condition file (LFB)')
@@ -3223,7 +3226,7 @@ CONTAINS
 
       ! lateral head boundary condition
       IF (NVSLH > 0) THEN
-         CALL HINPUT(LHB, TIH, UZNOW, UZNEXT, RLHLST, RLHTIM, RLHPRV, &
+         CALL HINPUT(LHB, TIH, UZNOW, UZNEXT, run_end, RLHLST, RLHTIM, RLHPRV, &
                      RLHNXT, NVSLHT, RLHDUM)
 
          IF (EQMARKER(RLHTIM)) THEN
@@ -3244,7 +3247,7 @@ CONTAINS
 
       ! lateral head gradient boundary condition
       IF (NVSLG > 0) THEN
-         CALL HINPUT(LGB, TIH, UZNOW, UZNEXT, RLGLST, RLGTIM, RLGPRV, &
+         CALL HINPUT(LGB, TIH, UZNOW, UZNEXT, run_end, RLGLST, RLGTIM, RLGPRV, &
                      RLGNXT, NVSLGT, RLGDUM)
 
          IF (EQMARKER(RLGTIM)) THEN
@@ -3265,7 +3268,7 @@ CONTAINS
 
       ! column base flow boundary condition
       IF (NVSBF > 0) THEN
-         CALL FINPUT(BFB, TIH, UZNOW, UZNEXT, RBFLST, RBFTIM, RBFPRV, &
+         CALL FINPUT(BFB, TIH, UZNOW, UZNEXT, run_end, RBFLST, RBFTIM, RBFPRV, &
                      NVSBF, RBFNOW)
 
          IF (EQMARKER(RBFTIM)) THEN
@@ -3275,7 +3278,7 @@ CONTAINS
 
       ! column base head boundary condition
       IF (NVSBH > 0) THEN
-         CALL HINPUT(BHB, TIH, UZNOW, UZNEXT, RBHLST, RBHTIM, RBHPRV, &
+         CALL HINPUT(BHB, TIH, UZNOW, UZNEXT, run_end, RBHLST, RBHTIM, RBHPRV, &
                      RBHNXT, NVSBH, RBHNOW)
 
          IF (EQMARKER(RBHTIM)) THEN

@@ -235,6 +235,14 @@ def check_hotstart_ocflag() -> tuple[str, str]:
     return NOT_REPRODUCED, details
 
 
+def _fatal_error(model: str, code: int) -> float | None:
+    """Simulation time of the fatal error `code` in the PRI file, if any."""
+
+    m = re.search(rf"FATAL ERROR {code:04d} at time =\s*([\d.]+) hours",
+                  _pri_text(model))
+    return float(m.group(1)) if m else None
+
+
 def _capped_steps(model: str) -> tuple[int, int]:
     times = _step_times(model)
     steps = [b - a for a, b in zip(times[:-1], times[1:])]

@@ -3,8 +3,9 @@
 Covers 1.4 in `docs/code_analysis/analysis_rest.md`. Check it with
 `check_changes_findings.py`.
 
-The undated MED reader only tests for the end of the file. A record with a
-read error is accepted, and the following records are read out of step.
+Fixed: an unreadable record is a fatal error. Before, the undated MED reader
+only tested for the end of the file. A record with a read error was accepted, and
+the following records were read out of step.
 
 Base model: `Slapton-1D-1year-nitrate`.
 
@@ -21,9 +22,8 @@ Base model: `Slapton-1D-1year-nitrate`.
 
 ## Expected signature
 
-* The run ends normally. Precipitation 118.1 mm (96.0 mm in
+* The run stops with fatal error 0024 when it reads record 12, at 264 h.
+* Before the fix, the run ended normally. Precipitation was 118.1 mm (96.0 mm in
   `change-met-bad-record-ref`) and transpiration 762.9 mm (44.8 mm).
-* The fix is a fatal input error. When it is in place, the expected exit code
-  in `_methods/settings.py` must change to 1.
 
-The run finishes normally (exit code 0).
+The run stops with an error (exit code 1).

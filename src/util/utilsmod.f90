@@ -18,12 +18,13 @@
 !> | 2026-04-13 | SvB | | Removed the remaining labelled `DO` loops and modernised [[invertmat]]; made [[dcopy]], the date/leap-year helper functions, [[jematmul_mm]], [[jematmul_vm]], [[terpo1]], [[invertmat]], [[lubksb]], and [[ludcmp]] `PURE`; fixed [[dcopy]]'s `n<-0` typo to `n<=0` and its `dy` argument's intent from `OUT` to `INOUT`. |
 !> | 2026-05-10 | SvB | | Replaced the interactive pause-and-stop in [[hour_from_date]] with `ERROR STOP`, so an invalid date halts non-interactively. |
 !> | 2026-09-07 | SvB | | Routed every `READ` in [[finput]], [[hinput]], [[areadi]], and [[areadr]] through [[mod_error:errstat_read]], reporting `IOSTAT`/`IOMSG`; the breakpoint readers now distinguish a genuine read error from an expected end of file. |
+!> | 2026-12-23 | SvB | | Added `TIME_TOLERANCE`; in [[finput]] and [[hinput]] a series that reaches the end of the run also covers the overshoot of the last step. |
 !> @endhistory
 MODULE utilsmod
    USE SGLOBAL
    USE tolerance_testing, ONLY: iszero, iszero_a, i_iszero_a2, notzero
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, FID_logfile, ERR_STOP, errstat_read
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, R8P
    USE AL_G, ONLY: NGDBGN, NX, NY, ICMXY, ICMREF
    USE AL_C, ONLY: icmbk
    IMPLICIT NONE
@@ -31,9 +32,14 @@ MODULE utilsmod
    DOUBLEPRECISION, PARAMETER :: eps = 1.0d-15 !! Singularity/zero tolerance used by matrix inversion.
    CHARACTER(128)             :: msg         !! Error-message buffer passed to `ERROR`.
 
+   !> Tolerance for comparing input times with each other and with the run window (h).
+   !> Times from [[hour_from_date]] are not exact (up to 4E-11 h), and the finest
+   !> resolution of a time stamp is one minute (0.0167 h).
+   REAL(KIND=R8P), PARAMETER :: TIME_TOLERANCE = 0.01_R8P
+
    PRIVATE
    PUBLIC :: TRIDAG, DCOPY, HOUR_FROM_DATE, TERPO1, FINPUT, HINPUT, AREADI, AREADR, &
-             JEMATMUL_VM, JEMATMUL_MM, INVERTMAT, DATE_FROM_HOUR, RAN2 !OPEN_FILE !GET_START_END_IMPACT
+             JEMATMUL_VM, JEMATMUL_MM, INVERTMAT, DATE_FROM_HOUR, RAN2, TIME_TOLERANCE !OPEN_FILE !GET_START_END_IMPACT
 CONTAINS
 
    !> Copies a double-precision vector into another vector.
@@ -113,6 +119,7 @@ CONTAINS
    !> | `TIH` | input | Simulation start time since the reference date, in hours. |
    !> | `SIMNOW` | input | Start time of the current simulation timestep, in model hours. |
    !> | `SIMSTP` | input | Current simulation timestep length, in hours. |
+   !> | `RUNEND` | input | End of the run, in model hours. |
    !> | `INLAST` | input/output | Last breakpoint time read, relative to `TIH`. |
    !> | `INTIME` | input/output | Current breakpoint time up to which `FNEXT` is valid. |
    !> | `FNEXT` | input/output | Current flux vector valid up to `INTIME`; overwritten by newly read interval values. |
@@ -131,8 +138,13 @@ CONTAINS
    !>
    !> where each \(\Delta t_m\) is the overlap between the current simulation
    !> timestep and one breakpoint interval. Input dates are converted with
-   !> [[hour_from_date]] and shifted by `TIH`. If end-of-file is reached before a
-   !> complete timestep average can be formed, `INTIME` is set to `MARKER999`.
+   !> [[hour_from_date]] and shifted by `TIH`.
+   !>
+   !> The last step of a run ends after `RUNEND`. If the file ends and its last
+   !> record reaches `RUNEND` within `TIME_TOLERANCE`, this record also applies to
+   !> the rest of the step, and `INTIME` is set to `HUGE` so that the file is not
+   !> read again. If the file ends earlier, `INTIME` is set to `MARKER999`, and the
+   !> caller has to stop the run.
    !>
    !> @note A newly read record value is applied over `(INLAST, INTIME]`, where
    !> `INTIME` is the record time just read. The caller is expected to maintain
@@ -143,8 +155,9 @@ CONTAINS
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-04-03 | SvB | Replaced the `GOTO`-driven read loop and implied-`DO` slicing with a named `DO`/`EXIT` loop, `IOSTAT`-based end-of-file detection, and array-slice assignment. |
+   !> | 2026-12-23 | SvB | Added `RUNEND`: a series that reaches the end of the run also covers the overshoot of the last step. Records are read into a local array, so that a failed read cannot change `FNEXT`. |
    !> @endhistory
-   SUBROUTINE FINPUT(IIN, TIH, SIMNOW, SIMSTP, INLAST, INTIME, &
+   SUBROUTINE FINPUT(IIN, TIH, SIMNOW, SIMSTP, RUNEND, INLAST, INTIME, &
                      FNEXT, NINP, ARRAY)
       !----------------------------------------------------------------------
       !
@@ -160,6 +173,7 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN)    :: TIH    !! Simulation start time since the reference date, in hours.
       DOUBLE PRECISION, INTENT(IN)    :: SIMNOW !! Start time of the current simulation timestep, in model hours.
       DOUBLE PRECISION, INTENT(IN)    :: SIMSTP !! Current simulation timestep length, in hours.
+      REAL(KIND=R8P), INTENT(IN)      :: RUNEND !! End of the run, in model hours.
       DOUBLE PRECISION, INTENT(INOUT) :: INLAST !! Last breakpoint time read, relative to `TIH`.
       DOUBLE PRECISION, INTENT(INOUT) :: INTIME !! Current breakpoint time up to which `FNEXT` is valid.
       DOUBLE PRECISION, INTENT(INOUT) :: FNEXT(NINP) !! Flux vector valid up to `INTIME`; overwritten by new records.
@@ -168,6 +182,7 @@ CONTAINS
       ! Local Variables
       INTEGER                         :: TIME(5), read_stat
       DOUBLE PRECISION                :: SIMEND
+      REAL(KIND=R8P)                  :: record(NINP) !! Values of the record being read.
       CHARACTER(LEN=LENGTH_LINE)      :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER     :: location = 'utilsmod:FINPUT' !! Location string for read-error reports.
 
@@ -191,17 +206,26 @@ CONTAINS
       read_loop: DO
 
          ! 1. Replaced implied DO loops with slicing and END=9999 with IOSTAT
-         READ (IIN, *, IOSTAT=read_stat, IOMSG=emsg) TIME(1:5), FNEXT(1:NINP)
+         READ (IIN, *, IOSTAT=read_stat, IOMSG=emsg) TIME(1:5), record(1:NINP)
 
-         ! FATAL ERROR - END OF FILE REACHED - SET INTIME TO INDICATE ERROR
          IF (read_stat < 0) THEN
-            INTIME = MARKER999
-            RETURN
+            IF (INTIME < RUNEND - TIME_TOLERANCE) THEN
+               ! the run needs more data: the caller has to stop it
+               INTIME = MARKER999
+               RETURN
+            END IF
+
+            ! overshoot of the last step: the last record applies from now on
+            ARRAY(1:NINP) = ARRAY(1:NINP) + ((SIMEND - INTIME)*FNEXT(1:NINP))
+            INLAST = INTIME
+            INTIME = HUGE(INTIME)
+            EXIT read_loop
          END IF
 
          ! a positive status is a genuine read error, not an expected end of file
          CALL errstat_read(read_stat, location, emsg)
 
+         FNEXT(1:NINP) = record(1:NINP)
          INLAST = INTIME
          INTIME = HOUR_FROM_DATE(TIME(1), TIME(2), TIME(3), TIME(4), TIME(5)) - TIH
 
@@ -244,6 +268,7 @@ CONTAINS
    !> | `TIH` | input | Simulation start time since the reference date, in hours. |
    !> | `SIMNOW` | input | Start time of the current simulation timestep, in model hours. |
    !> | `SIMSTP` | input | Current simulation timestep length, in hours. |
+   !> | `RUNEND` | input | End of the run, in model hours. |
    !> | `INLAST` | input/output | Previous breakpoint time, relative to `TIH`. |
    !> | `INTIME` | input/output | Next breakpoint time, relative to `TIH`. |
    !> | `HLAST` | input/output | Head vector read at `INLAST`. |
@@ -262,8 +287,13 @@ CONTAINS
    !>
    !> The routine then continues reading records until the current timestep end is
    !> covered. Input dates are converted with [[hour_from_date]] and shifted by
-   !> `TIH`. If end-of-file is reached unexpectedly, `INTIME` is set to
-   !> `marker999`.
+   !> `TIH`.
+   !>
+   !> The last step of a run ends after `RUNEND`. If the file ends and its last
+   !> record reaches `RUNEND` within `TIME_TOLERANCE`, the head stays at the value
+   !> of this record, and `INTIME` is set to `HUGE` so that the file is not read
+   !> again. If the file ends earlier, `INTIME` is set to `marker999`, and the
+   !> caller has to stop the run.
    !>
    !> @note The interpolation assignment is made only when
    !> `INLAST < SIMMID <= INTIME`. The caller must carry `HLAST`, `HNEXT`,
@@ -275,8 +305,9 @@ CONTAINS
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-04-06 | SvB | Replaced the `GOTO`-driven read loop with a named `DO`/`EXIT` loop and `IOSTAT`-based end-of-file detection, and the implied-`DO` interpolation loop with array-slice assignment. |
+   !> | 2026-12-23 | SvB | Added `RUNEND`: a series that reaches the end of the run also covers the overshoot of the last step. Records are read into a local array, so that a failed read cannot change `HNEXT`. |
    !> @endhistory
-   SUBROUTINE HINPUT(IIN, TIH, SIMNOW, SIMSTP, INLAST, INTIME, HLAST, HNEXT, NINP, ARRAY)
+   SUBROUTINE HINPUT(IIN, TIH, SIMNOW, SIMSTP, RUNEND, INLAST, INTIME, HLAST, HNEXT, NINP, ARRAY)
       !----------------------------------------------------------------------
       !
       ! GENERAL SUBROUTINE TO READ IN BREAKPOINT TIME-SERIES OF HEAD DATA.
@@ -292,6 +323,7 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN)    :: TIH    !! Simulation start time since the reference date, in hours.
       DOUBLE PRECISION, INTENT(IN)    :: SIMNOW !! Start time of the current simulation timestep, in model hours.
       DOUBLE PRECISION, INTENT(IN)    :: SIMSTP !! Current simulation timestep length, in hours.
+      REAL(KIND=R8P), INTENT(IN)      :: RUNEND !! End of the run, in model hours.
       DOUBLE PRECISION, INTENT(INOUT) :: INLAST !! Previous breakpoint time, relative to `TIH`.
       DOUBLE PRECISION, INTENT(INOUT) :: INTIME !! Next breakpoint time, relative to `TIH`.
       DOUBLE PRECISION, INTENT(INOUT) :: HLAST(NINP) !! Head vector read at `INLAST`.
@@ -301,6 +333,7 @@ CONTAINS
       ! Locals
       INTEGER          :: TIME(5), ios
       DOUBLE PRECISION :: SIMEND, SIMMID
+      REAL(KIND=R8P)   :: record(NINP) !! Values of the record being read.
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER :: location = 'utilsmod:HINPUT' !! Location string for read-error reports.
 
@@ -325,17 +358,25 @@ CONTAINS
             HLAST(1:NINP) = HNEXT(1:NINP)
 
             ! Read using IOSTAT to gracefully catch End-of-File
-            READ (IIN, *, IOSTAT=ios, IOMSG=emsg) TIME(1:5), HNEXT(1:NINP)
+            READ (IIN, *, IOSTAT=ios, IOMSG=emsg) TIME(1:5), record(1:NINP)
 
             IF (ios < 0) THEN
-               ! End of file reached
-               INTIME = marker999
-               EXIT time_loop
+               IF (INTIME < RUNEND - TIME_TOLERANCE) THEN
+                  ! the run needs more data: the caller has to stop it
+                  INTIME = marker999
+                  EXIT time_loop
+               END IF
+
+               ! overshoot of the last step: the head stays at the last value
+               INLAST = INTIME
+               INTIME = HUGE(INTIME)
+               CYCLE time_loop
             END IF
 
             ! a positive status is a genuine read error, not an expected end of file
             CALL errstat_read(ios, location, emsg)
 
+            HNEXT(1:NINP) = record(1:NINP)
             INLAST = INTIME
             INTIME = HOUR_FROM_DATE(TIME(1), TIME(2), TIME(3), TIME(4), TIME(5)) - TIH
 

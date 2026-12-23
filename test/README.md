@@ -1,8 +1,9 @@
 # Unit tests
 
-Two independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
-the visualisation parser tests, and the open-channel row-width test
-described under *OC row width* below.
+Three independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
+the visualisation parser tests, the open-channel row-width test described under
+*OC row width* below, and the tests of the input series described under
+*Input series*.
 
 # Visualisation parser tests
 
@@ -81,6 +82,7 @@ ctest --test-dir build --output-on-failure
 ctest --test-dir build -R '^visualisation_read\.unit$' --output-on-failure
 ctest --test-dir build -R '^visualisation_read\.examples$' --output-on-failure
 ctest --test-dir build -R '^oc_row_width\.unit$' --output-on-failure
+ctest --test-dir build -R '^input_series\.unit$' --output-on-failure
 ```
 
 On Windows with Intel Fortran:
@@ -115,6 +117,23 @@ The suite asserts:
 The module under test depends on nothing else, so the executable links only
 that file and the shared assertion support; no model state or input files
 are required.
+
+# Input series
+
+Status: implemented.
+
+`input_series.unit` covers `FINPUT` and `HINPUT` in `src/util/utilsmod.f90`,
+which read the boundary series. The suite asserts:
+
+- the average flux over a step within one record, over parts of two, and over
+  several records;
+- the head interpolated to the middle of the step;
+- a series that ends with the run: its last value holds in the overshoot of the
+  last step, and the file is not read again, also if the end of the run is
+  rounded; and
+- a series that ends before the run is reported to the caller.
+
+The series are written to scratch files, so no input files are required.
 
 # Shared assertion support
 

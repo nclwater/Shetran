@@ -103,6 +103,47 @@ set_tests_properties(oc_row_width.unit PROPERTIES
     LABELS "oc;unit"
 )
 
+# The readers of boundary series and the interpolation in time tables live in
+# utilsmod, which needs the state modules AL_C and AL_G for its other routines.
+set(INPUT_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_input_series")
+file(MAKE_DIRECTORY "${INPUT_SERIES_TEST_MODULE_DIR}")
+
+add_executable(input_series_tests
+    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/tolerance_testing.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/state/AL_G.F90"
+    "${CMAKE_SOURCE_DIR}/src/core/state/AL_C.F90"
+    "${CMAKE_SOURCE_DIR}/src/util/utilsmod.f90"
+    ${SHETRAN_TEST_SUPPORT_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/input_series/test_input_series.f90"
+)
+
+target_link_libraries(input_series_tests PRIVATE
+    fortran_stdlib::fortran_stdlib_strings
+)
+
+set_target_properties(input_series_tests PROPERTIES
+    Fortran_MODULE_DIRECTORY "${INPUT_SERIES_TEST_MODULE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+
+target_include_directories(input_series_tests PRIVATE
+    "${INPUT_SERIES_TEST_MODULE_DIR}"
+)
+
+apply_shetran_fortran_options(input_series_tests)
+
+add_test(
+    NAME input_series.unit
+    COMMAND $<TARGET_FILE:input_series_tests>
+)
+set_tests_properties(input_series.unit PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    LABELS "input;unit"
+)
+
 file(GLOB VISUALISATION_PLAN_SOURCES
     LIST_DIRECTORIES FALSE
     "${CMAKE_SOURCE_DIR}/examples/*/model/*visualisation_plan*.txt"

@@ -25,7 +25,8 @@ import subprocess
 from _methods import compute as compute
 from _methods import settings as settings
 from check_timestep_findings import (MissingOutput, NOT_REPRODUCED, NOT_RUN,
-                                     PRECONDITION, REPRODUCED, _mass_balance,
+                                     PRECONDITION, REPRODUCED, _fatal_error,
+                                     _mass_balance,
                                      _model_file, _pri_text, _rundata_entry)
 
 
@@ -256,6 +257,9 @@ def check_met_vegetation() -> tuple[str, str]:
 
 
 def check_met_bad_record() -> tuple[str, str]:
+    time = _fatal_error("change-met-bad-record", 24)
+    if time is not None:
+        return NOT_REPRODUCED, f"stopped with error 0024 at {time:.2f} h"
     p = _last("change-met-bad-record")["Cumulative_Precipitation"]
     p0 = _last("change-met-bad-record-ref")["Cumulative_Precipitation"]
     details = (f"precipitation {p:.3f} mm, with a correct file {p0:.3f} mm; "
