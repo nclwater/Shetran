@@ -2,8 +2,23 @@
 
 Issue numbers refer to [`analysis.md`](analysis.md). Fixes are numbered N1…
 to keep them apart from the snow fixes F1… in
-[`../snow/proposal.md`](../snow/proposal.md). Nothing in `src/` has been
-changed.
+[`../snow/proposal.md`](../snow/proposal.md). Nothing in `src/` had been
+changed when this was written.
+
+**Where the fixes are done** (commits of
+[`../work_plan01/`](../work_plan01/README.md); table in
+[`../work_plan_basis.md`](../work_plan_basis.md), section 4):
+
+| Fix | Commit | Note |
+|:----|:-------|:-----|
+| N1 | 3.10 | The rule for several additions in one step is in [3.10](../work_plan01/3.10_fertiliser_timing.md); it replaces "adding the amounts" below |
+| N2 | 3.13 | Only the warning at the end of the table; the last value holds. The cyclic table comes later |
+| N3 | 3.11 | |
+| N4 | 3.12 | Clean-up only: it cannot occur today, because `MNERR0` requires `NCON` = 1 (error 3032) |
+| N5 | 1.7 | Interim, until 4.7 |
+| N6 | 3.1 | Same as snow F2 |
+| N13 | 4.7 | |
+| N7–N12, N14 | – | Later work package |
 
 ## Principles
 

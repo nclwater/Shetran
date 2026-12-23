@@ -284,7 +284,7 @@ signature, with and without the fix.
 | `change-sy-boundary` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1: boundary sediment inflow ignored | 0 |
 | `change-sy-boundary-zero` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1: reference, zero inflow | 0 |
 | `change-et-no-roots` | `Cobres1D` | ETmod C2: soil evaporation stale without roots | 0 |
-| `change-met-vegetation` | `Slapton-1D-1year-nitrate` | rest 1.7: vegetation tables ignored in full-met mode | 0 |
+| `change-met-vegetation` | `Slapton-1D-1year-nitrate` | rest 1.7: vegetation tables updated only at each `MED` record in full-met mode | 0 |
 | `change-met-bad-record` | `Slapton-1D-1year-nitrate` | rest 1.4: unreadable MED record accepted | 0 |
 | `change-met-bad-record-ref` | `Slapton-1D-1year-nitrate` | rest 1.4: reference | 0 |
 | `change-met-date-gap` | `Cobres1D` | rest 1.5: dates ignored, a gap shifts the series | 0 |

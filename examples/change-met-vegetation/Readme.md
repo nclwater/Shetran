@@ -3,8 +3,9 @@
 Covers 1.7 in `docs/code_analysis/analysis_rest.md`. Check it with
 `check_changes_findings.py`.
 
-The time-varying `PLAI`/`CLAI` tables are only updated in `BMETAL` mode. In
-full-met mode the first values stay in place for the whole run.
+The time-varying `PLAI`/`CLAI` tables are updated in every time step only in
+`BMETAL` mode. In full-met mode they are updated only when a new `MED` record is
+read, here once per day, and stay constant in between.
 
 Base model: `Slapton-1D-1year-nitrate`.
 

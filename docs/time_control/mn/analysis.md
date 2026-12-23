@@ -19,7 +19,7 @@
      "NITS paper").
   2. Birkinshaw & Ewen (2000b), *Modelling nitrate transport in the Slapton
      Wood catchment using SHETRAN*, J. Hydrol. 230, 18–33
-     ([`docs/user_manual/1-s2.0-S0022169400001736-main.pdf`](../../user_manual/1-s2.0-S0022169400001736-main.pdf);
+     ([doi:10.1016/S0022-1694(00)00173-6](https://doi.org/10.1016/S0022-1694%2800%2900173-6), not in the repository;
      "Slapton paper").
   3. The MN interface specification
      (`docs/module_docs/Nitrate Component MNmod.md`), the in-code

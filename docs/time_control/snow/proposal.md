@@ -2,7 +2,19 @@
 
 Issue numbers refer to [`analysis.md`](analysis.md): issues 1–10 are the
 timestep issues, issues 11–14 the further defects found by the logic review.
-Nothing in `src/` has been changed.
+Nothing in `src/` had been changed when this was written.
+
+**Where the fixes are done** (commits of
+[`../work_plan01/`](../work_plan01/README.md); table in
+[`../work_plan_basis.md`](../work_plan_basis.md), section 4):
+
+| Fix | Commit | | Fix | Commit |
+|:----|:-------|:-|:----|:-------|
+| F1 | 1.5, 3.2 | | F10 | 1.5 (input), 1.6 (NaN check); wind floor and stability bounds later |
+| F2 | 3.1 | | F11 | 4.3 |
+| F3 | 3.8 | | F13 | 1.5 |
+| F4 | 3.9 | | F5, F7, F8, F12 | Later work package; a full slug store stays fatal (1078) |
+| F6 | 1.6 | | F9 | 3.7 |
 
 ## Principles
 

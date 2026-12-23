@@ -87,7 +87,7 @@ the list below was stored, and the restarts were still exact.
 |:----------|:-------------|:------------|
 | Clock | `UZNOW`, `UZNEXT` | `NSTEP`, pending reduction, soft start flag |
 | ET | `CSTORE` | `PNETTO`, `EEVAP`, `ERUZ` (old values used under snow, until F9); `QVSWEL`; `CSTCAP`, `PLAI`, `CLAI`, `VHT`; `TA` |
-| Snow | `SD`, `TS`, `NSMC`, `SMELT`, `TMELT` | – (F7 replaces the last three by the delay line) |
+| Snow | `SD`, `TS`, `NSMC`, `SMELT`, `TMELT` | –. The slugs are stored as they are; the delay line of F7 is not planned |
 | VSS | `VSPSI` | `VSKR`, `VSTHE` |
 | OC | Water level | `ARXL`; `zcol` (active column of a sluice table); element order `ISORT` |
 | SY | – | `DLS`, `FBETA`, `FDEL`, `DWATOL`, `ARXLOL`, `ARBDEP`, `DCBED`, `DCBSED`, `DDBSED`, step counter |
@@ -217,10 +217,9 @@ correctly positioned inputs, it differed after the first output interval
 from the continuous run by at most 0.006 % on average (6 models). Aire
 with base inflow, which stops today, runs.
 
-**Versions.** The version increases when the list changes (snow F7,
-factor-of-two steps). Files of an earlier version follow the rule above. Files
-of a later version are rejected. F7 has to convert the slugs of older files into
-its delay line, or release their water in the first step.
+**Versions.** The version increases when the list changes (factor-of-two
+steps). Files of an earlier version follow the rule above. Files
+of a later version are rejected.
 
 ### 4.4 Input files are positioned from the time
 
@@ -381,8 +380,8 @@ INTEGER(KIND=I_P), PARAMETER :: TOTALS_AFTER_HOTSTART = TOTALS_BY_MODE
 | `refactor_analysis.md`, `time_restore(time, step)` | Becomes the state list of `mod_time_control`. The pending divisor stays private. The soft start is **not** switched off in mode 0 |
 | `factor_of_two_refactor.md`, part 1 | The hot file additionally needs block position, block end and level. A restart then continues *within* its block, so the planned shorter first block is only needed in mode 2 |
 | `factor_of_two_refactor.md`, part 2 | The pending divisor disappears; waiting time and last computed values are added. This closes the gap named in its section 3.7 |
-| `factor_of_two_refactor.md`, numbering | It calls itself step 4 and the hotstart step 5. `work_plan_basis.md` has them the other way round |
-| Snow F11 | Included here (4.3, item 1). F7 changes the snow list and the version, and converts older files |
+| `factor_of_two_refactor.md`, numbering | Settled: the hotstart is step 4 and the factor-of-two steps are step 5, as in `work_plan_basis.md` |
+| Snow F11 | Included here (4.3, item 1). F7 is not planned, so the snow list does not change |
 | MN N13 | Included here, extended by `PFONE` and `NPL` |
 
 **Order.** Keep the hotstart before the factor-of-two steps. That needs one
@@ -402,8 +401,8 @@ in section 8.
 
 | # | Commit | Gate |
 |:--|:-------|:-----|
-| 0 | In step 1 of the work plan: interim check 1082 for SY, CM and MN; fatal error if no record is late enough | Identical. `timestep-snow-hotstart-transit` has contaminants on and would stop; switch them off there |
-| 1 | `TERPO1`: search step by step | Identical |
+| 0 | Work plan commit [1.7](work_plan01/1.07_hotstart_interim.md): interim check 1082 for SY, CM and MN; fatal error if no record is late enough | Identical. `timestep-snow-hotstart-transit` has contaminants on and would stop; switch them off there |
+| 1 | Work plan commit [1.2](work_plan01/1.02_vegetation_tables.md). `TERPO1`: search step by step | Identical |
 | 2 | Local `SAVE` variables become module variables; dump moves to the end of the loop; MN initialisation becomes a routine | Identical, except the hot file |
 | 3 | `mod_state_store` with unit tests: all types and shapes, exact values, repeated values, wrong shape, missing item, incomplete dump | Unit tests; not used yet |
 | 4 | Clock, ET, snow, VSS, OC: new file, sequence and checks; position the input files at every start; old files through `mod_hotstart` with warnings; dump times with the flag for the first step | Exact in state for models without SY, CM and MN. The committed old hot files run and warn |

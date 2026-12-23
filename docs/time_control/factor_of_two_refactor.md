@@ -1,7 +1,7 @@
 # Time steps in factors of two, with repeated steps
 
-Proposal for step 4 of [`work_plan_basis.md`](work_plan_basis.md). It has two
-parts, to be committed and tested separately:
+Proposal for step 5 of [`work_plan_basis.md`](work_plan_basis.md), after the
+hotstart (step 4). It has two parts, to be committed and tested separately:
 
 1. **Factors of two.** The step is always the full step divided by a power of
    two, and it only grows where the full-step times are still reached.
@@ -86,9 +86,12 @@ The position in the block is an integer counter, not a sum of step lengths. So
 `UZNOW` has no accumulated rounding error, and at the end of a block it is set
 to the block end itself.
 
-A block normally has the length `TMAX`. Only the first block after a hotstart
-at an odd time, and possibly the last block of the run, are shorter. The run
-then also ends exactly at `TTH` instead of up to one step later.
+A block normally has the length `TMAX`. Only the last block of the run can be
+shorter, and the first block after a hotstart in mode 2
+([`changes_hotstart.md`](changes_hotstart.md), section 4.7) at an odd time. In
+mode 0 a restart continues within the block of the stored run (work plan commit
+[5.2](work_plan01/5.02_factor_two_steps.md)). The run then also ends exactly at
+`TTH` instead of up to one step later.
 
 ### 2.2 Choosing the level
 
@@ -133,8 +136,10 @@ full-met mode (`MED`). With the buffer the rain total equals the records
 exactly. After a hotstart, today's run gets 6.667 mm too much
 (`timestep-hotstart-rain-restart`); with the buffer the error is 0.
 
-**Outputs that test the time.** Step ends now coincide with output times, which
-practically never happens today.
+**Outputs that test the time.** Step ends now coincide with output times. Today
+this is rare; it already happens in `timestep-snow-stale-pnet`, whose steps are
+exactly 1 h, so its mass balance rows come one step late (work plan commit
+[5.1](work_plan01/5.01_output_exact_times.md)).
 
 | Place | Test | Action |
 |:------|:-----|:-------|
@@ -162,7 +167,7 @@ line should say so.
 | New: `time_report_value(kind, value)` | Called by OC, VSS and snow; keeps the largest value per reason for the doubling rule (part 2, 3.5). The limits are named constants in the module |
 | `time_limit_rain_*` | Replaced by a loop over the levels; the rain depth is a function in `rest` |
 | `time_advance`, `time_advance_et`, `time_finish_oc` | Set the clock from the position instead of adding `UZNEXT` |
-| `time_restore` | Starts a shorter first block; takes the level from the stored step |
+| `time_restore` | Mode 0: restores block start, block end, position and level, so the restart continues within its block. Mode 2: starts a shorter first block if needed |
 | `limit_step` | No longer needed; the level can only increase after the growth stage |
 
 ## 3. Part 2: repeated steps
@@ -209,9 +214,12 @@ every step. The prototype saved them too: 0.5 to 20 MB and 1 to 2 % of the run
 time. Only the slugs in use should be saved (`1:MAXVAL(NSMC)`); the full arrays
 would be 400 slugs per element.
 
-Several of these variables are private to their module. So each module gets its
-own pair of routines (`et_save_state`/`et_restore_state` and so on), and
-`run_sim` calls them. A central module would need public access to everything.
+Several of these variables are private to their module, and a central module
+would need public access to everything. No separate save and restore routines
+are written, though: the `*_state` lists of the hotstart
+([`changes_hotstart.md`](changes_hotstart.md), section 4.1) are used again, with
+the store in memory instead of in a file (work plan commit
+[5.3](work_plan01/5.03_save_restore.md)).
 
 ### 3.3 Forcing
 
@@ -232,7 +240,7 @@ several lines.
 | `OCFIX` created more than 10⁻⁵ m depth (1024, 1030) or did not converge (1060) | Yes | Same events that cut the next step today |
 | VSS did not converge (1039) | Yes, as its own commit after the others | In the hope that the shorter step converges, and it does: in `foston100m` all 10 failures were solved by one halving; in `reservoir-ZQmodule-example` 1426 failures needed 1491 halvings. Today the result is accepted without convergence (obs. 8) |
 | Channel flow above `QMAX` (1029) | Yes | Today the run stops at once |
-| Singular matrix (1018), snow slug store full, invalid resistance (4998) | No, stays fatal | Not caused by the step length, or needs its own fix (snow F7) |
+| Singular matrix (1018), snow slug store full, invalid resistance (4998) | No, stays fatal | Not caused by the step length. The slug store would need snow F7, which is not planned; a full store stays fatal (1078) |
 
 **Smallest step.** If halving would go below 0.0003 h, the run ends with a new
 fatal error (1073) that names the time, the element and the reason. The results
@@ -314,11 +322,10 @@ The number of repeated steps is written at the end of the run.
 * `time_request_reduction` and the pending divisor. There is no cut of the
   *next* step any more, so none can get lost (obs. 1–4).
 * The hotstart problem of obs. 11: no reduction is pending when the file is
-  written. Step 5 of the work plan does not need to store one.
-* One small gap remains: the hotstart file does not contain the waiting time or
-  the last computed values. After a restart, the step therefore waits the full
-  *N* steps before it may double. To make a restart identical to a continuous
-  run, step 5 of the work plan would have to store them.
+  written. The hotstart (step 4 of the work plan) stores one until then.
+* The hotstart file then also has to contain the waiting time and the last
+  computed values. Otherwise the step would wait the full *N* steps after a
+  restart before it may double, and the restart would not be exact.
 
 ## 4. Work steps
 
@@ -327,12 +334,12 @@ one. *Identical* is defined as in `refactor_analysis.md`, section 4.
 
 | # | Part | Commit | Gate |
 |:--|:--|:-------|:-----|
-| 1 | 1 | Buffer for the rain and full-met records | Identical, except the `timestep-hotstart-*-restart` models (obs. 10) |
+| 1 | 1 | Buffer for the rain and full-met records. **Done in work plan commits 3.2 to 3.5** | Identical, except the `timestep-hotstart-*-restart` models (obs. 10) |
 | 2 | 1 | Output tests for exact hits (2.4) | Identical |
 | 3 | 1 | Factor-of-two steps in `mod_time_control`; unit tests | All full-step times reached; rain total equals the records; differences within section 5 |
 | – | | **Test part 1 on all examples; update `output_should` with your go-ahead** | |
-| 4 | 2 | Buffers for PE, temperature and boundary series | Identical |
-| 5 | 2 | Save and restore routines, with the trial-step test from 3.2 as a test option | Identical, with and without trial steps |
+| 4 | 2 | Buffers for PE, temperature and boundary series. **Done in work plan commits 3.2 to 3.5** | Identical |
+| 5 | 2 | Save and restore with the `*_state` lists of the hotstart, with the trial-step test from 3.2 as a test option | Identical, with and without trial steps |
 | 6 | 2 | Status and values from `OCFIX`, `OCSIM` and `VSSIM` (3.5); hold function in `mod_error` | Identical |
 | 7 | 2 | Repeat loop; fatal error 1073 at the smallest step; remove the pending cut | Models without repeated steps identical to step 3 |
 | 8 | 2 | VSS non-convergence as a trigger | Only models with error 1039 change; none is left |
@@ -398,7 +405,7 @@ below 10⁻⁵ m per event and at most 7 m³ per year (`Aire_at_Kildwick_Bridge-
 | A model with a step that no length can solve now stops, where today it only prints an error | Intended (decision 6). The message names element and reason; the smallest step is one constant |
 | A model that triggers often gets slow | Each repeat costs one step. The waiting time limits how often a longer step is tried |
 | The limits for doubling (0.05 m, 7 iterations, 10⁻⁶ m) come from few models | They affect speed and accuracy, not stability: the worst case is the growth of part 1. Recheck them in work step 9 on all examples |
-| Snow slugs: more short steps mean more slugs (limit 400, obs. 16) | Snow F7 first |
+| Snow slugs: more short steps mean more slugs (limit 400, obs. 16) | F7 is not planned; a full slug store stays fatal (1078). The highest number of slugs is compared in work plan commits 5.2, 5.5, 5.6 and 5.7 ([`work_plan_basis.md`](work_plan_basis.md), section 5) |
 
 Not included: control by error estimate (comparing one full with two half steps)
 and different steps for different components. Part 2 is the basis for both.

@@ -145,7 +145,7 @@ of a step. They are kept to limit the change and can be merged later.
 |:--------|:------------|:---------|
 | `time_set_window(hour_start, hour_end)` | `FRmod:INFR` | `:5504-5505`. New: fatal if end ≤ start |
 | `time_configure(tmax, palfa, pmax, bsoft)` | `FRmod:INFR` | `:5453-5463`, `run_sim.f90:223`. Checks the values and sets the first step to `TMAX` |
-| `time_restore(time, step)` | `FRmod:FRINIT`, after the hotstart read | `:1398-1401`, `rest.f90:1104`. Turns off the soft start once |
+| `time_restore(time, step)` | `FRmod:FRINIT`, after the hotstart read | `:1398-1401`, `rest.f90:1104`. Turns off the soft start once; only until work plan commit [4.3](work_plan01/4.03_hotstart_water_snow.md), which stores its state |
 | `time_request_reduction(divisor)` | `OCmod2:OCFIX` | Both flags |
 | `time_start_step(is_melt_possible, step_soft_start)` | `rest:TMSTEP` | `:1101-1106`, `:1127-1137` |
 | `time_limit_rain_current(...)`, `time_limit_rain_record(...)` | `rest:TMSTEP` | `:1330-1348`, `:1356-1367` |
@@ -264,9 +264,10 @@ Notes:
 * **Step 2, hotstart.** `READ (HOT, …) UZNEXT` (`FRmod.f90:1359`) is no longer
   allowed. It reads into a local variable initialised to 0, which is then
   passed to `time_restore`.
-* **Step 4 overlaps with step 1 of `work_plan_basis.md`** ("FR20 value range
-  check"). Doing it only here avoids writing the checks in `FRmod` and moving
-  them afterwards.
+* **The FR20 checks are done only in step 4** (work plan commit
+  [2.4](work_plan01/2.04_fr20_checks.md)), not in step 1 of
+  `work_plan_basis.md`. This avoids writing them in `FRmod` and moving them
+  afterwards.
 * **Updating `output_should`** after steps 3, 4 and 5 needs your go-ahead
   (`AGENTS.md`).
 
@@ -330,7 +331,7 @@ by `AGENTS.md` must be done elsewhere.
 
 **Later work that builds on this:**
 
-* Factor-of-two steps and repeated steps (work plan step 4) are planned in
+* Factor-of-two steps and repeated steps (work plan step 5) are planned in
   [`factor_of_two_refactor.md`](factor_of_two_refactor.md). They change
   `time_start_step` and the clock routines, and need a buffer for the met
   records. With repeated steps, `time_request_reduction` is no longer needed.
