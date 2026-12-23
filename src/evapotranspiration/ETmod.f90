@@ -773,16 +773,8 @@ CONTAINS
 !> performs no bounds or denominator checks.
 !> @endwarning
 !>
-!> @warning
-!> If the first [[smmod:smin]] call leaves `NSMT=0`, [[et]] is skipped and
-!> `ETIN` exports the scalars left by `SMET`. Current `SMET` does not assign
-!> `DRAIN`, and it can leave `PNET` unchanged when there is neither snowpack nor
-!> precipitation to trigger `SM`; `DRAINA` and sometimes `PNETTO` can therefore
-!> inherit a previous element's value. `SMET` also zeroes `S(1:NRD)` although
-!> `ET` writes root sinks at the surface-indexed cells
-!> `top_cell_no-NRD+1:top_cell_no`. This cross-module state behaviour is not
-!> repaired here.
-!> @endwarning
+!> If the first [[smmod:smin]] call leaves `NSMT=0`, [[et]] is skipped. `PNET`, `DRAIN`
+!> and the root extraction `ERUZ` of the element are therefore set to zero before it.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -792,6 +784,7 @@ CONTAINS
 !> | 1995-01-18 | GP | 4.0 | Adopted `NVSWLT`, `QVSWEL`, and `DELTAZ` for irrigation and cell scaling. |
 !> | 1997-05-16 | RAH | 4.1 | Swapped `DELTAZ` indices, removed redundant outputs, and bounded `CPLAI`. |
 !> | 2026-04-06 to 2026-04-07 | SvB | - | Structured snow/ET flow and made conversions double precision. |
+!> | 2026-12-23 | SvB | - | `PNET`, `DRAIN` and `ERUZ` are zero where snow or frost skips the ET calculation; before, earlier values were used again. |
 !> @endhistory
    SUBROUTINE ETIN(IEL)
       IMPLICIT NONE
@@ -817,7 +810,14 @@ CONTAINS
       ! CHECK FOR SNOWMELT CALCULATIONS, & SOLVE ET IF NECESSARY.
       ! NSMT IS AUTOMATICALLY SET TO 1 IF ET-CALCS FOR TEMP > 0 ARE NEEDED
       NSMT = 0
-      IF (BEXSM) CALL SMIN(IEL)
+      IF (BEXSM) THEN
+         ! SMET computes no ET, so no values of an earlier element or step may remain;
+         ! ET and SM set them again where they run
+         PNET = zero
+         DRAIN = zero
+         ERUZ(IEL, :) = zero
+         CALL SMIN(IEL)
+      END IF
 
       ! Modernized logic to eliminate GOTO 10
       IF (NSMT /= 0 .OR. .NOT. BEXSM) THEN

@@ -21,6 +21,10 @@ Met files:
 - after a hotstart, the first step no longer gets the rain from before the restart time a second time
 - the nitrate component no longer changes the air temperature of the snow component
 
+Snow:
+
+- no root extraction, net rain or drainage from an earlier step or element where snow or frost stops evapotranspiration
+
 Vegetation tables:
 
 - are now updated in every step in both met modes. In full-met mode they waited for a new `MED` record

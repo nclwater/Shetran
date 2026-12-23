@@ -1,12 +1,12 @@
-# Snow finding: stale root extraction on cold days
+# Snow finding: root extraction on cold days
 
 Covers F9 (issue 11) in `docs/time_control/snow/proposal.md` and C1 in
 `docs/code_analysis/analysis_etmod.md`. Check it with
 `check_changes_findings.py`.
 
-When `SMET` skips the ET calculation (snow, or `TA` ≤ 0 °C), the element keeps
-the root extraction `ERUZ` of the last warm step. VSS keeps taking that water
-out of the soil, but it is not reported as evapotranspiration.
+Fixed: when no ET is computed (snow, or `TA` ≤ 0 °C), the root extraction `ERUZ` is
+zero. Before, the element kept the value of the last warm step. VSS took that water out
+of the soil, but it was not reported as evapotranspiration.
 
 Base model: `timestep-snow-ta-warm`.
 
@@ -22,8 +22,8 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* Mass-balance residual at the end ≈ 71.6 mm: 25 cold days × 2.9 mm/day of
-  unreported extraction. With F9 it is 0.04 mm.
-* Subsurface storage at the end 4112.9 mm; with F9 4147.6 mm.
+* Mass-balance residual at the end 0.04 mm. Before the fix ≈ 71.6 mm: 25 cold days ×
+  2.9 mm/day of unreported extraction.
+* Subsurface storage at the end 4147.6 mm (before 4112.9 mm).
 
 The run finishes normally (exit code 0).

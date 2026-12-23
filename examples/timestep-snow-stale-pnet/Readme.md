@@ -1,12 +1,12 @@
-# Snow finding: stale net rain on cold days
+# Snow finding: net rain on cold days
 
 Covers F9 (issue 11) in `docs/time_control/snow/proposal.md` and C1 in
 `docs/code_analysis/analysis_etmod.md`. Check it with
 `check_changes_findings.py`.
 
-As `timestep-snow-stale-eruz`, but for the net rain `PNET`. The last warm step
-has rain. The value is kept and applied on every cold step, although there is
-no rain.
+As `timestep-snow-stale-eruz`, but for the net rain `PNET`. The last warm step has
+rain. Before the fix, its value was applied in every cold step, although there is no
+rain.
 
 Base model: `timestep-snow-ta-warm`.
 
@@ -24,7 +24,7 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* Precipitation 24 mm, but subsurface storage rises by 170 mm. Mass-balance
-  residual ≈ −193.5 mm; with F9 −0.07 mm.
+* Precipitation 24 mm. Mass-balance residual at the end −0.07 mm.
+* Before the fix, subsurface storage rose by 170 mm; residual ≈ −193.5 mm.
 
 The run finishes normally (exit code 0).

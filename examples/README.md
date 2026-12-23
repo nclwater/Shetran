@@ -281,8 +281,8 @@ signature, with and without the fix.
 
 | Model | Base | Finding | Expected exit code |
 |:------|:-----|:--------|:-------------------|
-| `timestep-snow-stale-eruz` | `timestep-snow-ta-warm` | F9: root extraction continues on cold days, residual 71.6 mm | 0 |
-| `timestep-snow-stale-pnet` | `timestep-snow-ta-warm` | F9: net rain continues on cold days, residual −193.5 mm | 0 |
+| `timestep-snow-stale-eruz` | `timestep-snow-ta-warm` | F9 (fixed): root extraction on cold days | 0 |
+| `timestep-snow-stale-pnet` | `timestep-snow-ta-warm` | F9 (fixed): net rain on cold days | 0 |
 | `timestep-snow-et-snowfree` | `timestep-snow-ta-warm` | D7: no ET at −2 °C on snow-free ground | 0 |
 | `timestep-snow-eb-thin-1h` | `timestep-snow-ta-warm` | F3: thin-pack melt depends on the step (with `-002h`) | 0 |
 | `timestep-snow-eb-thin-002h` | `timestep-snow-ta-warm` | F3: as above, `TMAX` 0.02 h | 0 |

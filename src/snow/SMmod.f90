@@ -55,9 +55,9 @@ MODULE SMmod
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
    USE mod_time_control, ONLY: DTUZ, TIMEUZ, UZNOW
-   USE AL_C, ONLY: nvc, ispack, nrd
+   USE AL_C, ONLY: nvc, ispack
    USE AL_D, ONLY: AE, CSTOLD, CSTORE, CPLAI, ERZ, ESOIL, EINT, &
-                   msm, nsmc, nrainc, nmc, nsmt, precip_m_per_s, pnet, PE, RHOSAR, rn, s, sf, sd, ta, ts, &
+                   msm, nsmc, nrainc, nmc, nsmt, precip_m_per_s, pnet, PE, RHOSAR, rn, sf, sd, ta, ts, &
                    u, vpd, VHT
    IMPLICIT NONE
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: smelt !! Routed meltwater slugs by slug number and element (mm water).
@@ -567,7 +567,7 @@ CONTAINS
    !>
    !> Unless the temperature-above-freezing return above is taken, the shared
    !> tail handles snowfall reaching the ground or snowpack without canopy
-   !> storage delay: `ERZ`, `ESOIL`, `EINT`, `AE`, `PE`, and `S(1:NRD(N))` are
+   !> storage delay: `ERZ`, `ESOIL`, `EINT`, `AE` and `PE` are
    !> zeroed, `CSTOLD` is set from `CSTORE`, and
    !>
    !> \[
@@ -582,17 +582,15 @@ CONTAINS
    !> `RHOSAR(IEL)`; if that value is zero, the default `RHODEF` is used.
    !>
    !> @note
-   !> [[etmod:etin]] documents cross-module consequences of `SMET`'s state:
-   !> `DRAIN` is never assigned here, `PNET` can be left unchanged from a
-   !> previous element when neither a snowpack nor precipitation triggers
-   !> [[sm]], and the `S(1:NRD)` zeroing here does not align with the
-   !> surface-indexed cells that [[et]] writes root sinks to.
+   !> `DRAIN`, `ERUZ` and, without snow and precipitation, `PNET` are not set here;
+   !> [[etmod:etin]] sets them to zero before the call.
    !> @endnote
    !>
    !> @history
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with structured `IF`/`ELSE IF` blocks; added `IMPLICIT NONE` and explicit `INTENT(IN)` for `IEL`. |
+   !> | 2026-12-23 | SvB | - | Removed the loop that set `S` to zero in the wrong cells; [[etmod:etin]] sets `ERUZ` to zero. |
    !> @endhistory
    SUBROUTINE SMET(IEL)
       IMPLICIT NONE
@@ -601,7 +599,7 @@ CONTAINS
       INTEGER, INTENT(IN) :: iel !! Element index for which snow-affected ET/interception is processed.
 
       ! Locals
-      INTEGER :: ms, mr, n, k, kk
+      INTEGER :: ms, mr, n
       DOUBLE PRECISION :: sndep
 
       !----------------------------------------------------------------------*
@@ -658,11 +656,6 @@ CONTAINS
       EINT = zero
       AE = zero
       PE = zero
-      K = NRD(N)
-
-      DO KK = 1, K
-         S(KK) = zero
-      END DO
 
       ! IS IT SNOWING OR IS THERE A SNOWPACK?
       IF (GTZERO(precip_m_per_s(IEL)) .OR. GTZERO(SD(IEL))) THEN
