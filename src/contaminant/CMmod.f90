@@ -1049,8 +1049,8 @@ CONTAINS
 !> Rainfall, wells, lower-boundary flow, bank exchange, dry deposition,
 !> sediment and parent-contaminant generation are combined with optional plant
 !> uptake before [[colm]] is called. If `ISMN` is true, the nitrate process
-!> arrays `SSS1` and `SSS2` replace the ordinary plant source terms. For
-!> contaminant 1 the direct surface inputs are then suppressed because nitrate
+!> arrays `SSS1` and `SSS2` replace the ordinary plant source terms of
+!> contaminant 1. Its direct surface inputs are then suppressed because nitrate
 !> inputs are already represented by the MN component.
 !>
 !> The result is stored with the legacy positive floor
@@ -1079,6 +1079,7 @@ CONTAINS
 !> | 1997-03-14 | RAH | 4.1 | Added explicit typing and split the former mixed-type work common block. |
 !> | 1997-05-21 | RAH | 4.1 | Removed redundant shared workspace. |
 !> | 2025-09-23 | SB | 4.5.3 | Changed the source terms when the nitrate component is in use. |
+!> | 2026-12-23 | SvB | - | The nitrate sources replace those of contaminant 1 only. |
 !> @endhistory
    SUBROUTINE COLMSM(NCL)
 
@@ -1332,8 +1333,9 @@ CONTAINS
             END DO zero_edcap_loop
          END IF
 
-         ! SB 230925 change source terms if nitrate component being used
-         IF (ISMN) THEN
+         ! SB 230925 change source terms if nitrate component being used.
+         ! The first contaminant is nitrate, and MNERR0 allows no other one (3032)
+         IF (ISMN .AND. NCONT == 1) THEN
             mn_loop: DO NCE = NCEBOT, NCETOP
                EDCAP(NCE) = SSS1(NCL, NCE, NCONT)
                ESCAP(NCE) = SSS2(NCL, NCE, NCONT)
@@ -1343,12 +1345,10 @@ CONTAINS
                ESCAPS(NCE) = zero
             END DO mn_loop
 
-            ! The first contaminant is nitrate and surface additions are considered in the MN component
-            IF (NCONT == 1) THEN
-               ICAP = zero
-               QCAP = zero
-               QCAPT = zero
-            END IF
+            ! surface additions are considered in the MN component
+            ICAP = zero
+            QCAP = zero
+            QCAPT = zero
          END IF
 
          ! Call contaminant plant uptake routine Sets EDCAP, ESCAP etc

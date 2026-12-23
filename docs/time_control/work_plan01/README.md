@@ -111,7 +111,7 @@ Tick when the commit is done.
 | [x] | [3.9](3.09_snow_mass_balance.md) | Snow in the mass balance |
 | [x] | [3.10](3.10_fertiliser_timing.md) | Nitrate: time of additions |
 | [x] | [3.11](3.11_plant_table.md) | Nitrate: plant table per vegetation type |
-| [ ] | [3.12](3.12_mn_first_contaminant.md) | Nitrate sources only for contaminant 1 (clean-up) |
+| [x] | [3.12](3.12_mn_first_contaminant.md) | Nitrate sources only for contaminant 1 (clean-up) |
 | [ ] | [3.13](3.13_canopy_table_end.md) | Nitrate: end of the canopy table |
 | [ ] | [3.14](3.14_contaminant_history.md) | Contaminants: history of the sediment fractions |
 | [ ] | [4.1](4.01_prepare_state.md) | Prepare the state for the hot file |
