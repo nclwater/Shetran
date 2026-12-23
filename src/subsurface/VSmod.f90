@@ -98,7 +98,7 @@
 !> @endhistory
 MODULE VSmod
    USE SGLOBAL
-   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH, time_report_value, STEP_ITERATIONS
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH, time_report_value, time_report_failure, STEP_ITERATIONS
    USE mod_load_filedata, ONLY: ALSPRD, ALREAD
 
    USE tolerance_testing, ONLY: dimje, ltzero, gtzero, gezero, iszero, notzero, &
@@ -4285,9 +4285,9 @@ CONTAINS
 !> or after `NITMAX = 10` iterations. After `NITMIN = 2`, elements whose own
 !> pressure change and neighbouring pressure changes are below the tolerance are
 !> marked converged and skipped in later global iterations. If convergence is
-!> not reached, warning 1039 is issued with rate-limited repeated reporting.
-!> On the final global iteration `ELEVEL` is passed to [[vscolm]] as `ERRLVL_error`,
-!> but the non-convergence `ERROR` call in this routine uses `ERRLVL_warn`.
+!> not reached, the step is rejected ([[mod_time_control:time_report_failure]]) and computed again
+!> with half the length. Error 1039 only appears in the output if no shorter step is allowed.
+!> On the final global iteration `ELEVEL` is passed to [[vscolm]] as `ERRLVL_error`.
 !>
 !> Boundary-condition flags used in the column solve:
 !>
@@ -4360,6 +4360,7 @@ CONTAINS
 !> | 1998-11-04 | SPA | - | Made reported bank exchange flows consistent with BALWAT. |
 !> | 2009-01 | JE | 4.3.5F90 | Restructured loops for automatic differentiation. |
 !> | 2026-04-06/07 | SvB | 4.6 | Rewrote the labelled `GOTO`-driven element/face/cell loops as `DO`/`CYCLE` constructs; removed the `ALINIT` calls in favour of array-slice zero-assignment. Same convergence test and reported fluxes. |
+!> | 2026-12-23 | SvB | - | A step without convergence is rejected. Before, its solution was used. |
 !> @endhistory
    SUBROUTINE VSSIM()
 
@@ -4666,6 +4667,7 @@ CONTAINS
 
       CALL time_report_value(STEP_ITERATIONS, REAL(NIT, R8P))
       IF (.NOT. g670) THEN
+         CALL time_report_failure('the subsurface did not converge (1039)', 0)
          n_global_failures = n_global_failures + 1
          IF (n_global_failures < errcntallowed) THEN
             CALL RAISE_ERROR(ERRLVL_error, 1039, FID_logfile, 0, 0, 'Maximum iterations in VSS global solver', UZNOW)

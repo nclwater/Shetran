@@ -18,8 +18,9 @@ shortened to 258 h, so that it ends shortly after this step. It takes about 1 mi
 
 ## Expected signature
 
-* The step is undone and computed again with 0.5 h, to 255.5 h. The PRI file has no warning 1024, and says
-  at its end `Repeats of time steps without a valid solution: 1`.
+* The step is undone and computed again with 0.5 h, to 255.5 h. The PRI file has no warning 1024.
+* Nine other steps are repeated because the subsurface does not converge (error 1039), since commit 5.6. The PRI file says
+  at its end `Repeats of time steps without a valid solution: 10`.
 * Before commit 5.5 of `docs/time_control/work_plan01/`, the step was accepted with the warning, and only the next one was cut to
   1/100. A hot file written in between lost this cut (observation 11). Now nothing is pending between two steps.
 

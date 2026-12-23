@@ -171,7 +171,7 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | The hotstart is in [[mod_hotstart]]. It is read after the initialisation, and written at the end of the step instead of before the last output. |
 !> | 2026-12-23 | SvB | - | The first step of sediment and contaminants is in [[symod:sy_step]] and [[frmod:start_contaminants]], for the hotstart. |
 !> | 2026-12-23 | SvB | - | Moved the water flow to [[compute_step]]. A step can be undone. |
-!> | 2026-12-23 | SvB | - | Failed steps are repeated with half the length. |
+!> | 2026-12-23 | SvB | - | Failed steps are repeated with half the length, also if the subsurface does not converge. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -338,7 +338,8 @@ CONTAINS
 
    !> summary: Computes the water flow of the current step: ET with snow, subsurface, overland and channels.
    !>
-   !> Everything that this routine changes can be undone with [[step_state]].
+   !> Everything that this routine changes can be undone with [[step_state]]. If the subsurface fails, the
+   !> clock and the channels are not advanced.
    !>
    !> @history
    !> | Date | Author | Description |
@@ -357,6 +358,7 @@ CONTAINS
       !         VSS COMPONENT
       !-----------------------------------
       CALL VSSIM
+      IF (time_step_has_failed()) RETURN ! the step is computed again, and the channel flow must not use this solution
       CALL time_advance()
       ! post-processing
       ! CALCULATE RAINFALL INTO THE CHANNEL, INCLUDING ANY CONJUNCTIVE USE

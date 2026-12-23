@@ -20,7 +20,7 @@ Base model: `Aire_at_Kildwick_Bridge-AllOptions-withdates`.
 
 ## Expected signature
 
-* Last outlet concentration 17.15046; with the fix 17.14966 (5·10⁻⁵ relative).
+* Last outlet concentration 17.15480; with the fix 17.15399 (5·10⁻⁵ relative).
   The effect is small but above the comparison tolerance.
 
 The run finishes normally (exit code 0).

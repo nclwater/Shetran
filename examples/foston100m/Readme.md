@@ -19,8 +19,8 @@ serves as a performance benchmark and the base for the
 ## Tested
 
 - Runtime and memory behaviour on a large grid.
-- OC error feedback under real conditions: 13 × warning 1024 and 176 of 2382
-  steps below 0.02 h (minimum 0.006 h).
+- Repeated time steps under real conditions, after corrections of the overland flow and without
+  convergence of the subsurface: 36 repeats in 2000 steps (commit 5.6 of `docs/time_control/work_plan01/`).
 
 ## Notes
 

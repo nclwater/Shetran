@@ -507,7 +507,7 @@ substantially corrected compared with `e7fb064`.
    (4.2).
 7. *(Closed by commit 2.4.)* **`TMAX > 2 h` is silently capped.** The only notice is a line in the log
    (`FRmod.f90:5458-5461`).
-8. **VSS convergence does not affect the step.** When the global
+8. *(Closed by commit 5.6.)* **VSS convergence does not affect the step.** When the global
    iteration hits `NITMAX = 10` (column solver: 100), only error 1039 (or
    1036) is printed, capped at 1000 messages each (`errcntallowed`,
    `VSmod.f90:163`). The step continues with the partly converged solution.

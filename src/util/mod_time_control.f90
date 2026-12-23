@@ -15,7 +15,7 @@
 !> | [[time_reject_step]] | [[run_sim:SIMULATION]] | Back to the start of the step with half the length, if it failed |
 !> | [[time_advance_et]] | [[etmod:ETSIM]] | `TIMEUZ` to the end of the step |
 !> | [[time_advance]] | [[run_sim:SIMULATION]] | `UZNOW` to the end of the step |
-!> | [[time_report_failure]] | [[ocmod2:OCFIX]], [[ocmod:OCSIM]] | The step has no valid solution |
+!> | [[time_report_failure]] | [[vsmod:VSSIM]], [[ocmod2:OCFIX]], [[ocmod:OCSIM]] | The step has no valid solution |
 !> | [[time_finish_oc]] | [[run_sim:SIMULATION]] | `OCNOW` to the end of the step |
 !>
 !> **Blocks and levels.** The run is divided into blocks. A block ends at the next
