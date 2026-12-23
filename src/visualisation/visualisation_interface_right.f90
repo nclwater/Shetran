@@ -134,7 +134,7 @@ CONTAINS
 !> loop. Dynamic registration pass 1 writes the available-variable listing;
 !> pass 2 reads and validates the user's plan and creates HDF5 metadata.
 !>
-!> `TIME_TO_RECORD` treats time zero as due for every registered item. For each
+!> The second call records every registered item. For each
 !> due item this routine reads its bounds, type, extra axis, mask/list state,
 !> layer range, selected sediment/contaminant numbers, and opaque buffer
 !> handles. `FOR_NEW_TIME` appends a default-initialized node, after which
@@ -193,6 +193,7 @@ CONTAINS
       CHARACTER(2)                             :: typ    !! Structure storage code dispatched by [[fill_select]].
       CHARACTER(8)                             :: ext_dim !! Metadata name of the extra dimension.
       CHARACTER(csz)                           :: name   !! Exact centre-accessor selector name.
+      LOGICAL                                  :: is_first_record !! Second call, which records all items.
       LOGICAL, SAVE                            :: one = T  !! First-call guard.
       LOGICAL, SAVE                            :: two = F  !! Second-call registration guard.
       TYPE(OUTPUT_TYPE), DIMENSION(:), POINTER :: oty    !! Allocated static or dynamic catalogue copy.
@@ -201,14 +202,16 @@ CONTAINS
       CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG= text from the failed (de)allocation.
       CHARACTER(LEN=*), PARAMETER :: location = "VISUALISATION_INTERFACE_RIGHT:record_visualisation_data"
 
+      is_first_record = F
       IF (one) THEN
          one = F
          two = T
          CALL SEND_PASS(1)
-         CALL SAVE_VISUALISATION_DATA_TO_DISK(1, 0.0)
+         CALL SAVE_VISUALISATION_DATA_TO_DISK(1, 0.0, .FALSE.)
          RETURN
       ELSEIF (two) THEN
          two = F
+         is_first_record = T
          CALL SEND_PASS(2)
          oty => GET_OUTPUT_TYPE('static')
          DO i = LBOUND(oty, DIM=1), UBOUND(oty, DIM=1)
@@ -232,7 +235,7 @@ CONTAINS
 
       MM: DO mn = 1, G_I(0, 'no_items')
 
-         IF (.NOT. TIME_TO_RECORD(mn, time)) CYCLE MM
+         IF (.NOT. TIME_TO_RECORD(mn, time, is_first_record)) CYCLE MM
          name = G_C(mn, 'name')
          typ = G_C(mn, 'typ')
          ilow = G_I(mn, 'ilow')
@@ -278,7 +281,7 @@ CONTAINS
                END DO
             END DO
          END IF
-         CALL SAVE_VISUALISATION_DATA_TO_DISK(mn, time)
+         CALL SAVE_VISUALISATION_DATA_TO_DISK(mn, time, is_first_record)
       END DO MM
 
       IF (PRESENT(text)) THEN

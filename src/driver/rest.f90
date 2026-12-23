@@ -42,6 +42,7 @@ MODULE rest
       VHT1, BMETP, BMETAL, BMETDATES, MEASPE, del, NROWCST, NROWPLA, NROWCLA, NROWVHT
    USE SMmod, ONLY: report_slug_store
    USE UTILSMOD, ONLY: TERPO1
+   USE mod_state_store, ONLY: state_store
    USE mod_time_series, ONLY: time_series, SERIES_DEPTH, SERIES_STATE, SERIES_RATE
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
@@ -71,7 +72,7 @@ MODULE rest
 
    PRIVATE
 
-   PUBLIC :: BALWAT, TMSTEP, EXTRA_OUTPUT
+   PUBLIC :: BALWAT, TMSTEP, EXTRA_OUTPUT, balance_error_state
 
 CONTAINS
 
@@ -330,6 +331,22 @@ CONTAINS
       FIRST_balwat = .FALSE.
 
    END SUBROUTINE BALWAT
+
+   !> Writes or reads the state of the local balance error, see [[balwat]].
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE balance_error_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('balance/stored_water', STORW_balwat(1:total_no_elements))
+      CALL store%item('balance/error', WBERR(1:total_no_elements))
+      IF (store%is_reading()) FIRST_balwat = .FALSE.
+
+   END SUBROUTINE balance_error_state
 
    !> Opens the met series at the start of the run.
    !>

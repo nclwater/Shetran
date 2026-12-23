@@ -17,6 +17,9 @@
 !> and the end of the run. With `BHOTST` = 0 there is only the dump at the end. A restarted run
 !> writes at the same times as the continuous run.
 !>
+!> **Output.** The output files of a restarted run are new, and contain only the time after the
+!> restart. Totals, schedules and the sums of an unfinished interval continue.
+!>
 !> **Files before version 2** hold the water and the snow, but not all of the state. [[read_old_dump]]
 !> reads them, with warning 1081.
 !>
@@ -45,21 +48,26 @@ MODULE mod_hotstart
    USE UTILSMOD, ONLY: DATE_FROM_HOUR, TIME_TOLERANCE
    USE SGLOBAL, ONLY: total_no_elements, total_no_links, top_cell_no
    USE AL_G, ONLY: NGDBGN, NX, NY
-   USE AL_C, ONLY: NS, NV, VSPSI, ISORT, QOC
-   USE AL_D, ONLY: HOT, BHOTRD, BHOTPR, BHOTTI, BHOTST, BEXSM, BEXSY, BEXCM, iszq, CSTORE, SD, TS, NSMC
+   USE AL_C, ONLY: NS, NV, VSPSI, ISORT, QOC, WBERR
+   USE AL_D, ONLY: HOT, BHOTRD, BHOTPR, BHOTTI, BHOTST, BEXSM, BEXSY, BEXCM, iszq, CSTORE, SD, TS, NSMC, BALANC
    USE IS_CC, ONLY: ISMN
    USE ETmod, ONLY: et_state
    USE SMmod, ONLY: snow_state, initialise_smmod, SMELT, TMELT
    USE VSmod, ONLY: vss_state
    USE OCmod, ONLY: oc_state
    USE OCmod2, ONLY: SETHRF
-   USE FRmod, ONLY: FRSORT
+   USE FRmod, ONLY: FRSORT, start_output_schedule, output_state
+   USE rest, ONLY: balance_error_state
+   USE VISUALISATION_METADATA, ONLY: visualisation_state
 
    IMPLICIT NONE
    PRIVATE
 
    PUBLIC :: start_from_hotstart, write_hotstart
 
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_CONTINUE = 1 !! Continue the totals of the balance.
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_FROM_ZERO = 2 !! Start the totals of the balance at zero.
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_AFTER_HOTSTART = TOTALS_CONTINUE !! What a restarted run does with the totals.
    LOGICAL, PARAMETER :: DUMP_AFTER_FIRST_STEP = .FALSE. !! `.TRUE.` also writes a dump after the first step of a run.
 
    !> Settings of the run that wrote a dump, to check them against those of this run.
@@ -133,6 +141,7 @@ CONTAINS
 
          IF (dump%version == STORE_VERSION_OLD) THEN
             CALL time_restore(dump%time, dump%step)
+            CALL start_output_schedule()
             CALL read_old_dump(dump)
             ! the order of the elements depends on the water level, and on the order before
             ISORT(1:total_no_elements) = [(i, i=1, total_no_elements)]
@@ -141,6 +150,7 @@ CONTAINS
             CALL store%start_read(i_dump)
             CALL run_state(store, dump%time)
             CALL time_restore(dump%time, dump%step)
+            CALL start_output_schedule()
             CALL model_state(store)
             CALL store%finish_read()
             IF (LEN(store%missing) > 0) CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
@@ -150,6 +160,8 @@ CONTAINS
 
          CALL open_for_writing(file_name, dump%last_line)
       END ASSOCIATE
+
+      IF (TOTALS_AFTER_HOTSTART == TOTALS_FROM_ZERO) CALL reset_totals()
 
       next_dump = following_dump(UZNOW)
       WRITE (FID_logfile, '(// A, F10.2, A /)') ' ^^^ HOTSTART OF SIMULATION AT TIME ', UZNOW, ' ^^^'
@@ -169,8 +181,20 @@ CONTAINS
       IF (BEXSM) CALL snow_state(store)
       CALL vss_state(store)
       CALL oc_state(store)
+      CALL balance_error_state(store)
+      CALL output_state(store)
+      CALL visualisation_state(store)
 
    END SUBROUTINE model_state
+
+   !> Starts the totals of the balance at zero.
+   SUBROUTINE reset_totals()
+
+      BALANC(7:12) = 0.0_R8P
+      BALANC(19) = 0.0_R8P
+      WBERR(1:total_no_elements) = 0.0_R8P
+
+   END SUBROUTINE reset_totals
 
    !> Writes the settings of the run, or reads and checks them.
    SUBROUTINE run_state(store, header_time)

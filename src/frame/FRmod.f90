@@ -77,6 +77,7 @@ MODULE FRmod
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
    USE mod_load_filedata, ONLY: ALINTP, ALCHK, ALCHKI
+   USE mod_state_store, ONLY: state_store
 
    USE tolerance_testing, ONLY: idimje, iszero, notzero
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, LENGTH_FILEPATH, I_P, R8P
@@ -142,7 +143,7 @@ MODULE FRmod
    REAL(KIND=R8P) :: sedfinetot = zero     !! Sediment discharge at the outlet, finest size (kg/s).
    REAL(KIND=R8P) :: contamtot = zero      !! Relative concentration at the outlet, contaminant 1.
    REAL(KIND=R8P), ALLOCATABLE :: qoctotextra(:) !! Discharge at the extra discharge points (m3/s).
-   DOUBLEPRECISION :: PREVTM            !! Previous [[frresp]] call time (h); undefined before the first call.
+   DOUBLEPRECISION :: PREVTM = zero     !! Previous [[frresp]] call time (h).
    DOUBLEPRECISION :: TIMB = zero       !! Next monthly-balance reporting time (h).
    LOGICAL         :: FIRST_frmb = .TRUE. !! True until [[frmb]] initialises its persistent schedule.
    LOGICAL         :: SEDSRT = .FALSE.    !! True after sediment sorting state has been initialised.
@@ -152,7 +153,7 @@ MODULE FRmod
    PRIVATE
 
    PUBLIC :: FROPEN, FRINIT, FRSORT, FROUTPUT, FRMB, FRRESP, FRIND, FRLTL, INCM, & !REST NEEDED FOR AD ONLY
-             tsh, tch, bstore, btime, DATE_FROM_HOUR
+             tsh, tch, bstore, btime, DATE_FROM_HOUR, start_output_schedule, output_state
 
 CONTAINS
 
@@ -1421,6 +1422,144 @@ CONTAINS
 
    END SUBROUTINE FRLTL
 
+   !> Next date of the balance output (0:00) after a date: the next day, or the next month if `MBFLAG` is not 1.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Separated from [[frmb]]. |
+   !> @endhistory
+   SUBROUTINE get_next_balance_date(year, month, day, time)
+      INTEGER, INTENT(INOUT) :: year
+      INTEGER, INTENT(INOUT) :: month
+      INTEGER, INTENT(INOUT) :: day
+      REAL(KIND=R8P), INTENT(OUT) :: time !! Simulation time of the new date [h].
+
+      INTEGER, PARAMETER :: DAYS(12) = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+      INTEGER :: n_days !! Days in the month.
+      LOGICAL :: is_leap_year
+
+      IF (MBFLAG == 1) THEN
+         is_leap_year = (MOD(year, 4) == 0 .AND. MOD(year, 100) /= 0) .OR. MOD(year, 400) == 0
+         n_days = DAYS(month)
+         IF (is_leap_year .AND. month == 2) n_days = n_days + 1
+         day = MOD(day, n_days) + 1
+      ELSE
+         day = 1
+      END IF
+
+      IF (day == 1) THEN
+         month = MOD(month, 12) + 1
+         IF (month == 1) year = year + 1
+      END IF
+
+      time = HOUR_FROM_DATE(year, month, day, 0, 0) - TIH
+
+   END SUBROUTINE get_next_balance_date
+
+   !> Moves the schedules of the text output to the simulation time.
+   !>
+   !> The current output interval has no sums yet. The first step writes the balance, so that the storages
+   !> are known; later balances are written at the dates of a continuous run.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Separated from [[froutput]], and extended to the balance. |
+   !> @endhistory
+   SUBROUTINE start_output_schedule()
+
+      INTEGER :: year, month, day
+      REAL(KIND=R8P) :: next_time !! Balance output after `TIMB` [h].
+
+      uzold = AINT(UZNOW/TOUTPUT)
+      next_hour = uzold + 1.0_R8P
+      icounter2 = 24*CEILING(UZNOW/24.0_R8P)
+
+      year = MBYEAR
+      month = MBMON
+      day = MBDAY
+      DO
+         CALL get_next_balance_date(year, month, day, next_time)
+         IF (next_time > UZNOW) EXIT
+         TIMB = next_time
+         MBYEAR = year
+         MBMON = month
+         MBDAY = day
+      END DO
+
+   END SUBROUTINE start_output_schedule
+
+   !> Writes or reads the totals of the balance, and the schedules and sums of the text output.
+   !>
+   !> The user may change the output of a restarted run. Values that then no longer fit are not read, and
+   !> keep the state of [[start_output_schedule]].
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE output_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      INTEGER(KIND=I_P) :: date(3)
+      INTEGER(KIND=I_P) :: n_points !! Number of extra discharge points.
+      REAL(KIND=R8P) :: interval
+
+      ! balance
+      CALL store%item('balance/volumes', BALANC(1:19))
+      CALL store%item('balance/next_time', TIMB)
+      date = [MBYEAR, MBMON, MBDAY]
+      CALL store%item('balance/next_date', date)
+      MBYEAR = date(1)
+      MBMON = date(2)
+      MBDAY = date(3)
+      IF (store%is_reading()) FIRST_frmb = .FALSE.
+      CALL store%item('output/next_balance_row', icounter2)
+
+      ! legacy result file
+      CALL store%item('output/result_time', PREVTM)
+      IF (is_same('output/result_sets', NSET)) CALL store%item('output/next_result_times', IOTIME(1:NSET))
+
+      ! regular output
+      interval = TOUTPUT
+      CALL store%item('output/interval', interval)
+      IF (ABS(interval - TOUTPUT) > 0.0_R8P) THEN
+         WRITE (msg, '(2(A,G0.6),A)') 'The run is not an exact continuation. The interval of the regular output was ', interval, &
+            ' h in the first run and is ', TOUTPUT, ' h now.'
+         CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, TRIM(msg), UZNOW)
+         RETURN
+      END IF
+      CALL store%item('output/previous_time', uzold)
+      CALL store%item('output/interval_end', next_hour)
+      CALL store%item('output/discharge_sum', qoctot)
+      CALL store%item('output/sediment_sum', sedtot)
+      CALL store%item('output/fine_sediment_sum', sedfinetot)
+      CALL store%item('output/contaminant_sum', contamtot)
+      n_points = 0
+      IF (ALLOCATED(qoctotextra)) n_points = SIZE(qoctotextra)
+      IF (is_same('output/discharge_points', n_points) .AND. n_points > 0) &
+         CALL store%item('output/point_discharge_sums', qoctotextra)
+
+   CONTAINS
+
+      !> Writes a number, or reads it and compares it with this run.
+      LOGICAL FUNCTION is_same(name, n)
+         CHARACTER(LEN=*), INTENT(IN) :: name
+         INTEGER(KIND=I_P), INTENT(IN) :: n
+
+         INTEGER(KIND=I_P) :: n_file
+
+         n_file = n
+         CALL store%item(name, n_file)
+         is_same = n_file == n
+
+      END FUNCTION is_same
+
+   END SUBROUTINE output_state
+
 !> @brief Calculates and writes monthly water-balance accumulators.
 !>
 !> `FRMB` accumulates precipitation, evapotranspiration, discharge, storage,
@@ -1569,18 +1708,14 @@ CONTAINS
 
       IMPLICIT NONE
 
-      INTEGER, PARAMETER :: MBHOUR = 0, MBMIN = 0
       DOUBLE PRECISION, PARAMETER :: MPMM = 1.0D-3
 
-      ! Modernized DATA statement into parameter array initialization
-      INTEGER, PARAMETER :: MONEND(12) = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-
-      INTEGER :: IEL, IPSTN, ICBOTM, IL, I, ICL, LYEAR
+      INTEGER :: IEL, IPSTN, ICBOTM, IL, I, ICL
       DOUBLE PRECISION :: AT, QBK, AREAE, AREAEM
       DOUBLE PRECISION :: PRECM, CEVAPM, SEVAPM, TRANSM, AQFLXM, DISCHM, BFLOW
       REAL(KIND=R8P) :: density !! Specific gravity of the snow.
       CHARACTER(LEN=50) :: AIOSTO
-      LOGICAL :: r
+      REAL(KIND=R8P) :: next_time !! Next output time [h].
 
       ! Water flow mass bal variables (BALANC) are (time integrals of):
       ! 1    precipitation
@@ -1679,33 +1814,8 @@ CONTAINS
       CALL FRRESP(AIOSTO, UZNOW, .TRUE.)
 
       ! Calculate the next output time
-      IF (MBFLAG == 1) THEN
-         ! * next day
-         LYEAR = 0
-
-         IF (MOD(MBYEAR, 4) == 0) THEN
-            IF (MOD(MBYEAR, 100) == 0) THEN
-               r = MOD(MBYEAR, 400) == 0
-            ELSE
-               r = .TRUE.
-            END IF
-         ELSE
-            r = .FALSE.
-         END IF
-
-         IF (r .AND. MBMON == 2) LYEAR = 1
-         MBDAY = MOD(MBDAY, MONEND(MBMON) + LYEAR) + 1
-      ELSE
-         ! * next month
-         MBDAY = 1
-      END IF
-
-      IF (MBDAY == 1) THEN
-         MBMON = MOD(MBMON, 12) + 1
-         IF (MBMON == 1) MBYEAR = MBYEAR + 1
-      END IF
-
-      TIMB = HOUR_FROM_DATE(MBYEAR, MBMON, MBDAY, MBHOUR, MBMIN) - TIH
+      CALL get_next_balance_date(MBYEAR, MBMON, MBDAY, next_time)
+      TIMB = next_time
 
       ! Initialise all short period flow data
       BALANC(1:6) = ZERO
@@ -2260,10 +2370,7 @@ CONTAINS
          CALL find_mass_balance_outlet()
          CALL write_discharge_header()
 
-         uznowt = uznow/TOUTPUT
-         next_hour = DBLE(INT(uznowt)) + ONE
-
-         uzold = AINT(uznowt)
+         CALL start_output_schedule()
 
          IF (bexsy) CALL initialise_sediment_output()
          IF (bexcm) CALL initialise_contaminant_output()

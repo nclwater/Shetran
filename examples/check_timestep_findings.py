@@ -166,17 +166,13 @@ def check_hotstart_rain() -> tuple[str, str]:
     h, _ = _hot_record(model)
     dt = _dtmet2(model)
     records = _rain_records(model)
-    t1 = _step_times(model)[0]
-    # The mass balance is written after the first step, then at intervals.
     first = _mass_balance(model)[0]
-    if abs(first["Time(Hours)"] - t1) > 1.0e-3:
-        return PRECONDITION, (f"first mass balance row ({first['Time(Hours)']}"
-                              f" h) is not the first step ({t1:.5f} h)")
+    t1 = first["Time(Hours)"]
     actual = first["Cumulative_Precipitation"]
     expected = _rain_between(records, dt, h, t1)
     melast = _record_start(h, dt)
     predicted_extra = (h - melast) * records[int(round(melast / dt))] / dt
-    details = (f"restart at {h:.4f} h, first step to {t1:.4f} h: rain "
+    details = (f"restart at {h:.4f} h, rain until {t1:.4f} h: "
                f"{actual:.3f} mm, input series gives {expected:.3f} mm; "
                f"predicted extra (H-MELAST)*PINP = {predicted_extra:.3f} mm")
     if predicted_extra <= 0.0:

@@ -249,7 +249,8 @@ python check_changes_findings.py -f cm-history -f zq-derivative
 
 Checks that a run restarted from a hotstart file equals the continuous run. For
 each case it runs a copy of an example that writes dumps, restarts it from some of
-them, and compares all later dumps and the text output, without a tolerance. A
+them, and compares all later dumps, the text output and the visualisation file,
+without a tolerance. A
 difference means that a variable is missing in the hotstart file, or that an input
 file is not at the right position. The runs are in `_check_hotstart/`; the model
 directories do not change.

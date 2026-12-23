@@ -4,8 +4,9 @@
 # For each case, the script runs a copy of an example model that writes dumps,
 # restarts it from some of these dumps, and compares
 #   - all later dumps of both runs, including the one at the end, value by value,
-#   - the text output of the restarted run with the same rows of the continuous
-#     run, character by character.
+#   - the text output of the restarted run with the last rows of the continuous
+#     run, character by character,
+#   - the visualisation file (HDF5): all records after the restart.
 # There is no tolerance, because a small difference is a sign of a variable that
 # is missing in the hotstart file. The model directories are not changed; the
 # runs are in `_check_hotstart/`, which git ignores.
@@ -29,16 +30,26 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+# Package Imports
+import h5py
+import numpy as np
+
 # Local Imports
 from _methods import settings as settings
 
 DIR_RUNS = "_check_hotstart"
 FN_HOT = "check_hotstart.txt"
 TOL_TIME = 0.01  # h, as TIME_TOLERANCE in src/util/utilsmod.f90
-TOL_ROW = 1.0e-5  # h, the times in the output have 5 decimals
+TOL_ROW = 1.0e-3  # h, the times in some files have 3 decimals
 
 # rundata entries with text output that has one row per time
-ENTRIES_OUTPUT = {44: "discharge, every step"}
+ENTRIES_OUTPUT = {
+    41: "discharge, every step",
+    43: "water balance",
+    44: "discharge, regular",
+}
+ENTRY_FINAL_STATE = 42
+ENTRY_HDF5 = 50
 
 # position of the switches in FR24
 COMPONENTS = {"snow": 0, "banks": 1, "sediment": 2, "contaminants": 3}
@@ -211,20 +222,51 @@ def _compare_output(fn_continuous: str, fn_restart: str,
                     start: float) -> tuple[int, list[str]]:
     """Number of rows after the restart, and the differences."""
 
-    def rows(fn: str) -> list[str]:
+    def rows(fn: str) -> list[tuple[float, str]]:
         times = [(_row_time(line), line) for line in _read(fn)]
-        return [line for time, line in times if time is not None and time > start + TOL_ROW]
+        return [(time, line) for time, line in times if time is not None]
 
+    # The time of a row can be the start of its interval, so the first row may lie
+    # before the restart.
     actual, expected = rows(fn_restart), rows(fn_continuous)
+    n_after = sum(time > start + TOL_ROW for time, _ in expected)
     messages = []
-    if len(actual) != len(expected):
-        messages.append(f"{len(actual)} rows instead of {len(expected)}")
-    for a, b in zip(actual, expected):
+    if not n_after <= len(actual) <= n_after + 1:
+        messages.append(f"{len(actual)} rows, but {n_after} after the restart in "
+                        "the continuous run")
+    for (_, a), (_, b) in zip(reversed(actual), reversed(expected)):
         if a != b:
-            messages.append(f"first different row: {a.strip()[:60]} | "
+            messages.append(f"last different row: {a.strip()[:60]} | "
                             f"{b.strip()[:60]}")
             break
     return len(actual), messages
+
+
+def _compare_visualisation(fn_continuous: str, fn_restart: str,
+                           start: float) -> tuple[int, list[str]]:
+    """
+    Number of records after the restart, and the differences. The restarted file
+    has one record more, with the state at the restart.
+    """
+
+    n_records, messages = 0, []
+    with h5py.File(fn_continuous) as f, h5py.File(fn_restart) as g:
+        if set(f["VARIABLES"]) != set(g["VARIABLES"]):
+            return 0, ["other variables"]
+        for name in f["VARIABLES"]:
+            expected, actual = f["VARIABLES"][name], g["VARIABLES"][name]
+            t_expected, t_actual = expected["time"][:], actual["time"][:]
+            is_after = t_expected > np.float32(start)
+            if t_actual[0] != np.float32(start):
+                messages.append(f"{name}: first record at {t_actual[0]} h")
+            if not np.array_equal(t_actual[1:], t_expected[is_after]):
+                messages.append(f"{name}: other times")
+            elif not np.array_equal(actual["value"][..., 1:],
+                                    expected["value"][..., is_after],
+                                    equal_nan=True):
+                messages.append(f"{name}: other values")
+            n_records += len(t_actual) - 1
+    return n_records, messages
 
 
 def _check_restart(name: str, case: Case, time: float, exe: str) -> bool:
@@ -255,11 +297,33 @@ def _check_restart(name: str, case: Case, time: float, exe: str) -> bool:
                                              os.path.join(directory, fn), start)
             n_rows += n
             messages += [f"{text}: {m}" for m in differences]
+
+    # files with fixed names, one row per time
+    for fn in sorted(glob.glob(os.path.join(dir_continuous, "output_*.csv"))):
+        fn = os.path.basename(fn)
+        if fn in [_rundata_entry(directory, i) for i in ENTRIES_OUTPUT]:
+            continue
+        n, differences = _compare_output(os.path.join(dir_continuous, fn),
+                                         os.path.join(directory, fn), start)
+        n_rows += n
+        messages += [f"{fn}: {m}" for m in differences]
+
+    fn = _rundata_entry(directory, ENTRY_FINAL_STATE)
+    if fn and _read(os.path.join(directory, fn)) != _read(os.path.join(dir_continuous, fn)):
+        messages.append("final state (entry 42): different")
+
+    n_records = 0
+    fn = _rundata_entry(directory, ENTRY_HDF5)
+    if fn:
+        n_records, differences = _compare_visualisation(
+            os.path.join(dir_continuous, fn), os.path.join(directory, fn), start)
+        messages += [f"visualisation: {m}" for m in differences]
+
     if n_dumps == 0 or n_rows == 0:
         messages.append("nothing to compare after the restart")
 
     lines = [f"{label}: {'DIFFERENT' if messages else 'exact'} "
-             f"({n_dumps} dumps, {n_rows} output rows)"]
+             f"({n_dumps} dumps, {n_rows} output rows, {n_records} records)"]
     print("\n".join(lines + [f"    {m}" for m in messages[:20]]), flush=True)
     return not messages
 

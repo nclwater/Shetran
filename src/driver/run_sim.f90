@@ -216,12 +216,13 @@ CONTAINS
          call initialise_colm_cg()  ! dynamically allocate FACE OVERLAP AND LATERALTRANSMISIVITY VALUES
          call initialise_colm_co()  ! dynamically allocate WATER VARIABLES USED IN  THE PREPARATION FOR RUNNING SUBROUTINE COLM
       end if
+      mbflag = 1 ! daily balance output (sb 8/3/06)
+      CALL FROUTPUT('start')  ! Initialization output (sb 08/03/06)
       IF (BHOTRD) THEN
          CALL start_from_hotstart()
          AIOSTO = '11111111111111111111'
          IF (BSTORE) CALL FRRESP(AIOSTO, UZNOW, .FALSE.)
       END IF
-      CALL FROUTPUT('start')  ! Initialization output (sb 08/03/06)
 
       ! Format and print the simulation start date
       c = DATE_FROM_HOUR(tih)
@@ -248,7 +249,7 @@ CONTAINS
       !------------------------------------------------------------------
       !                     MAIN SIMULATION LOOP
       !------------------------------------------------------------------
-      CALL RECORD_VISUALISATION_DATA(rzero)!VISVISVIS
+      CALL RECORD_VISUALISATION_DATA(REAL(UZNOW, KIND=4)) !VISVISVIS
 
       DO
          CALL TMSTEP   !set timestep
@@ -325,8 +326,6 @@ CONTAINS
          !-----------------------------------
          ! mass balance errors
          CALL BALWAT
-         ! sb 8/3/06 make mass balance output called daily
-         mbflag = 1
          CALL FRMB
          IF (BSY) CALL BALSED    !"JE"
          ! unformatted 'RES' file output

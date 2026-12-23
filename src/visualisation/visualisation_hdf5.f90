@@ -294,13 +294,13 @@ CONTAINS
 !>
 !> The public caller first invokes this routine once to arm the writer, then
 !> registers all metadata before the second call triggers [[initialise]]. Static
-!> items are accepted only at the exact sentinel `time == 0`; dynamic items
+!> items are accepted only in the first record of the run; dynamic items
 !> increment their own timestep, extend both datasets, count queued values and
 !> pass a full buffer to [[write_mn]]. The current buffer length is one.
 !>
 !> `mn` must identify a registered item and dynamic `time` values are hours.
 !> The retained `notflag` path is inactive after removal of the old Intel key
-!> test. Exact default-real time comparisons are intentional legacy sentinels.
+!> test.
 !>
 !> @warning
 !> The buffer test is equality with one, not a lower bound. If more than one
@@ -314,13 +314,15 @@ CONTAINS
 !> |:-----|:-------|:------------|
 !> | 2020-09-08 | SB | Introduced deferred initialisation and buffered writes. |
 !> | 2026-04-08 | SB | Replaced legacy pointer handling with `C_PTR` and removed the Intel-specific keyboard test. |
+!> | 2026-12-23 | SvB | Argument for the first record, which is not at time zero after a hotstart. |
 !> @endhistory
-   SUBROUTINE save_visualisation_data_to_disk(mn, time)
+   SUBROUTINE save_visualisation_data_to_disk(mn, time, is_first_record)
       INTEGER, INTENT(IN) :: mn !! Registered visualisation-item index.
       INTEGER, PARAMETER  :: buffer_length_for_storage=1 !! Number of queued values written together.
       INTEGER             :: tc !! Number of values currently queued for the item.
       INTEGER             :: tstep !! One-based dynamic output index; unused for static writes.
-      REAL, INTENT(IN)    :: time !! Simulation time in hours, or zero for a static value.
+      REAL, INTENT(IN)    :: time !! Simulation time in hours.
+      LOGICAL, INTENT(IN) :: is_first_record !! First record of the run, the only one with static items.
       LOGICAL, SAVE       :: one=T !! Guard that discards the pre-registration call.
       LOGICAL, SAVE       :: two=F !! Guard that initialises HDF5 on the next call.
       LOGICAL, SAVE       :: notflag=F !! Inactive legacy early-stop flag.
@@ -337,8 +339,8 @@ CONTAINS
          two = F
          CALL INITIALISE()
       ENDIF
-      IF(time/=zero .AND. .NOT.G_L(mn, 'istimeseries')) RETURN !statics only saved at time=0
-      IF(time==zero) THEN
+      IF(.NOT.is_first_record .AND. .NOT.G_L(mn, 'istimeseries')) RETURN
+      IF(is_first_record) THEN
          tc = 1
       ELSE
          CALL INCREMENT_HDF5_TSTEP_NO(mn)
@@ -350,8 +352,8 @@ CONTAINS
          first_ptr = G_PTR(mn,'first')
          tc = TIME_COUNT(G_C(mn,'typ'), first_ptr)
       ENDIF
-      IF(time==zero .OR. tc==buffer_length_for_storage) &
-         CALL WRITE_MN(mn, tc, time==zero, tstep, G_H5_L(mn,'isreal'), &
+      IF(is_first_record .OR. tc==buffer_length_for_storage) &
+         CALL WRITE_MN(mn, tc, is_first_record, tstep, G_H5_L(mn,'isreal'), &
          G_H5_I(mn,'szorder',jndim), G_H5_I(mn,'ilow'), &
          G_H5_I(mn,'jlow'), G_H5_I(mn,'klow'))
 

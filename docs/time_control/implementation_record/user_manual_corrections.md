@@ -71,4 +71,6 @@ Files without dates have no gaps: the records follow each other.
 * `BHOTTI` selects the first dump at or after this time.
 * A restarted run continues exactly like the run that wrote the dump. Files in the old format can
   still be read, but not exactly (warning 1081).
+* The output files of a restarted run contain only the time after the restart. Totals and output times continue.
+  The first record of the visualisation is the state at the restart, with flows of 0.
 * `docs/Hotstart.md` is replaced in commit 4.9.

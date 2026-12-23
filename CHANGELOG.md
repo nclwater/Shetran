@@ -48,7 +48,9 @@ Contaminants:
 Hotstart:
 
 - **a restarted run now gives exactly the results of the continuous run**, for models without sediment, contaminants and nitrate. The hot file has a new format: text with named items, all digits, and an end mark for each dump
-- files in the old format can still be read, with warning 1081, because they do not contain everything
+- the output of a restarted run contains only the time after the restart. Totals of the water balance, output times and mean values over an output interval continue; before, they started again at zero
+- the first record of the visualisation has the time of the restart. Before, it was labelled 0 h
+- files in the old format can still be read, with warning 1081, because they do not contain everything. The totals then start at zero
 - dumps are written at multiples of the output interval and at the end of the run. The dump after the first step is gone
 - a restart with meltwater in transit in the snow pack no longer crashes
 - a dump after which the results would continue at a time that was edited by hand is rejected (error 1080)

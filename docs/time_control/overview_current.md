@@ -749,8 +749,12 @@ the end of a step. The design is in [`changes_hotstart.md`](changes_hotstart.md)
   continuous run, with the same results. `examples/check_hotstart.py` checks this.
 * **Dump times.** The end of the first step that reaches a multiple of `BHOTST`, and the end
   of the run. There is no dump after the first step any more.
+* **Output.** The files of a restarted run are new. Totals, output times and the sums of an
+  unfinished output interval continue (commit 4.4). The first record of the visualisation holds
+  the state at the restart, at its real time; the flows in it are 0, as in every first record.
 * **Old files** contain only water and snow. They can still be read, with warning 1081; the
-  soft start and a pending cut are then lost, as before.
+  soft start and a pending cut are then lost, as before, and the totals start at zero. The output
+  times are those of the continuous run.
 * **Checks.** No complete dump at or after `BHOTTI`, or a dump that does not fit the model, is
   fatal (1080).
 

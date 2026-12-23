@@ -88,7 +88,8 @@ MODULE visualisation_metadata
    USE VISUALISATION_READ,      ONLY : vp_in, vp_out, mess, mess2, mess3, error_visualisation, R_C, R_I, R_R, COPY
    USE VISUALISATION_STRUCTURE, ONLY : MBR_COUNT, GET_MBR, csz
 
-   USE MOD_PARAMETERS, ONLY : LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY : LENGTH_LINE, I_P, R8P
+   USE mod_state_store, ONLY: state_store
    USE mod_time_control, ONLY: UZNOW
    USE MOD_ERROR, ONLY : errstat_alloc, errstat_dealloc, errstat_fileclose
 
@@ -97,6 +98,8 @@ MODULE visualisation_metadata
    INTEGER, PARAMETER                    :: ndim = 6 !! Number of fixed slots in every HDF5 metadata record.
    REAL, DIMENSION(:), ALLOCATABLE, SAVE :: previous_time !! Last scheduled time accepted for each item, in hours.
    REAL, DIMENSION(:), ALLOCATABLE, SAVE :: next_time !! Next scheduled time for each item, in hours.
+   REAL(KIND=R8P), ALLOCATABLE :: stored_previous(:) !! `previous_time` from the hotstart file, until the first record.
+   REAL(KIND=R8P), ALLOCATABLE :: stored_next(:) !! `next_time` from the hotstart file, until the first record.
    LOGICAL, PARAMETER                    :: T = .TRUE.  !! Legacy shorthand for true.
    LOGICAL, PARAMETER                    :: F = .FALSE. !! Legacy shorthand for false.
    REAL, PARAMETER                       :: zero = 0.0  !! Initial scheduler time, in hours.
@@ -230,7 +233,7 @@ MODULE visualisation_metadata
       REGISTER_DYNAMIC_VISUALISATION_METADATA,        &
       GET_METADATA_C, GET_METADATA_L, GET_METADATA_I, &
       GET_METADATA_PTR, SET_METADATA_PTR,             &
-      TIME_TO_RECORD,                                 &
+      TIME_TO_RECORD, visualisation_state,            &
       HDF5_ITEM, HDF5_ITEMS, ndim,                    &
       GET_METADATA_HDF5_I, GET_METADATA_HDF5_L, GET_METADATA_HDF5_C, &
       INCREMENT_HDF5_TSTEP_NO, csz
@@ -258,15 +261,14 @@ CONTAINS
 !>
 !> On its first call the routine allocates schedule state for the final
 !> `no_items` catalogue and obtains every first due time from [[get_next_time]].
-!> Time zero is always recorded. A later time is due when it reaches the next
-!> schedule within `small=0.001` hours; accepting it advances that item by one
-!> scheduled interval.
+!> The first record of a run contains all items. A later time is due when it
+!> reaches the next schedule within `small=0.001` hours; accepting it advances
+!> that item by one scheduled interval.
 !>
 !> @warning
 !> A call that jumps over several due times advances only one interval. Later
 !> calls remain due until the stored schedule catches up. The saved arrays are
 !> never resized or reset, so all item registration must be complete first.
-!> Exact comparison with real zero is intentional current behavior.
 !> @endwarning
 !>
 !> @history
@@ -274,10 +276,12 @@ CONTAINS
 !> |:-----|:-------|:------------|
 !> | 2004-07 | JE | Added per-item piecewise output scheduling. |
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
+!> | 2026-12-23 | SvB | - | Argument for the first record, which is not at time zero after a hotstart. |
 !> @endhistory
-   LOGICAL FUNCTION time_to_record(n, time) RESULT(r)
+   LOGICAL FUNCTION time_to_record(n, time, is_first_record) RESULT(r)
       INTEGER, INTENT(IN) :: n    !! One-based model-facing item index.
       REAL, INTENT(IN)    :: time !! Current simulation time in hours.
+      LOGICAL, INTENT(IN) :: is_first_record !! First record of the run.
       INTEGER             :: i    !! Array-constructor index used during first-call initialization.
       LOGICAL, SAVE       :: first = T !! First-call initialization guard.
 
@@ -293,8 +297,9 @@ CONTAINS
          CALL errstat_alloc(ios, "next_time", location, emsg, sim_time=UZNOW)
          previous_time = zero
          next_time     = GET_NEXT_TIME( (/(i,i=1,no_items)/) )
+         CALL position_schedule(time)
       ENDIF
-      IF(time==0.0) THEN
+      IF(is_first_record) THEN
          r = T
       ELSEIF(time>=next_time(n)-small) THEN
          r = T
@@ -304,6 +309,81 @@ CONTAINS
          r = F
       ENDIF
    END FUNCTION time_to_record
+
+
+   !> Moves the schedule of all items to the start of a restarted run.
+   !>
+   !> The schedule in the hotstart file is used if it fits the plan of this run. Otherwise the next record
+   !> of an item is the first one of its schedule after the start.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE position_schedule(time)
+      REAL, INTENT(IN) :: time !! Start of the run in hours.
+
+      INTEGER :: n
+      LOGICAL :: is_stored !! The file has a schedule for the same number of items.
+      REAL :: later !! Scheduled time after `next_time` in hours.
+
+      is_stored = .FALSE.
+      IF (ALLOCATED(stored_next)) is_stored = SIZE(stored_next) == no_items
+
+      DO n = 1, no_items
+         IF (is_stored) THEN
+            previous_time(n) = REAL(stored_previous(n))
+            next_time(n) = GET_NEXT_TIME(n)
+            IF (ABS(next_time(n) - REAL(stored_next(n))) <= 0.0) CYCLE
+            previous_time(n) = zero
+            next_time(n) = GET_NEXT_TIME(n)
+         END IF
+         DO WHILE (time >= next_time(n) - small)
+            previous_time(n) = next_time(n)
+            later = GET_NEXT_TIME(n)
+            IF (later <= next_time(n)) EXIT ! step below the resolution of the time
+            next_time(n) = later
+         END DO
+      END DO
+
+   END SUBROUTINE position_schedule
+
+
+   !> Writes or reads the schedule of the visualisation output.
+   !>
+   !> The items of this run are not registered yet when the file is read. [[position_schedule]] therefore
+   !> uses the values later.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE visualisation_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P) :: ios
+      INTEGER(KIND=I_P) :: n
+
+      n = 0
+      IF (.NOT. store%is_reading() .AND. ALLOCATED(next_time)) n = SIZE(next_time)
+      CALL store%item('visualisation/items', n)
+      IF (n == 0) RETURN
+
+      IF (.NOT. ALLOCATED(stored_next)) THEN
+         ALLOCATE (stored_previous(n), stored_next(n), STAT=ios, ERRMSG=emsg)
+         CALL errstat_alloc(ios, 'stored_previous, stored_next', 'VISUALISATION_METADATA:visualisation_state', emsg, sim_time=UZNOW)
+      END IF
+      IF (.NOT. store%is_reading()) THEN
+         stored_previous = previous_time
+         stored_next = next_time
+      END IF
+      CALL store%item('visualisation/previous_time', stored_previous)
+      CALL store%item('visualisation/next_time', stored_next)
+
+   END SUBROUTINE visualisation_state
 
 
 
