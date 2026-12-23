@@ -15,7 +15,7 @@ The refactor is feasible with a small, well-defined change set and without
 changing results, except where a rule is changed on purpose.
 
 * **State.** 13 variables spread over `sglobal`, `AL_C`, `AL_D` and `FRmod`
-  move into `src/core/mod_time_control.f90` as `PROTECTED`. Including the two
+  move into `src/util/mod_time_control.f90` as `PROTECTED`. Including the two
   reduction flags and two unused variables, 35 writes in 6 files have to go. No
   component receives one of the 13 through an `INTENT(OUT)` or `INTENT(INOUT)`
   argument.
