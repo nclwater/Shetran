@@ -24,7 +24,7 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* Precipitation 24 mm. Mass-balance residual at the end −0.07 mm.
+* Precipitation 24 mm. Mass-balance residual at the end −0.03 mm.
 * Before the fix, subsurface storage rose by 170 mm; residual ≈ −193.5 mm.
 
 The run finishes normally (exit code 0).

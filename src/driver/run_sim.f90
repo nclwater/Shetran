@@ -314,7 +314,7 @@ CONTAINS
          END IF
          CALL RECORD_VISUALISATION_DATA(REAL(uznow, KIND=4))  !VISVISVIS
          CALL FROUTPUT('main ')  !sb 02/05/07 additional output
-         IF (uznow > icounter3) then
+         IF (uznow >= icounter3) then
             call cpu_time(current_time)
             write(OUTPUT_UNIT,9751,advance="no") achar(13), uznow, min(100*uznow/(TTH - TIH),100.00),int(current_time - start_time), int((current_time - start_time)/(uznow/(TTH - TIH))-(current_time - start_time))
             call flush (OUTPUT_UNIT)

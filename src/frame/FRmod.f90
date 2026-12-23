@@ -2959,7 +2959,7 @@ CONTAINS
 
 !> @brief Writes scheduled catchment-average balance and water-table rows.
 !>
-!> Once `UZNOW` exceeds `icounter2`, cumulative balance/storage entries
+!> Once `UZNOW` reaches `icounter2`, cumulative balance/storage entries
 !> `BALANC(7:17)` are converted from cubic metres to millimetres over `CAREA`
 !> and written to `MAS`. The threshold then advances by 24 h. Selected
 !> water-table depths are written on the same schedule.
@@ -2970,7 +2970,7 @@ CONTAINS
 !> | 2026-05-03 | SvB | Extracted periodic mass-balance output from `FROUTPUT`. |
 !> @endhistory
       SUBROUTINE write_periodic_mass_balance()
-         IF (uznow <= icounter2) RETURN
+         IF (uznow < icounter2) RETURN
 
          WRITE (mas, '(F16.3,11('','',F16.3))') uznow, &
             balanc(7)*1000.0D0/carea, &

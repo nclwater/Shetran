@@ -124,7 +124,7 @@ Tick when the commit is done.
 | [x] | [4.8](4.08_hotstart_modes.md) | Hotstart: use as an initial state |
 | [x] | [4.9](4.09_hotstart_docs.md) | Hotstart: documentation |
 | [x] | [A](4.99_final_check_A.md) | Final check, first merge request |
-| [ ] | [5.1](5.01_output_exact_times.md) | Output at exactly reached times |
+| [x] | [5.1](5.01_output_exact_times.md) | Output at exactly reached times |
 | [ ] | [5.2](5.02_factor_two_steps.md) | Steps in factors of two |
 | [ ] | [5.3](5.03_save_restore.md) | Save and restore a step |
 | [ ] | [5.4](5.04_status_values.md) | Status values and held messages |
