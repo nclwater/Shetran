@@ -180,12 +180,13 @@ the given error.
 
 | Case | Asserts |
 |:-----|:--------|
-| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; a layout with a reader of its own |
+| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; gaps and early stamps for rain, PE and temperature; a start inside a record or in a gap; regular but rounded stamps (daily, 1, 5 and 20 minutes) without a warning and with the exact depth; a layout with a reader of its own |
 | `too_short` | The file ends before the run: 1075 |
 | `missing_value` | The run needs a record with a missing value: 1075 |
 | `unreadable`, `dated_few_values` | Text or too few values: 24 |
 | `dated_before_run` | The file ends before the start of the run: 1075 |
-| `dated_late` | The file starts more than one interval after the run: 1079 |
+| `dated_late`, `dated_end_of_interval` | The file starts after the run: 1079 |
+| `dated_not_increasing` | A time stamp is not later than the one before: 1079 |
 | `dated_blank_line` | A blank line in a dated file stops the run |
 
 # Shared assertion support

@@ -5,7 +5,7 @@ PROGRAM test_time_series
    USE MOD_PARAMETERS, ONLY: R8P
    USE mod_error, ONLY: FID_logfile
    USE SGLOBAL, ONLY: rootdir
-   USE UTILSMOD, ONLY: HOUR_FROM_DATE
+   USE UTILSMOD, ONLY: HOUR_FROM_DATE, DATE_FROM_HOUR
    USE mod_time_series, ONLY: time_series, SERIES_DEPTH, SERIES_STATE, SERIES_RATE
    USE shetran_test_support, ONLY: assert_close_real, assert_equal_integer, assert_true, finish_tests
 
@@ -34,6 +34,16 @@ PROGRAM test_time_series
       CALL test_dated_long_line()
       CALL test_dated_no_final_newline()
       CALL test_other_layout()
+      CALL test_gap_rain()
+      CALL test_gap_pe()
+      CALL test_gap_state()
+      CALL test_early_stamp()
+      CALL test_start_inside_record()
+      CALL test_start_in_gap()
+      CALL test_regular_stamps(24.0_R8P, 24.0_R8P, 1979, 732, 'regular: daily')
+      CALL test_regular_stamps(5.0_R8P/60.0_R8P, 0.0833_R8P, 2015, 20000, 'regular: 5 minutes')
+      CALL test_regular_stamps(1.0_R8P/3.0_R8P, 0.33_R8P, 2015, 20000, 'regular: 20 minutes')
+      CALL test_regular_stamps(1.0_R8P/60.0_R8P, 0.0167_R8P, 2015, 20000, 'regular: 1 minute')
       CALL finish_tests()
 
       ! the following cases must stop with a fatal error
@@ -49,6 +59,10 @@ PROGRAM test_time_series
       CALL read_all(['1979-12-01T00:00:00 1.0'], 1.0_R8P, is_dated=.TRUE.)
    CASE ('dated_few_values')
       CALL read_all(['1980-01-01T00:00:00 1.0'], 1.0_R8P, 2, is_dated=.TRUE.)
+   CASE ('dated_not_increasing')
+      CALL read_all(['1980-01-01T00:00:00 1.0', '1980-01-01T01:00:00 1.0', '1980-01-01T01:00:00 1.0'], 3.0_R8P, is_dated=.TRUE.)
+   CASE ('dated_end_of_interval')
+      CALL read_all(['1980-01-01T01:00:00 1.0', '1980-01-01T02:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
    CASE ('dated_blank_line')
       CALL read_all(['1980-01-01T00:00:00 1.0', '                       '], 2.0_R8P, is_dated=.TRUE.)
    CASE DEFAULT
@@ -291,6 +305,126 @@ CONTAINS
       CALL assert_close_real(REAL(values(1)), 0.0, 1.0E-6, 'other layout: rain is 0 in the overshoot')
       CALL assert_close_real(REAL(values(2)), 3.0, 1.0E-6, 'other layout: the state holds')
    END SUBROUTINE test_other_layout
+
+   !> Rain is zero in a gap after one interval; the depth of the record is kept.
+   SUBROUTINE test_gap_rain()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1)
+
+      CALL open_series(series, ['1980-01-01T00:00:00 1.0', '1980-01-01T01:00:00 4.0', '1980-01-01T05:00:00 2.0'], &
+                       6.0_R8P, SERIES_DEPTH, is_dated=.TRUE.)
+      CALL series%get_sum(0.0_R8P, 1.5_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 3.0, 1.0E-6, 'gap, rain: before the gap')
+      CALL series%get_sum(0.0_R8P, 5.0_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 5.0, 1.0E-6, 'gap, rain: up to the end of the gap')
+      CALL series%get_sum(0.0_R8P, 5.5_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 6.0, 1.0E-6, 'gap, rain: the record after the gap keeps its time')
+      CALL assert_equal_integer(series%count_irregular(), 1, 'gap, rain: number of cases')
+   END SUBROUTINE test_gap_rain
+
+   !> PE is interpolated in a gap, with one constant rate per interval.
+   SUBROUTINE test_gap_pe()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1), record_start, record_end
+      INTEGER :: fid
+
+      OPEN (NEWUNIT=fid, STATUS='SCRATCH', FORM='FORMATTED')
+      WRITE (fid, '(A)') '1980-01-01T00:00:00 1.0', '1980-01-01T03:30:00 8.0'
+      REWIND (fid)
+      CALL series%open(fid, 'test', SERIES_DEPTH, 1, 1.0_R8P, run_start, run_start + 4.5_R8P, .TRUE., &
+                       is_zero_after_end=[.FALSE.])
+      ! rates 1 + 7*t/3.5 at the start of the intervals from 1, 2 and 3 h
+      CALL series%get_sum(0.0_R8P, 2.0_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 4.0, 1.0E-5, 'gap, PE: first interval of the gap')
+      CALL series%get_sum(0.0_R8P, 3.5_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 12.5, 1.0E-5, 'gap, PE: whole gap')
+      CALL series%get_sum(0.0_R8P, 4.0_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 16.5, 1.0E-5, 'gap, PE: the record after the gap keeps its time')
+      CALL series%get_record(5, record_start, record_end, total) ! after the empty record at the start
+      CALL assert_close_real(REAL(record_start), 3.0, 1.0E-6, 'gap, PE: start of the last filled record')
+      CALL assert_close_real(REAL(record_end), 3.5, 1.0E-6, 'gap, PE: the last filled record ends at the stamp')
+   END SUBROUTINE test_gap_pe
+
+   SUBROUTINE test_gap_state()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: values(1)
+
+      CALL open_series(series, ['1980-01-01T00:00:00 5.0', '1980-01-01T04:00:00 7.0'], 5.0_R8P, SERIES_STATE, is_dated=.TRUE.)
+      CALL series%get_value(3.9_R8P, values)
+      CALL assert_close_real(REAL(values(1)), 5.0, 1.0E-6, 'gap, state: the last value holds')
+      CALL series%get_value(4.1_R8P, values)
+      CALL assert_close_real(REAL(values(1)), 7.0, 1.0E-6, 'gap, state: the next value starts at its stamp')
+   END SUBROUTINE test_gap_state
+
+   !> The next stamp comes before the interval has ended.
+   SUBROUTINE test_early_stamp()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1)
+
+      CALL open_series(series, ['1980-01-01T00:00:00 1.0', '1980-01-01T00:30:00 4.0'], 1.5_R8P, SERIES_DEPTH, is_dated=.TRUE.)
+      CALL series%get_sum(0.0_R8P, 0.25_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 0.5, 1.0E-6, 'early stamp: higher rate')
+      CALL series%get_sum(0.0_R8P, 1.5_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 5.0, 1.0E-6, 'early stamp: the depth is kept')
+      CALL assert_equal_integer(series%count_irregular(), 1, 'early stamp: number of cases')
+   END SUBROUTINE test_early_stamp
+
+   !> Only the part of the first record after the start of the run counts.
+   SUBROUTINE test_start_inside_record()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1)
+
+      CALL open_series(series, ['1979-12-31T22:45:00 9.0', '1979-12-31T23:45:00 1.0', '1980-01-01T00:45:00 4.0'], &
+                       1.0_R8P, SERIES_DEPTH, is_dated=.TRUE.)
+      CALL series%get_sum(0.0_R8P, 1.0_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 1.75, 1.0E-6, 'start inside a record')
+      CALL assert_equal_integer(series%count_irregular(), 0, 'start inside a record: number of cases')
+   END SUBROUTINE test_start_inside_record
+
+   SUBROUTINE test_start_in_gap()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1)
+
+      CALL open_series(series, ['1979-12-31T20:00:00 9.0', '1980-01-01T02:00:00 4.0'], 3.0_R8P, SERIES_DEPTH, is_dated=.TRUE.)
+      CALL series%get_sum(0.0_R8P, 2.5_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 2.0, 1.0E-6, 'start in a gap')
+   END SUBROUTINE test_start_in_gap
+
+   !> Rounded stamps and intervals are neither gaps nor overlaps, and nothing adds up.
+   SUBROUTINE test_regular_stamps(step, interval, year, n, name)
+      REAL(KIND=R8P), INTENT(IN) :: step !! Distance of the stamps (h).
+      REAL(KIND=R8P), INTENT(IN) :: interval !! Interval as in ET3 (h).
+      INTEGER, INTENT(IN) :: year !! The series starts on 1 January.
+      INTEGER, INTENT(IN) :: n !! Number of records.
+      CHARACTER(LEN=*), INTENT(IN) :: name
+
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: start, total(1), depth, now, next
+      INTEGER :: fid, i, date(6)
+
+      start = HOUR_FROM_DATE(year, 1, 1, 0, 0)
+      OPEN (NEWUNIT=fid, STATUS='SCRATCH', FORM='FORMATTED')
+      DO i = 0, n - 1
+         date = DATE_FROM_HOUR(start + i*step + 1.0E-3_R8P)
+         WRITE (fid, '(I4.4, 2("-", I2.2), "T", I2.2, 2(":", I2.2), F6.2)') date(1:5), 0, 1.0
+      END DO
+      REWIND (fid)
+      CALL series%open(fid, 'test', SERIES_DEPTH, 1, interval, start, start + n*step, .TRUE.)
+
+      depth = 0.0_R8P
+      now = 0.0_R8P
+      DO i = 1, n/10
+         next = i*10*step
+         CALL series%move_to(now)
+         CALL series%get_sum(now, next, total)
+         depth = depth + total(1)
+         now = next
+      END DO
+      ! the last record has no next stamp, so it ends after the rounded interval
+      CALL assert_true(ABS(depth - 10*(n/10)) < MAX(1.0E-6_R8P, 1.0_R8P - step/interval + 1.0E-6_R8P), name//': total depth')
+      CALL assert_equal_integer(series%count_irregular(), 0, name//': number of cases')
+      CLOSE (fid)
+   END SUBROUTINE test_regular_stamps
 
    SUBROUTINE read_fixed(fid, values, ios, emsg)
       INTEGER, INTENT(IN) :: fid

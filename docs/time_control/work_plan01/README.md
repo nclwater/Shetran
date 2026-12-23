@@ -102,7 +102,7 @@ Tick when the commit is done.
 | [x] | [2.6](2.06_clean_up_and_docs.md) | Dead variables and documentation |
 | [x] | [3.1](3.01_mn_temperature.md) | Nitrate must not write the global `TA` |
 | [x] | [3.2](3.02_reader.md) | Reader for met series |
-| [ ] | [3.3](3.03_time_stamps.md) | Time stamps determine the record times |
+| [x] | [3.3](3.03_time_stamps.md) | Time stamps determine the record times |
 | [ ] | [3.4](3.04_blank_lines.md) | Blank lines at the end of a dated file |
 | [ ] | [3.5](3.05_boundary_series.md) | Boundary series |
 | [ ] | [3.6](3.06_vegetation_every_step.md) | Vegetation tables in full-met mode |

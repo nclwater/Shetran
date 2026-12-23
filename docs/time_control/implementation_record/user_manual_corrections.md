@@ -30,5 +30,20 @@ The end of the simulation (FR6) must be after its start (FR4).
 | Combinations of options that leave input undefined or unread | See the record of commit 1.5 | 1077 |
 | Hotstart file | Must have a complete record at or after the start time | 1080 |
 | Hotstart with sediment, contaminants or nitrate | Not possible yet | 1082 |
+| Missing value in a met file (`,,`) | Not allowed in a record that the run needs | 1075 |
+| Dated met file | Must start at the start of the run or earlier; stamps must increase | 1079 |
 
 During the run, a snow pack that is not finite or has more than 400 meltwater slugs stops it (1078).
+
+## Met files with dates (`BMETDATES`, fourth flag of ET1)
+
+* A time stamp is the **start** of the interval to which the record applies. The length of the interval
+  comes from ET3. Files with stamps at the end of the interval have to be moved by one interval.
+* The stamps determine when a record applies. Rounding of up to 0.01 h does not matter.
+
+| Next stamp | Rain | Potential evaporation | Temperature |
+|:-----------|:-----|:----------------------|:------------|
+| Later than one interval (gap), warning 1079 | Zero in the gap | Interpolated in the gap | Last value holds |
+| Earlier, warning 1079 | The whole depth falls before it | Same | Next value from its stamp |
+
+Files without dates have no gaps: the records follow each other.

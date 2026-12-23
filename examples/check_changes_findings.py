@@ -278,10 +278,10 @@ def check_met_bad_record() -> tuple[str, str]:
 
 def check_met_date_gap() -> tuple[str, str]:
     t = _last("change-met-date-gap")["Cumulative_Transpiration"]
-    t0 = _last("Cobres1D")["Cumulative_Transpiration"]
-    details = (f"transpiration {t:.3f} mm, without the gap (Cobres1D) "
-               f"{t0:.3f} mm; run ended normally")
-    return (REPRODUCED if abs(t - t0) > 0.01 else NOT_REPRODUCED), details
+    t0 = _last("change-met-date-gap-ref")["Cumulative_Transpiration"]
+    details = (f"transpiration {t:.3f} mm, with the missing records written "
+               f"out {t0:.3f} mm")
+    return (REPRODUCED if abs(t - t0) > 0.001 else NOT_REPRODUCED), details
 
 
 def check_met_blank_line() -> tuple[str, str]:
@@ -348,7 +348,8 @@ CHECKS = {
     "met-bad-record": (check_met_bad_record, [
         "change-met-bad-record", "change-met-bad-record-ref"
     ]),
-    "met-date-gap": (check_met_date_gap, ["change-met-date-gap", "Cobres1D"]),
+    "met-date-gap": (check_met_date_gap,
+                     ["change-met-date-gap", "change-met-date-gap-ref"]),
     "met-blank-line": (check_met_blank_line, ["change-met-blank-line"]),
     "zq-derivative": (check_zq_derivative, ["change-zq-derivative"]),
     "zq-interpolation": (check_zq_interpolation, ["change-zq-interpolation"]),

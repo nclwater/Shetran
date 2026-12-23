@@ -12,6 +12,14 @@ Input that led to wrong results or a crash without a message now stops the run:
 - hotstarts without a usable record (error 1080), or with sediment, contaminants or nitrate (error 1082)
 - step settings and run windows that cannot work (error 1070). This includes `TMAX` above 2 h, which was capped at 2 h before. Unusual values of `PALFA` give warning 1072
 
+Met files:
+
+- in files with dates (`BMETDATES`) the time stamps now determine when a record applies. Before, only their order counted, and a gap shifted all later records to earlier times. In a gap, rain is zero, potential evaporation is interpolated, and temperature holds; warning 1079 names the first gap
+- a dated file must start at the start of the run or earlier, otherwise the run stops with error 1079. **Files with time stamps at the end of the interval no longer run**: a time stamp is the start of the interval, so move the stamps by one interval
+- a missing value in a record that the run needs (`,,`) stops the run (error 1075)
+- after a hotstart, the first step no longer gets the rain from before the restart time a second time
+- the nitrate component no longer changes the air temperature of the snow component
+
 Time step:
 
 - the time step and the simulation clock are in the new module `mod_time_control`

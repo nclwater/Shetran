@@ -304,7 +304,8 @@ signature, with and without the fix.
 | `change-veg-end-early` | `change-met-vegetation` | Vegetation tables that end before the run are a fatal error | 1 |
 | `change-met-bad-record` | `Slapton-1D-1year-nitrate` | rest 1.4 (fixed): unreadable MED record is a fatal error | 1 |
 | `change-met-bad-record-ref` | `Slapton-1D-1year-nitrate` | rest 1.4: reference | 0 |
-| `change-met-date-gap` | `Cobres1D` | rest 1.5: dates ignored, a gap shifts the series | 0 |
+| `change-met-date-gap` | `Cobres1D` | rest 1.5 (fixed): gap in dated met files | 0 |
+| `change-met-date-gap-ref` | `change-met-date-gap` | Reference: the missing records are written out | 0 |
 | `change-met-end-exact` | `Cobres1D` | Series that end exactly with the run are accepted | 0 |
 | `change-met-end-early` | `Cobres1D` | Rain series that ends before the run is a fatal error | 1 |
 | `change-met-blank-line` | `Cobres1D` | rest 1.6: blank last line is fatal error 4820 | 1 |

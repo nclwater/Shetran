@@ -20,9 +20,21 @@
 !> | Input | Rule |
 !> |:------|:-----|
 !> | File without dates | List-directed: a record may span several lines, blank lines are skipped, and text after the last value is ignored |
-!> | File with dates | One line per record: time stamp, then the values |
+!> | File with dates | One line per record: time stamp, then the values. The stamps determine the times of the records, see below |
 !> | Missing value (`,,`) | Fatal error 1075 if the run needs the record |
 !> | End of the file | Fatal error 1075 if the missing record would start before the end of the run by more than `TIME_TOLERANCE`. Otherwise a last record follows for the overshoot of the last step: rain is 0, other values hold |
+!>
+!> In a file with dates, a record starts at its stamp. It ends at the next stamp, if
+!> that follows after one interval, within `TIME_TOLERANCE`. Rounded stamps or
+!> intervals therefore do not add up. Other cases:
+!>
+!> | Next stamp | Rain | PE (`is_zero_after_end` = false) | State |
+!> |:-----------|:-----|:---|:------|
+!> | Later (gap), warning 1079 | 0 after one interval | After one interval, linear between the rates of the two records, constant in each interval | Holds |
+!> | Earlier, warning 1079 | The whole depth falls before it | Same | Value up to the stamp |
+!> | Not after the last one | Error 1079 | Same | Same |
+!>
+!> A file whose first stamp is after the start of the run stops it with error 1079.
 !>
 !> Times are in hours since the start of the run.
 !>
@@ -30,13 +42,14 @@
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version. The rules for the end of a file and the dated records are from [[rest(module)]]. |
+!> | 2026-12-23 | SvB | - | The time stamps determine the times of dated records; before, they were only used to find the first record. |
 !> @endhistory
 MODULE mod_time_series
 
    USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_LINE, LENGTH_FILEPATH, LENGTH_TEXT_R8P
-   USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, FID_logfile, errstat_alloc
+   USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile, errstat_alloc
    USE mod_time_control, ONLY: UZNOW
-   USE UTILSMOD, ONLY: HOUR_FROM_DATE, TIME_TOLERANCE
+   USE UTILSMOD, ONLY: HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
    USE stdlib_system, ONLY: base_name
 
    IMPLICIT NONE
@@ -79,6 +92,11 @@ MODULE mod_time_series
       LOGICAL :: is_dated = .FALSE. !! Records start with a time stamp.
       LOGICAL :: has_ended = .FALSE. !! End of the file reached; it must not be read again.
       LOGICAL :: is_line_pending = .FALSE. !! `line` holds a record that is not in the buffer yet.
+      REAL(KIND=R8P) :: pending_start = 0.0_R8P !! Start of the record in `line` [h].
+      LOGICAL :: is_gap_open = .FALSE. !! The gap before the record in `line` is not filled yet.
+      REAL(KIND=R8P) :: gap_first_stamp = 0.0_R8P !! Start of the record before the gap [h].
+      INTEGER(KIND=I_P) :: n_gaps = 0 !! Number of stamps that are later than expected.
+      INTEGER(KIND=I_P) :: n_early = 0 !! Number of stamps that are earlier than expected.
       INTEGER(KIND=I_P) :: n_read = 0 !! Number of records read, for messages.
       CHARACTER(LEN=:), ALLOCATABLE :: line !! Last dated record as text.
       PROCEDURE(read_values_interface), POINTER, NOPASS :: read_values => NULL() !! Read routine for other layouts.
@@ -96,7 +114,12 @@ MODULE mod_time_series
       PROCEDURE, PUBLIC :: get_record => series_get_record
       PROCEDURE, PUBLIC :: get_sum => series_get_sum
       PROCEDURE, PUBLIC :: get_value => series_get_value
+      PROCEDURE, PUBLIC :: report => series_report
+      PROCEDURE, PUBLIC :: count_irregular => series_count_irregular
       PROCEDURE :: read_next
+      PROCEDURE :: read_next_dated
+      PROCEDURE :: fill_gap
+      PROCEDURE :: warn_stamp
       PROCEDURE :: read_line
       PROCEDURE :: find_first_record
       PROCEDURE :: append_record
@@ -109,7 +132,7 @@ CONTAINS
 
    !> summary: Connects the series to a file that is already open.
    !>
-   !> In a dated file, records that start before the start of the run are skipped.
+   !> In a dated file, records that end before the start of the run are skipped.
    !>
    !> @history
    !> | Date | Author | Description |
@@ -147,6 +170,9 @@ CONTAINS
       self%is_dated = is_dated
       self%has_ended = .FALSE.
       self%is_line_pending = .FALSE.
+      self%is_gap_open = .FALSE.
+      self%n_gaps = 0
+      self%n_early = 0
       self%n_read = 0
       self%read_values => NULL()
       IF (PRESENT(read_values)) self%read_values => read_values
@@ -167,7 +193,13 @@ CONTAINS
       self%values(:, 1) = 0.0_R8P
       self%numbers(1) = 0
 
-      IF (is_dated) CALL self%find_first_record()
+      IF (is_dated) THEN
+         CALL self%find_first_record()
+         ! the first record may start before the run
+         self%starts(1) = self%pending_start
+         self%ends(1) = self%pending_start
+         CALL self%move_to(0.0_R8P)
+      END IF
 
    END SUBROUTINE series_open
 
@@ -285,7 +317,8 @@ CONTAINS
 
    !> summary: Reads the next record into the buffer.
    !>
-   !> The record starts at the end of the last one.
+   !> The record starts at the end of the last one, except in a dated file, see
+   !> [[read_next_dated]].
    !>
    !> @history
    !> | Date | Author | Description |
@@ -297,9 +330,13 @@ CONTAINS
 
       REAL(KIND=R8P) :: record(self%n_values)
       REAL(KIND=R8P) :: record_start
-      REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
       INTEGER :: ios
       CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      IF (self%is_line_pending) THEN
+         CALL self%read_next_dated()
+         RETURN
+      END IF
 
       record_start = self%ends(self%last)
       ios = 0
@@ -310,16 +347,7 @@ CONTAINS
          IF (ASSOCIATED(self%read_values)) THEN
             CALL self%read_values(self%fid, record, ios, emsg)
          ELSE IF (self%is_dated) THEN
-            IF (.NOT. self%is_line_pending) CALL self%read_line(stamp, ios, emsg)
-            self%is_line_pending = .FALSE.
-            IF (ios == 0) THEN
-               READ (self%line(LENGTH_STAMP + 1:), *, IOSTAT=ios, IOMSG=emsg) record
-               ! too few values in a line are an error, not the end of the file
-               IF (ios < 0) THEN
-                  ios = 1
-                  emsg = 'The line has too few values.'
-               END IF
-            END IF
+            ios = -1 ! no line is left, see read_next_dated
          ELSE
             READ (self%fid, *, IOSTAT=ios, IOMSG=emsg) record
          END IF
@@ -341,6 +369,204 @@ CONTAINS
       CALL self%append_record(record_start, record_start + self%interval, record)
 
    END SUBROUTINE read_next
+
+   !> summary: Moves the dated record in `line` to the buffer and reads the next line.
+   !>
+   !> The next stamp gives the end of the record. See the table in the description of
+   !> the module for stamps that are later or earlier than expected.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE read_next_dated(self)
+      CLASS(time_series), INTENT(INOUT) :: self
+
+      REAL(KIND=R8P) :: record(self%n_values)
+      REAL(KIND=R8P) :: record_start, record_end, next_start
+      REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
+      LOGICAL :: is_gap
+      INTEGER :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg, message
+
+      emsg = ''
+      record_start = self%pending_start
+
+      record = MISSING_VALUE
+      READ (self%line(LENGTH_STAMP + 1:), *, IOSTAT=ios, IOMSG=emsg) record
+      IF (ios < 0) emsg = 'The line has too few values.'
+      IF (ios /= 0) CALL self%stop_on_read_error(emsg)
+      self%n_read = self%n_read + 1
+
+      ! the next stamp
+      is_gap = .FALSE.
+      record_end = record_start + self%interval
+      next_start = record_end
+      CALL self%read_line(stamp, ios, emsg)
+      IF (ios > 0) CALL self%stop_on_read_error(emsg)
+      self%is_line_pending = ios == 0
+
+      IF (self%is_line_pending) THEN
+         next_start = stamp - self%hour_start
+         IF (next_start <= record_start) THEN
+            WRITE (message, '(3A,I0,3A)') 'The ', self%label, ': the time stamp of record ', self%n_read + 1, ' (', &
+               stamp_text(stamp), ') is not later than the one before.'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1079, FID_logfile, 0, 0, TRIM(message), UZNOW)
+         ELSE IF (next_start > record_end + TIME_TOLERANCE) THEN
+            is_gap = .TRUE.
+            CALL self%warn_stamp(stamp, next_start - record_end)
+            IF (self%series_kind == SERIES_STATE) record_end = next_start
+         ELSE
+            IF (next_start < record_end - TIME_TOLERANCE) CALL self%warn_stamp(stamp, next_start - record_end)
+            record_end = next_start
+         END IF
+      END IF
+
+      IF (self%series_kind == SERIES_DEPTH) THEN
+         WHERE (record > MISSING_VALUE) record = record/(record_end - record_start)
+      END IF
+
+      ! the gap before this record, then the record
+      IF (self%is_gap_open) CALL self%fill_gap(record_start, record)
+      CALL self%append_record(record_start, record_end, record)
+
+      self%is_gap_open = is_gap .AND. self%series_kind /= SERIES_STATE
+      self%gap_first_stamp = record_start
+      self%pending_start = next_start
+
+      ! rain is 0 in a gap, whatever the next record contains
+      IF (self%is_gap_open .AND. ALL(self%is_zero_after_end)) THEN
+         CALL self%append_record(record_end, next_start, SPREAD(0.0_R8P, 1, self%n_values))
+         self%is_gap_open = .FALSE.
+      END IF
+
+   END SUBROUTINE read_next_dated
+
+   !> summary: Fills the gap between the last record in the buffer and the next one.
+   !>
+   !> Adds one record for each interval. Its rate is interpolated between the rates
+   !> of the two records at their stamps, for the start of the interval. The last one
+   !> ends at the next stamp.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE fill_gap(self, next_start, next_rate)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: next_start !! Start of the record after the gap [h].
+      REAL(KIND=R8P), INTENT(IN) :: next_rate(:) !! Rates of the record after the gap.
+
+      REAL(KIND=R8P) :: last_rate(self%n_values), rate(self%n_values)
+      REAL(KIND=R8P) :: time_start, time_end, weight
+
+      last_rate = self%values(:, self%last)
+      time_start = self%ends(self%last)
+
+      DO WHILE (time_start < next_start)
+         time_end = time_start + self%interval
+         IF (time_end > next_start - TIME_TOLERANCE) time_end = next_start
+         weight = (time_start - self%gap_first_stamp)/(next_start - self%gap_first_stamp)
+
+         ! a missing value on one side is also missing in the gap
+         rate = MISSING_VALUE
+         WHERE (last_rate > MISSING_VALUE .AND. next_rate > MISSING_VALUE) rate = last_rate + (next_rate - last_rate)*weight
+
+         CALL self%append_record(time_start, time_end, rate)
+         time_start = time_end
+      END DO
+
+   END SUBROUTINE fill_gap
+
+   !> summary: Counts a stamp that is later or earlier than expected; warns about the first one.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE warn_stamp(self, stamp, difference)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: stamp !! Time stamp, absolute hour count [h].
+      REAL(KIND=R8P), INTENT(IN) :: difference !! Difference from the expected time; positive for a gap [h].
+
+      CHARACTER(LEN=:), ALLOCATABLE :: reaction
+      CHARACTER(LEN=LENGTH_LINE) :: message
+
+      IF (self%n_gaps + self%n_early == 0) THEN
+         IF (difference < 0.0_R8P) THEN
+            reaction = 'The record before it ends there.'
+         ELSE IF (self%series_kind == SERIES_STATE) THEN
+            reaction = 'The last value holds in the gap.'
+         ELSE IF (ALL(self%is_zero_after_end)) THEN
+            reaction = 'The value in the gap is 0.'
+         ELSE
+            reaction = 'The values in the gap are interpolated between the records on both sides.'
+         END IF
+         WRITE (message, '(5A,F0.3,3A)') 'The ', self%label, ': the record at ', stamp_text(stamp), ' is ', &
+            ABS(difference), ' h '//TRIM(MERGE('later  ', 'earlier', difference > 0.0_R8P)), ' than expected. ', &
+            reaction//' Further cases are only counted.'
+         CALL RAISE_ERROR(ERRLVL_warn, 1079, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END IF
+
+      IF (difference > 0.0_R8P) THEN
+         self%n_gaps = self%n_gaps + 1
+      ELSE
+         self%n_early = self%n_early + 1
+      END IF
+
+   END SUBROUTINE warn_stamp
+
+   !> summary: Writes the number of irregular time stamps to the PRI file, if there are any.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE series_report(self)
+      CLASS(time_series), INTENT(IN) :: self
+
+      IF (self%n_gaps + self%n_early == 0) RETURN
+      WRITE (FID_logfile, '(1X, 3A, I0, A, I0, A)') 'Time stamps in the ', self%label, ': ', self%n_gaps, &
+         ' gaps, ', self%n_early, ' records that are shorter than the interval.'
+
+   END SUBROUTINE series_report
+
+   !> summary: Number of time stamps that are later or earlier than expected.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   PURE FUNCTION series_count_irregular(self) RESULT(n)
+      CLASS(time_series), INTENT(IN) :: self
+      INTEGER(KIND=I_P) :: n
+
+      n = self%n_gaps + self%n_early
+
+   END FUNCTION series_count_irregular
+
+   !> summary: Date and time of an absolute hour count, for messages.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   FUNCTION stamp_text(stamp) RESULT(text)
+      REAL(KIND=R8P), INTENT(IN) :: stamp !! Absolute hour count [h].
+      CHARACTER(LEN=16) :: text
+
+      INTEGER :: date(6)
+
+      date = DATE_FROM_HOUR(stamp + 1.0E-3_R8P) ! rounding must not give the minute before
+      WRITE (text, '(I4.4, 2(A, I2.2), A, I2.2, A, I2.2)') date(1), '-', date(2), '-', date(3), 'T', date(4), ':', date(5)
+
+   END FUNCTION stamp_text
 
    !> summary: Adds a record to the buffer, and makes room for it if necessary.
    !>
@@ -433,9 +659,8 @@ CONTAINS
 
    !> summary: Moves a dated file to the first record of the run.
    !>
-   !> This is the first record that starts at the start of the run or later, within
-   !> `TIME_TOLERANCE`. The first record of the file may start at most one interval
-   !> after the start of the run; otherwise the run stops with error 1079.
+   !> This is the last record that starts at the start of the run or earlier, within
+   !> `TIME_TOLERANCE`. If the file has none, the run stops with error 1079.
    !>
    !> @history
    !> | Date | Author | Description |
@@ -446,29 +671,38 @@ CONTAINS
       CLASS(time_series), INTENT(INOUT) :: self
 
       REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
-      LOGICAL :: is_first_line
+      CHARACTER(LEN=:), ALLOCATABLE :: line_before !! The line before the current one.
       INTEGER :: ios
       CHARACTER(LEN=LENGTH_LINE) :: emsg, message
 
       emsg = ''
-      is_first_line = .TRUE.
+      self%n_read = -1
       DO
          CALL self%read_line(stamp, ios, emsg)
          IF (ios > 0) CALL self%stop_on_read_error(emsg)
-         IF (ios < 0) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, &
-                                       'The '//self%label//' ends before the start of the run.', UZNOW)
+         IF (ios < 0) EXIT
 
-         IF (is_first_line .AND. stamp > self%hour_start + self%interval + TIME_TOLERANCE) THEN
-            WRITE (message, '(3A,F0.3,A)') 'The ', self%label, ' starts ', stamp - self%hour_start, &
-               ' h after the start of the run. Check the time stamps and the start of the run (FR4).'
+         IF (stamp > self%hour_start + TIME_TOLERANCE) THEN
+            IF (ALLOCATED(line_before)) EXIT
+            WRITE (message, '(9A)') 'The ', self%label, ' starts at ', stamp_text(stamp), ', but the run starts at ', &
+               stamp_text(self%hour_start), '. A time stamp is the start of the interval. ', &
+               'If the stamps are the end of the interval, move them by one interval.'
             CALL RAISE_ERROR(ERRLVL_fatal, 1079, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
-         is_first_line = .FALSE.
 
-         IF (stamp + TIME_TOLERANCE > self%hour_start) EXIT
          self%n_read = self%n_read + 1
+         self%pending_start = stamp - self%hour_start
+         ! a stamp just after the start of the run counts as the start
+         IF (ABS(self%pending_start) <= TIME_TOLERANCE) self%pending_start = MIN(self%pending_start, 0.0_R8P)
+         line_before = self%line
       END DO
 
+      IF (.NOT. ALLOCATED(line_before)) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, &
+                                                         'The '//self%label//' has no records.', UZNOW)
+
+      ! back to the record before; the next line is read again
+      BACKSPACE (self%fid)
+      self%line = line_before
       self%is_line_pending = .TRUE.
 
    END SUBROUTINE find_first_record

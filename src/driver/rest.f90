@@ -132,6 +132,14 @@ CONTAINS
 !<<<
       WRITE (FID_logfile, '(////)')
       WRITE (FID_logfile, 9900) UZNOW, NSTEP
+
+      ! number of irregular time stamps
+      IF (is_met_open .AND. BMETAL) THEN
+         CALL series_rain%report()
+         CALL series_pe%report()
+         IF (ISTA) CALL series_ta_high%report()
+         IF (ISTA) CALL series_ta_low%report()
+      END IF
 !
       WRITE (*, *)
 
@@ -548,7 +556,8 @@ CONTAINS
 !> station has `TA>0`, and a cut requested by [[ocmod2:OCFIX]].
 !>
 !> The met files are series of [[mod_time_series]]. The first call opens them
-!> ([[open_met_series]]). Each step first moves them to its start and releases the
+!> ([[open_met_series]]). In files with dates (`BMETDATES`), the time stamps give
+!> the times of the records. Each step first moves them to its start and releases the
 !> records before it, also after a hotstart.
 !>
 !> Precipitation is accumulated over the candidate timestep by splitting at
