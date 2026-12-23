@@ -30,7 +30,6 @@
 !> |:-----|:---------|:--------|
 !> | 1080 | Fatal | No usable dump, or it does not fit the model |
 !> | 1081 | Warning | The run is not an exact continuation |
-!> | 1082 | Fatal | The state of a component is not in the file |
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -57,7 +56,8 @@ MODULE mod_hotstart
    USE OCmod, ONLY: oc_state
    USE OCmod2, ONLY: SETHRF
    USE SYmod, ONLY: sy_state
-   USE CMmod, ONLY: cm_state
+   USE CMmod, ONLY: cm_state, start_nitrate
+   USE MNmod, ONLY: mn_state, reset_budget, MNISINITIALISED
    USE FRmod, ONLY: FRSORT, start_output_schedule, output_state, start_contaminants, cm_has_started, TSH, TCH
    USE rest, ONLY: balance_error_state
    USE VISUALISATION_METADATA, ONLY: visualisation_state
@@ -134,7 +134,6 @@ CONTAINS
       INTEGER(KIND=I_P) :: i_dump
       TYPE(state_store) :: store
 
-      CALL stop_if_unsupported()
       CALL open_for_reading(file_name)
       CALL store%scan(HOT)
       i_dump = find_dump(store%dumps)
@@ -192,8 +191,8 @@ CONTAINS
 
    END SUBROUTINE model_state
 
-   !> Writes or reads the state of the contaminants. If they had started before the dump, reading
-   !> initialises them first.
+   !> Writes or reads the state of the contaminants and the nitrate. If they had started before the
+   !> dump, reading initialises them first.
    SUBROUTINE contaminant_state(store)
       TYPE(state_store), INTENT(INOUT) :: store
 
@@ -205,6 +204,13 @@ CONTAINS
       IF (store%is_reading()) CALL start_contaminants()
       CALL cm_state(store)
 
+      IF (.NOT. ISMN) RETURN
+      has_started = MNISINITIALISED()
+      CALL store%item('nitrate/has_started', has_started)
+      IF (.NOT. has_started) RETURN
+      IF (store%is_reading()) CALL start_nitrate(MAX(TCH - TIH, 0.0_R8P))
+      CALL mn_state(store)
+
    END SUBROUTINE contaminant_state
 
    !> Starts the totals of the balance at zero.
@@ -213,6 +219,7 @@ CONTAINS
       BALANC(7:12) = 0.0_R8P
       BALANC(19) = 0.0_R8P
       WBERR(1:total_no_elements) = 0.0_R8P
+      CALL reset_budget()
 
    END SUBROUTINE reset_totals
 
@@ -421,14 +428,6 @@ CONTAINS
       END IF
 
    END FUNCTION find_dump
-
-   !> Stops a restart with nitrate, whose state is not in the file.
-   SUBROUTINE stop_if_unsupported()
-
-      IF (BEXCM .AND. ISMN) CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
-         'Hotstart is not possible with nitrate, because its state is not in the hotstart file.', UZNOW)
-
-   END SUBROUTINE stop_if_unsupported
 
    !> Stops a restart of a model with other dimensions.
    SUBROUTINE stop_different(name, in_file, in_model)

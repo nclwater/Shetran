@@ -40,7 +40,8 @@ from _methods import settings as settings
 DIR_RUNS = "_check_hotstart"
 FN_HOT = "check_hotstart.txt"
 TOL_TIME = 0.01  # h, as TIME_TOLERANCE in src/util/utilsmod.f90
-TOL_ROW = 1.0e-3  # h, the times in some files have 3 decimals
+TOL_ROW = 6.0e-3  # h, the times in some files have 2 decimals
+TOL_BLOCK = 1.0e-4  # relative, the times of the nitrate budgets have 5 digits
 
 # rundata entries with text output that has one row per time
 ENTRIES_OUTPUT = {
@@ -48,6 +49,8 @@ ENTRIES_OUTPUT = {
     43: "water balance",
     44: "discharge, regular",
 }
+# rundata entries with a block of rows per time
+ENTRIES_BLOCKS = {58: "carbon budget", 59: "nitrogen budget"}
 ENTRY_FINAL_STATE = 42
 ENTRY_HDF5 = 50
 
@@ -57,12 +60,16 @@ COMPONENTS = {"snow": 0, "banks": 1, "sediment": 2, "contaminants": 3}
 
 @dataclasses.dataclass
 class Case:
-    """A model, the interval between dumps [h] and the restart times [h]."""
+    """
+    A model, the interval between dumps [h] and the restart times [h]. With
+    `again`, the first restarted run is itself restarted at the last time.
+    """
 
     model: str
     interval: float
     times: list[float]
     without: tuple[str, ...] = ()
+    again: bool = False
 
 
 CASES = {
@@ -76,6 +83,11 @@ CASES = {
     "sediment": Case("Cobres", 42.0, [126.0, 294.0]),  # 126 h: flood
     "contaminants": Case("Slapton", 100.0, [100.0, 300.0]),
     "two-contaminants": Case("change-cm-history", 72.0, [72.0, 144.0]),
+    # carbon additions at 7713 h
+    "nitrate": Case("Slapton-1D-1year-nitrate", 1000.0, [1000.0, 8000.0],
+                    again=True),
+    # additions at 108.17 h and 108.25 h, both just before the restart
+    "two-additions": Case("change-mn-two-additions", 108.2, [108.2]),
 }
 
 
@@ -210,6 +222,13 @@ def _compare_dumps(expected: list, actual: list,
     return len(actual), messages
 
 
+def _read_blocks(fn: str) -> list[str]:
+    """Blocks of rows that start with 'time = ', as one line each."""
+
+    blocks = re.split(r"(?m)^ *time = ", "\n".join(_read(fn)))[1:]
+    return [",".join(re.sub(r" hours", "", b).split("\n")) for b in blocks]
+
+
 def _row_time(line: str) -> float | None:
     """Time [h] of an output row; the first column may be a date."""
 
@@ -221,18 +240,19 @@ def _row_time(line: str) -> float | None:
     return None
 
 
-def _compare_output(fn_continuous: str, fn_restart: str,
-                    start: float) -> tuple[int, list[str]]:
+def _compare_output(fn_continuous: str, fn_restart: str, start: float,
+                    read=_read) -> tuple[int, list[str]]:
     """Number of rows after the restart, and the differences."""
 
     def rows(fn: str) -> list[tuple[float, str]]:
-        times = [(_row_time(line), line) for line in _read(fn)]
+        times = [(_row_time(line), line) for line in read(fn)]
         return [(time, line) for time, line in times if time is not None]
 
     # The time of a row can be the start of its interval, so the first row may lie
     # before the restart.
     actual, expected = rows(fn_restart), rows(fn_continuous)
-    n_after = sum(time > start + TOL_ROW for time, _ in expected)
+    tolerance = TOL_ROW if read is _read else TOL_BLOCK * start
+    n_after = sum(time > start + tolerance for time, _ in expected)
     messages = []
     if not n_after <= len(actual) <= n_after + 1:
         messages.append(f"{len(actual)} rows, but {n_after} after the restart in "
@@ -272,16 +292,25 @@ def _compare_visualisation(fn_continuous: str, fn_restart: str,
     return n_records, messages
 
 
-def _check_restart(name: str, case: Case, time: float, exe: str) -> bool:
-    """Restarts a case and prints the result. True if the restart is exact."""
+def _check_restart(name: str, case: Case, time: float, exe: str,
+                   first: float | None = None) -> bool:
+    """
+    Restarts a case and prints the result. True if the restart is exact. With
+    `first`, it continues the run that was restarted at this time.
+    """
 
     label = f"{name} ({case.model}), restart at {time:g} h"
     dir_continuous = os.path.join(DIR_RUNS, name, "continuous")
     directory = os.path.join(DIR_RUNS, name, f"restart_{time:g}")
     fn_hot = os.path.join(dir_continuous, FN_HOT)
+    fn_source = fn_hot
+    if first is not None:
+        label += f" of the run restarted at {first:g} h"
+        directory += "_again"
+        fn_source = os.path.join(DIR_RUNS, name, f"restart_{first:g}", FN_HOT)
     try:
         _copy_model(case.model, directory)
-        shutil.copy2(fn_hot, os.path.join(directory, FN_HOT))
+        shutil.copy2(fn_source, os.path.join(directory, FN_HOT))
         _set_hotstart(directory, True, time, case.interval, case.without)
         _run(exe, directory)
     except RuntimeError as err:
@@ -298,6 +327,14 @@ def _check_restart(name: str, case: Case, time: float, exe: str) -> bool:
         if fn:
             n, differences = _compare_output(os.path.join(dir_continuous, fn),
                                              os.path.join(directory, fn), start)
+            n_rows += n
+            messages += [f"{text}: {m}" for m in differences]
+    for number, text in ENTRIES_BLOCKS.items():
+        fn = _rundata_entry(directory, number)
+        if fn:
+            n, differences = _compare_output(
+                os.path.join(dir_continuous, fn), os.path.join(directory, fn),
+                start, _read_blocks)
             n_rows += n
             messages += [f"{text}: {m}" for m in differences]
 
@@ -375,7 +412,11 @@ def main() -> None:
                 return [False]
             restarts = [pool.submit(_check_restart, name, case, time, exe)
                         for time in case.times]
-            return [r.result() for r in restarts]
+            results = [r.result() for r in restarts]
+            if case.again:
+                results.append(pool.submit(_check_restart, name, case, case.times[-1],
+                                           exe, case.times[0]).result())
+            return results
 
         results = [r for rs in waiting.map(check_case, cases.items()) for r in rs]
     print(f"{sum(results)} of {len(results)} restarts exact")

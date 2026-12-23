@@ -9,7 +9,7 @@ Input that led to wrong results or a crash without a message now stops the run:
 - input that exceeds a fixed array size (error 1076)
 - input options that cannot work together (error 1077)
 - a snow pack that is not finite, or with too many meltwater slugs (error 1078)
-- hotstarts without a usable dump, or with one that does not fit the model (error 1080), or with nitrate (error 1082)
+- hotstarts without a usable dump, or with one that does not fit the model (error 1080)
 - step settings and run windows that cannot work (error 1070). This includes `TMAX` above 2 h, which was capped at 2 h before. Unusual values of `PALFA` give warning 1072
 
 Met files:
@@ -47,7 +47,7 @@ Contaminants:
 
 Hotstart:
 
-- **a restarted run now gives exactly the results of the continuous run**, for models without nitrate. The hot file has a new format: text with named items, all digits, and an end mark for each dump
+- **a restarted run now gives exactly the results of the continuous run**. The hot file has a new format: text with named items, all digits, and an end mark for each dump
 - the output of a restarted run contains only the time after the restart. Totals of the water balance, output times and mean values over an output interval continue; before, they started again at zero
 - the first record of the visualisation has the time of the restart. Before, it was labelled 0 h
 - files in the old format can still be read, with warning 1081, because they do not contain everything. The totals then start at zero

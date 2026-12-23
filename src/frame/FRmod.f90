@@ -1250,7 +1250,7 @@ CONTAINS
 !> | 1997-1998 | RAH | 4.1-4.2 | Removed redundant legacy state and standardised restart/output setup. |
 !> | 2007-03-01 | SB | 4g-pc | Changed the `AIOSTO` `DATA` statement initialisation. |
 !> | 2026-03 | SB | 4.6 | Added allocation-based ET/vegetation setup and ZQ-table initialisation. |
-!> | 2026-12-23 | SvB | - | Hotstart: fatal error 1080 if no record is late enough (before, the last one was used), and 1082 with sediment, contaminants or nitrate, whose state is not in the file. |
+!> | 2026-12-23 | SvB | - | Hotstart: fatal error 1080 if no record is late enough (before, the last one was used). |
 !> | 2026-12-23 | SvB | - | Moved the hotstart to [[mod_hotstart]]. |
 !> @endhistory
    SUBROUTINE FRINIT()

@@ -60,6 +60,7 @@ module MNmod
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, &
                         FID_logfile
    USE mod_time_series, ONLY: stamp_text
+   USE mod_state_store, ONLY: state_store
    USE stdlib_system, ONLY: base_name
 
    use mod_load_filedata, only: alallf, alalli, alchk, alchki, alintp, alred2, alredc, alredf, alredi, alredl
@@ -71,7 +72,7 @@ module MNmod
    PUBLIC    :: mnamm, mnco2, mncont, mnedth, mnemph, mnemt, mnenph, mnent   ! subroutine names
    PUBLIC    :: mnerr0, mnerr1, mnerr2, mnerr3, mnerr4, mngam, mninit, mnint2
    PUBLIC    :: mnlthm, mnltn, mnmain, mnman, mnnit, mnout, mnplant, mnred1, mnred2, mntemp
-   PUBLIC    :: mninitialise, mnisinitialised
+   PUBLIC    :: mninitialise, mnisinitialised, mn_state, reset_budget
 
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: cahum  !! External carbon-addition rate assigned to humus.
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: calit  !! External carbon-addition rate assigned to litter.
@@ -197,7 +198,8 @@ module MNmod
    TYPE(MN_PLANT_STATE_TYPE) :: MN_PLANT_STATE
    TYPE(MN_ADDITION_FILE_TYPE) :: additions_nitrogen !! `MNFN`, inorganic nitrogen.
    TYPE(MN_ADDITION_FILE_TYPE) :: additions_carbon !! `MNFC`, organic carbon.
-   LOGICAL :: is_additions_open = .FALSE. !! `.TRUE.` once the two files are at the start of the nitrate simulation.
+   LOGICAL :: is_additions_open = .FALSE. !! `.TRUE.` once the two files are at the next addition.
+   REAL(KIND=R8P) :: additions_applied_until = -1.0_R8P !! End of the last step with additions [h]; negative before it.
    TYPE(MN_BUDGET_TYPE) :: MN_BUDGET
    REAL(KIND=R8P) :: soil_temperature(N_TEMPERATURE) = 12.0_R8P !! Temperature profile of [[mntemp]] (deg C).
    LOGICAL :: MN_INITIALISED = .FALSE.
@@ -644,9 +646,111 @@ CONTAINS
       ALLOCATE (MN_WORK%added_carbon(NEL, 2), MN_WORK%added_nitrogen(NEL, 2), MN_WORK%n_added(NEL), STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "added_carbon, added_nitrogen, n_added", location, emsg, sim_time=sim_time)
 
+      ! the hotstart file also contains the cells below the columns
+      CHUM1 = 0.0_R8P
+      CLIT1 = 0.0_R8P
+      CMAN1 = 0.0_R8P
+      NLIT1 = 0.0_R8P
+      NMAN1 = 0.0_R8P
+      NAMM1 = 0.0_R8P
+      IMDIFF = 0.0_R8P
+      ISIMTF = .FALSE.
+
       MN_ALLOCATED_NEL = NEL
       MN_ALLOCATED_NCETOP = NCETOP
    END SUBROUTINE MNALLOCATE
+
+   !> Writes or reads the state of the nitrate component for the hotstart file.
+   !>
+   !> Reading needs the component to be initialised ([[mninitialise]]). The two files with additions
+   !> move to the first addition after the restart in the next step ([[mnred2]]).
+   !>
+   !> The values at the start of a step, such as `CHUM`, are not in the list, because [[mnint2]] sets
+   !> them from the values at the end of the last step, such as `CHUM1`.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE mn_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      LOGICAL :: has_budget !! The totals of the budget have started.
+
+      ! carbon and nitrogen in the soil
+      CALL store%item('nitrate/humus_carbon', CHUM1)
+      CALL store%item('nitrate/litter_carbon', CLIT1)
+      CALL store%item('nitrate/manure_carbon', CMAN1)
+      CALL store%item('nitrate/litter_nitrogen', NLIT1)
+      CALL store%item('nitrate/manure_nitrogen', NMAN1)
+      CALL store%item('nitrate/ammonium', NAMM1)
+      CALL store%item('nitrate/has_deficit', ISIMTF)
+      CALL store%item('nitrate/deficit', IMDIFF)
+      CALL store%item('nitrate/soil_temperature', soil_temperature)
+      CALL store%item('nitrate/additions_applied_until', additions_applied_until)
+
+      ! plants
+      ASSOCIATE (plants => MN_PLANT_STATE, n => MN_ALLOCATED_NEL)
+         CALL store%item('nitrate/plant_mass', plants%MASSB(1:n, :))
+         CALL store%item('nitrate/plant_cover', plants%PFONE(1:n, :))
+         CALL store%item('nitrate/plant_types', plants%NPL(1:n))
+         CALL store%item('nitrate/plant_is_cropped', plants%ISCROP(1:n, :))
+         CALL store%item('nitrate/plant_crop_time', plants%CROPTM(1:n, :))
+      END ASSOCIATE
+
+      ! budget
+      has_budget = ALLOCATED(MN_BUDGET%ADAMMT)
+      CALL store%item('nitrate/has_budget', has_budget)
+      IF (.NOT. has_budget) RETURN
+      IF (.NOT. ALLOCATED(MN_BUDGET%ADAMMT)) CALL allocate_budget(MN_ALLOCATED_NEL, MN_ALLOCATED_NCETOP)
+      CALL store%item('nitrate/budgets_printed', MN_BUDGET%n_printed)
+      CALL store%item('nitrate/budget_start', MN_BUDGET%start_time)
+      CALL store%item('nitrate/total_ammonium_added', MN_BUDGET%ADAMMT)
+      CALL store%item('nitrate/total_carbon_added', MN_BUDGET%ADDCT)
+      CALL store%item('nitrate/total_nitrate_added', MN_BUDGET%ADNITT)
+      CALL store%item('nitrate/total_organic_nitrogen_added', MN_BUDGET%ADORNT)
+      CALL store%item('nitrate/total_carbon_dioxide', MN_BUDGET%CDOTOT)
+      CALL store%item('nitrate/total_denitrification', MN_BUDGET%DETOT)
+      CALL store%item('nitrate/total_net_mineralisation', MN_BUDGET%GAMTOT)
+      CALL store%item('nitrate/total_ammonium_immobilised', MN_BUDGET%IMAMMT)
+      CALL store%item('nitrate/total_nitrate_immobilised', MN_BUDGET%IMNITT)
+      CALL store%item('nitrate/total_mineralisation', MN_BUDGET%MINTOT)
+      CALL store%item('nitrate/total_nitrification', MN_BUDGET%NTRTOT)
+      CALL store%item('nitrate/total_ammonium_uptake', MN_BUDGET%PLAMMT)
+      CALL store%item('nitrate/total_nitrate_uptake', MN_BUDGET%PLNITT)
+      CALL store%item('nitrate/total_nitrate_source', MN_BUDGET%STOT)
+      CALL store%item('nitrate/total_volatilisation', MN_BUDGET%VOLTOT)
+
+   END SUBROUTINE mn_state
+
+   !> Starts the totals of the carbon and nitrogen budget at zero.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, for restarts. |
+   !> @endhistory
+   SUBROUTINE reset_budget()
+
+      IF (.NOT. ALLOCATED(MN_BUDGET%ADAMMT)) RETURN
+      MN_BUDGET%ADAMMT = 0.0_R8P
+      MN_BUDGET%ADDCT = 0.0_R8P
+      MN_BUDGET%ADNITT = 0.0_R8P
+      MN_BUDGET%ADORNT = 0.0_R8P
+      MN_BUDGET%CDOTOT = 0.0_R8P
+      MN_BUDGET%DETOT = 0.0_R8P
+      MN_BUDGET%GAMTOT = 0.0_R8P
+      MN_BUDGET%IMAMMT = 0.0_R8P
+      MN_BUDGET%IMNITT = 0.0_R8P
+      MN_BUDGET%MINTOT = 0.0_R8P
+      MN_BUDGET%NTRTOT = 0.0_R8P
+      MN_BUDGET%PLAMMT = 0.0_R8P
+      MN_BUDGET%PLNITT = 0.0_R8P
+      MN_BUDGET%STOT = 0.0_R8P
+      MN_BUDGET%VOLTOT = 0.0_R8P
+
+   END SUBROUTINE reset_budget
 
 !> @brief Performs the explicit one-time setup for the mineral-nitrogen component.
 !>
@@ -4047,6 +4151,9 @@ CONTAINS
 
       MN_PLANT_STATE%ISCROP = .FALSE.
       MN_PLANT_STATE%CROPTM = 0.0_R8P
+      MN_PLANT_STATE%MASSB = 0.0_R8P
+      MN_PLANT_STATE%PFONE = 0.0_R8P
+      MN_PLANT_STATE%NPL = 0
 
       DO NELM = NLF + 1, NEL
          DO I = 1, NPLTEE
@@ -4703,11 +4810,13 @@ CONTAINS
 !>
 !> The first call skips the additions before the start of the nitrate simulation, with
 !> one warning (1079) per file. The initial carbon and nitrogen of the input already
-!> contain them.
+!> contain them. In a restarted run it also skips the additions that the first run has
+!> applied, without a warning.
 !>
 !> @history
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | A restarted run skips the additions before the restart. |
 !> | 2026-12-23 | SvB | - | Additions are applied in the step that contains them, also several in one step. Before, they came one step early, and one per step. Additions before the start are skipped. The rates per cell are from [[mnint2]]. |
 !> @endhistory
    SUBROUTINE MNRED2(MNFC, MNFN, MNPR, NCETOP, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, NCOLMB, DELTAZ, DTUZ, &
@@ -4789,6 +4898,8 @@ CONTAINS
          CALL read_next_date(additions_carbon)
       END DO
 
+      additions_applied_until = UZNOW
+
    CONTAINS
 
       !> The next addition belongs to the current step.
@@ -4825,7 +4936,15 @@ CONTAINS
          additions%next_time = additions%next_date - TIH
       END SUBROUTINE read_next_date
 
-      !> Skips the additions before the start of the nitrate simulation, with one warning.
+      !> The next addition is before the start of the nitrate simulation, or was applied before a restart.
+      PURE LOGICAL FUNCTION is_early(additions)
+         TYPE(MN_ADDITION_FILE_TYPE), INTENT(IN) :: additions
+
+         is_early = additions%next_time < MN_CONFIG%start_time - TIME_TOLERANCE .OR. &
+                    additions%next_time <= additions_applied_until + TIME_TOLERANCE
+      END FUNCTION is_early
+
+      !> Skips the early additions, with one warning in a run without a restart.
       SUBROUTINE skip_early_additions(additions, is_carbon)
          TYPE(MN_ADDITION_FILE_TYPE), INTENT(INOUT) :: additions
          LOGICAL, INTENT(IN) :: is_carbon !! Organic carbon, otherwise inorganic nitrogen.
@@ -4837,7 +4956,7 @@ CONTAINS
          n_skipped = 0
          first_date = additions%next_date
          last_date = additions%next_date
-         DO WHILE (additions%next_time < MN_CONFIG%start_time - TIME_TOLERANCE)
+         DO WHILE (is_early(additions))
             n_skipped = n_skipped + 1
             last_date = additions%next_date
             IF (is_carbon) THEN
@@ -4847,7 +4966,7 @@ CONTAINS
             END IF
             CALL read_next_date(additions)
          END DO
-         IF (n_skipped == 0) RETURN
+         IF (n_skipped == 0 .OR. additions_applied_until >= 0.0_R8P) RETURN
 
          WRITE (message, '(3A,I0,8A)') 'The ', additions%label, ': ', n_skipped, ' addition(s) from ', stamp_text(first_date), &
             ' to ', stamp_text(last_date), ' are before the start of the nitrate simulation (', &

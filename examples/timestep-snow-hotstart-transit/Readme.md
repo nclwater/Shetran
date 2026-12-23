@@ -17,7 +17,7 @@ Base model: `timestep-snow-ta-warm`.
 | `input_rain.txt` | No rain (40 daily values of 0) |
 | `input_PE.txt` | No PE |
 | `input_slap_frd.txt` FR6 | End time 1990-02-01 → 1990-01-05 (96 h) |
-| `input_slap_frd.txt` FR24 | Contaminant component off, because a hotstart with it stops with error 1082 |
+| `input_slap_frd.txt` FR24 | Contaminant component off, because the old hot file does not contain its state |
 | `input_slap_frd.txt` FR26 | Hotstart read on, start time 48 h |
 | Visualisation plan | Item with the contaminant removed |
 | `hot.txt` | New: written by `timestep-snow-hotstart-write` |
