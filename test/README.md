@@ -1,10 +1,11 @@
 # Unit tests
 
-Five independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
+Seven independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
 the visualisation parser tests, the open-channel row-width test described under
 *OC row width* below, the tests of the vegetation tables described under *Input
-series*, those of the time step described under *Time control*, and those of the met
-and boundary series described under *Time series*.
+series*, those of the time step described under *Time control*, those of the met
+and boundary series described under *Time series*, those of the hotstart file described under
+*State store tests*, and those of held messages described under *Message tests*.
 
 # Visualisation parser tests
 
@@ -195,6 +196,16 @@ the program with error 1080 (dump) or 1071 (copy in memory).
 | `wrong_shape`, `wrong_type` | An item with another shape or type than the variable |
 | `damaged` | An item with too few values |
 | `list_longer`, `list_shorter` | Restoring more or fewer items than were saved |
+
+# Message tests
+
+`messages.*` covers the messages that `src/util/mod_error.f90` can hold until a time step is accepted.
+
+| Case | Asserts |
+|:-----|:--------|
+| `all` | Held messages are printed later, once, in their order and with their own time; dropped ones do not appear |
+| `counters` | The summary counts printed messages only |
+| `fatal` | A fatal error prints the held messages first |
 
 # Undoing a time step
 

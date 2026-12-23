@@ -68,7 +68,7 @@ MODULE OCmod2
    USE tolerance_testing, ONLY: notzero, iszero, gtzero, dimje
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_warn, FID_logfile
-   USE mod_time_control, ONLY: UZNOW, time_request_reduction
+   USE mod_time_control, ONLY: UZNOW, time_request_reduction, time_report_value, time_report_failure, STEP_DEPTH_CREATED
 
    USE ZQmod, ONLY: get_ZQTable_value
    USE AL_D, ONLY: ZQweirsill, ZQTableRef
@@ -1713,6 +1713,7 @@ CONTAINS
       INTEGER          :: JEL, JFACE, PPP, PASSS, PEL, PEL0, PFACE, PFACE0
       DOUBLE PRECISION :: DQE, DZE, QE, ZE, DHQ, DHH, DDZ, DQE0, FDQE, H
       DOUBLE PRECISION :: DQA, DZA, QA, ZA, QQ, QQMIN, Qasum, SGN, ZG, DXY(0:1), rdum4(4)
+      REAL(KIND=R8P)   :: depth_created !! Largest depth of water created by a correction (m).
       LOGICAL          :: AOK, QSMALL, HSMALL, FAIL, FAILP, TEST, FLAG(4)
       CHARACTER(132)   :: MSG
 
@@ -1744,6 +1745,7 @@ CONTAINS
       ! the buffered form must not be the default. INTENT(INOUT) is required:
       ! the routine reads the incoming state before correcting it.
       AOK = .FALSE.
+      depth_created = 0.0_R8P
 
       pass_loop: DO PASSS = 1, NPASS
 
@@ -1856,6 +1858,7 @@ CONTAINS
                   IF (.NOT. HSMALL) THEN
                      DHQ = Qasum*DZE
                      Qasum = ZERO
+                     depth_created = MAX(depth_created, ABS(DHQ))
 
                      IF ((ABS(DHQ) > HERROR) .OR. (passs == npass)) THEN
                         rdum4(1) = -QE
@@ -1867,6 +1870,7 @@ CONTAINS
                         WRITE (MSG, 91030) rdum4(1), rdum4(2), idum, rdum4(4)
                         CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG, UZNOW)
                         CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
+                        CALL time_report_failure('a correction of the flow created water (1030)', ielc)
                      END IF
                   END IF
                END IF
@@ -1878,6 +1882,7 @@ CONTAINS
                DHQ = Qasum*DZE
                DHH = ZG - ZE
                ZE = ZG
+               depth_created = MAX(depth_created, ABS(DHQ) + ABS(DHH))
 
                IF ((ABS(DHQ) + ABS(DHH) > HERROR) .OR. (passs == npass)) THEN
                   rdum4(1) = H
@@ -1888,6 +1893,7 @@ CONTAINS
                   WRITE (MSG, 91024) rdum4(1), rdum4(2), rdum4(3)
                   CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG, UZNOW)
                   CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
+                  CALL time_report_failure('a correction of the water level created water (1024)', ielc)
                END IF
             END IF
 
@@ -1902,7 +1908,9 @@ CONTAINS
       IF (.NOT. AOK) THEN
          CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
          CALL time_request_reduction(DIVISOR_NOT_CONVERGED)
+         CALL time_report_failure('the correction of the flow did not converge (1060)', 0)
       END IF
+      CALL time_report_value(STEP_DEPTH_CREATED, depth_created)
 
       ! FORMAT STATEMENTS (Safely compiled exactly once)
 91024 FORMAT('Surface water depth adjusted from', SP, 1PG15.7, ' to zero', ': depth created =', 2G15.7)

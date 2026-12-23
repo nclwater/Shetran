@@ -55,7 +55,8 @@ MODULE run_sim
                                time_run_is_complete, time_restart_step
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
-   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, ERRLVL_fatal
+   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, &
+                        ERRLVL_fatal, err_hold_messages, err_drop_held_messages
 
 !USE SGLOBAL, ONLY : nxee, nyee, nlfee, nvee, nelee, &
 !                 llee, NVSEE, NLYREE, NOCTAB, NXSCEE !NEEDED ONLY FOR AD
@@ -65,14 +66,14 @@ MODULE run_sim
       bexsm, bexsy, bexcm, precip_m_per_s, &
       mbflag, bhotrd, tim
    USE FRmod, ONLY: tsh, tch, bstore, btime
-   USE VSmod, ONLY: VSSIM, vss_state, &
+   USE VSmod, ONLY: VSSIM, vss_state, vss_report_state, &
       icsoilsv !THESE NEEDED ONLY FOR AD
    USE CMmod, ONLY: CMSIM  !"JE"
-   USE ETmod, ONLY: ETSIM, et_state, &
+   USE ETmod, ONLY: ETSIM, et_state, et_report_state, &
       psi4, uzalfa !TH,ESE NEEDED ONLY FOR AD
    USE rest, ONLY: BALWAT, TMSTEP, set_step_forcing
    USE mod_state_store, ONLY: state_store
-   USE SMmod, ONLY: snow_state
+   USE SMmod, ONLY: snow_state, snow_report_state
    !start_impact_window, end_impact_window, per_rain, mx_cnt_rain, cnt_rain !these here only for AD
    USE FRmod, ONLY: FRINIT, start_contaminants, cm_has_started
    USE mod_hotstart, ONLY: start_from_hotstart, write_hotstart
@@ -382,6 +383,11 @@ CONTAINS
       CALL vss_state(store)
       CALL oc_state(store)
 
+      ! not in the hotstart file
+      CALL et_report_state(store)
+      CALL snow_report_state(store)
+      CALL vss_report_state(store)
+
    END SUBROUTINE step_state
 
    !> summary: Computes a step of half the length and undoes it, as a test of [[step_state]].
@@ -401,8 +407,10 @@ CONTAINS
       CALL saved_step%finish_save()
 
       CALL time_restart_step(1)
-      CALL set_step_forcing(is_printing=.FALSE.)
+      CALL set_step_forcing(is_printing=.FALSE.) ! its messages are about the input, which is read once
+      CALL err_hold_messages()
       CALL compute_step()
+      CALL err_drop_held_messages()
 
       CALL saved_step%start_restore()
       CALL step_state(saved_step)

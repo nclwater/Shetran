@@ -98,7 +98,7 @@
 !> @endhistory
 MODULE VSmod
    USE SGLOBAL
-   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH, time_report_value, STEP_ITERATIONS
    USE mod_load_filedata, ONLY: ALSPRD, ALREAD
 
    USE tolerance_testing, ONLY: dimje, ltzero, gtzero, gezero, iszero, notzero, &
@@ -149,6 +149,8 @@ MODULE VSmod
    DOUBLEPRECISION :: RLGDUM(NVSEE) = zero !! Lateral-gradient interpolation workspace.
    LOGICAL :: FIRSTvssim = .TRUE.          !! True until `VSSIM` has cached column metadata.
    integer, parameter :: errcntallowed = 1000 !! Maximum repeated VSS convergence warnings.
+   INTEGER(KIND=I_P) :: n_column_failures = 0 !! Messages 1036 so far; from `errcntallowed` on, they are not printed.
+   INTEGER(KIND=I_P) :: n_global_failures = 0 !! Messages 1039 so far.
 
 ! Legacy VSCOM1.INC global VSS variables retained as module state.
 !USE SGLOBAL, ONLY : NELEE, NLFEE, NLYREE, NVSEE, LLEE, NSEE
@@ -277,7 +279,7 @@ MODULE VSmod
              VSPTHE, NVSSOL, VSPKR, VSPETA, VSPDTH, VSPDKR, VSPDET, VSPPSI, &
              wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow, INITIALISE_VSMOD, &
              icsoilsv !THESE NEEDED ONLY FOR AD
-   PUBLIC :: vss_state, start_from_psi
+   PUBLIC :: vss_state, vss_report_state, start_from_psi
 CONTAINS
 
    !> Writes or reads the state of the subsurface.
@@ -296,6 +298,23 @@ CONTAINS
       CALL store%item('vss/well_flow', QVSWEL(1:total_no_elements)) ! irrigation of the next step
 
    END SUBROUTINE vss_state
+
+   !> Saves or restores the numbers of messages about the convergence.
+   !>
+   !> It is undone with a step, but it is not part of the hotstart file.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE vss_report_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Copy in memory.
+
+      CALL store%item('vss/column_failures', n_column_failures)
+      CALL store%item('vss/global_failures', n_global_failures)
+
+   END SUBROUTINE vss_report_state
 
 
 !> Allocates run-size VSS work arrays.
@@ -957,7 +976,7 @@ CONTAINS
 !> The error-reporting block only checks `NIT > NITMAX .AND. ELEVEL > 0`, i.e.
 !> whether the loop ran to completion without converging; the severity
 !> argument passed to `ERROR` is the caller-supplied `ELEVEL`, not a fixed
-!> `ERRLVL_warn`. Repeated messages are limited by the saved `errorcount` and
+!> `ERRLVL_warn`. Repeated messages are limited by the saved `n_column_failures` and
 !> `errcntallowed`.
 !> @endwarning
 !>
@@ -1088,7 +1107,6 @@ CONTAINS
       DOUBLE PRECISION :: CGAM2(LLEE, 4), CDGAM2(LLEE, 4)
       DOUBLE PRECISION :: CA(LLEE), CB(LLEE), CC(LLEE), CR(LLEE), CDPSI(LLEE)
 
-      INTEGER, SAVE :: errorcount = 0
 
       !----------------------------------------------------------------------*
       ! Initialization
@@ -1180,10 +1198,10 @@ CONTAINS
 
       ! Handle non-convergence error reporting safely
       IF (NIT > NITMAX .AND. ELEVEL > 0) THEN
-         errorcount = errorcount + 1
-         IF (errorcount < errcntallowed) THEN
+         n_column_failures = n_column_failures + 1
+         IF (n_column_failures < errcntallowed) THEN
             CALL RAISE_ERROR(ELEVEL, 1036, FID_logfile, IEL, 0, 'Maximum iterations in VSS column solver', UZNOW)
-         ELSE IF (errorcount == errcntallowed) THEN
+         ELSE IF (n_column_failures == errcntallowed) THEN
             CALL RAISE_ERROR (ELEVEL, 1036, FID_logfile, IEL, 0, '**** Last printout of the error message - maximum iterations error in VSS column solver *****', &
                UZNOW)
          END IF
@@ -4360,7 +4378,6 @@ CONTAINS
       DOUBLE PRECISION :: CDW, CES, CQW, QBK, QI
       DOUBLE PRECISION :: CA0, DXYDUM
 
-      INTEGER, SAVE :: errorcount2 = 0
       LOGICAL :: TEST, g670
 
       ! Note: Variables mapped from implicit context (LLEE, NELEE, NLYREE, etc.)
@@ -4647,11 +4664,12 @@ CONTAINS
          ! end of iteration loop
       END DO
 
+      CALL time_report_value(STEP_ITERATIONS, REAL(NIT, R8P))
       IF (.NOT. g670) THEN
-         errorcount2 = errorcount2 + 1
-         IF (errorcount2 < errcntallowed) THEN
+         n_global_failures = n_global_failures + 1
+         IF (n_global_failures < errcntallowed) THEN
             CALL RAISE_ERROR(ERRLVL_error, 1039, FID_logfile, 0, 0, 'Maximum iterations in VSS global solver', UZNOW)
-         ELSE IF (errorcount2 == errcntallowed) THEN
+         ELSE IF (n_global_failures == errcntallowed) THEN
             CALL RAISE_ERROR (ERRLVL_error, 1039, FID_logfile, 0, 0, '**** Last printout of the error message - maximum iterations in VSS global solver *****', &
                UZNOW)
          END IF

@@ -66,6 +66,8 @@ MODULE mod_time_control
 
    PUBLIC :: time_set_window, time_configure, time_restore, time_start_at, clock_state
    PUBLIC :: time_request_reduction
+   PUBLIC :: time_report_value, time_step_value, time_report_failure, time_step_has_failed
+   PUBLIC :: STEP_DEPTH_CREATED, STEP_ITERATIONS, STEP_CHANNEL_FLOW, STEP_LEVEL_CHANGE
    PUBLIC :: time_start_step, time_shorten_step
    PUBLIC :: time_step_is_valid, time_commit_step, time_restart_step
    PUBLIC :: time_advance_et, time_advance, time_finish_oc, time_run_is_complete
@@ -114,6 +116,18 @@ MODULE mod_time_control
    REAL(KIND=R8P), PARAMETER :: ROUNDING = 1.0E-9_R8P !! Relative tolerance of a limit.
    REAL(KIND=R8P), PARAMETER :: SAME_LENGTH = 1.0E-3_R8P !! Relative difference of steps in blocks of nearly the same length.
    REAL(KIND=R8P), PARAMETER :: BLOCK_PARTS = 1.0E9_R8P !! Block ends are rounded to 1/`BLOCK_PARTS` h.
+
+   ! --------------------------------------------------------------------
+   ! Values that the components report for a step, see [[time_report_value]]
+   ! --------------------------------------------------------------------
+   INTEGER(KIND=I_P), PARAMETER :: STEP_DEPTH_CREATED = 1 !! Depth of water created by a correction of the flow [m].
+   INTEGER(KIND=I_P), PARAMETER :: STEP_ITERATIONS = 2 !! Iterations of the subsurface.
+   INTEGER(KIND=I_P), PARAMETER :: STEP_CHANNEL_FLOW = 3 !! Channel flow as fraction of `QMAX`.
+   INTEGER(KIND=I_P), PARAMETER :: STEP_LEVEL_CHANGE = 4 !! Change of the water level in a channel [m].
+   REAL(KIND=R8P) :: step_values(4) = 0.0_R8P !! Largest value of each kind in the current step.
+   LOGICAL :: has_failed = .FALSE. !! The current step has no valid solution.
+   INTEGER(KIND=I_P) :: failed_element = 0 !! Element of the first failure; 0 if it has none.
+   CHARACTER(LEN=:), ALLOCATABLE :: failure !! Reason of the first failure.
 
    ! --------------------------------------------------------------------
    ! Private state
@@ -453,8 +467,70 @@ CONTAINS
       DTUZ = UZNEXT*3600.0_R8P
       OCNEXT = UZNEXT
       steps_at_level = MERGE(steps_before + 1, 1, level == last_level)
+      step_values = 0.0_R8P
+      has_failed = .FALSE.
 
    END SUBROUTINE use_step
+
+   !> summary: Reports a computed value of the current step. The largest one of each kind counts.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE time_report_value(kind, value)
+      INTEGER(KIND=I_P), INTENT(IN) :: kind !! `STEP_DEPTH_CREATED`, `STEP_ITERATIONS`, ...
+      REAL(KIND=R8P), INTENT(IN) :: value
+
+      step_values(kind) = MAX(step_values(kind), value)
+
+   END SUBROUTINE time_report_value
+
+   !> summary: Largest value of a kind that was reported for the current step.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   PURE REAL(KIND=R8P) FUNCTION time_step_value(kind) RESULT(value)
+      INTEGER(KIND=I_P), INTENT(IN) :: kind !! `STEP_DEPTH_CREATED`, `STEP_ITERATIONS`, ...
+
+      value = step_values(kind)
+
+   END FUNCTION time_step_value
+
+   !> summary: Reports that the current step has no valid solution. The first report counts.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE time_report_failure(reason, element)
+      CHARACTER(LEN=*), INTENT(IN) :: reason !! For the message if no length of the step helps.
+      INTEGER(KIND=I_P), INTENT(IN) :: element !! Number of the element, or 0.
+
+      IF (has_failed) RETURN
+      has_failed = .TRUE.
+      failure = reason
+      failed_element = element
+
+   END SUBROUTINE time_report_failure
+
+   !> summary: Whether a component has reported a failure for the current step.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   PURE LOGICAL FUNCTION time_step_has_failed() RESULT(is_failed)
+
+      is_failed = has_failed
+
+   END FUNCTION time_step_has_failed
 
    !> summary: Moves `TIMEUZ` to the end of the step.
    !>

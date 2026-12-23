@@ -249,6 +249,51 @@ set_tests_properties(state_store.list_longer state_store.list_shorter PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1071"
 )
 
+set(MESSAGES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_messages")
+file(MAKE_DIRECTORY "${MESSAGES_TEST_MODULE_DIR}")
+
+add_executable(messages_tests
+    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    ${SHETRAN_TEST_SUPPORT_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/messages/test_messages.f90"
+)
+
+target_link_libraries(messages_tests PRIVATE
+    fortran_stdlib::fortran_stdlib_strings
+)
+
+set_target_properties(messages_tests PROPERTIES
+    Fortran_MODULE_DIRECTORY "${MESSAGES_TEST_MODULE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+
+target_include_directories(messages_tests PRIVATE
+    "${MESSAGES_TEST_MODULE_DIR}"
+)
+
+apply_shetran_fortran_options(messages_tests)
+
+foreach(case all counters fatal)
+    add_test(
+        NAME messages.${case}
+        COMMAND $<TARGET_FILE:messages_tests> ${case}
+    )
+    set_tests_properties(messages.${case} PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LABELS "messages;unit"
+    )
+endforeach()
+
+# these cases must stop the program with the given count of messages
+set_tests_properties(messages.counters PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1024 is +2"
+)
+set_tests_properties(messages.fatal PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1030 is +1"
+)
+
 set(TIME_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_series")
 file(MAKE_DIRECTORY "${TIME_SERIES_TEST_MODULE_DIR}")
 

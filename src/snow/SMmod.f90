@@ -99,7 +99,7 @@ MODULE SMmod
 
    PRIVATE
    PUBLIC :: SMIN, rhos, head, binsmp, ddf, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, initialise_smmod, &
-             snow_evaporation, report_slug_store, snow_state
+             snow_evaporation, report_slug_store, snow_state, snow_report_state
 CONTAINS
 
    !> Writes or reads the state of the snow pack.
@@ -143,6 +143,24 @@ CONTAINS
       END ASSOCIATE
 
    END SUBROUTINE snow_state
+
+   !> Saves or restores the highest number of meltwater slugs so far.
+   !>
+   !> It is undone with a step, but it is not part of the hotstart file.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE snow_report_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Copy in memory.
+
+      CALL store%item('snow/max_slugs', max_slugs)
+      CALL store%item('snow/max_slugs_element', max_slugs_element)
+      CALL store%item('snow/max_slugs_time', max_slugs_time)
+
+   END SUBROUTINE snow_report_state
 
 !> Allocates snowmelt slug storage arrays.
 !>

@@ -14,6 +14,11 @@
 !> on the module that holds the clock.
 !> @endnote
 !>
+!> **Held messages.** After [[mod_error:err_hold_messages]], errors and warnings are collected
+!> instead of printed. [[mod_error:err_print_held_messages]] then prints them, and
+!> [[mod_error:err_drop_held_messages]] forgets them. Only printed messages are counted. A fatal
+!> error prints the held messages first.
+!>
 !> @todo Split error message initialization and printing into separate methods
 !> for better modularity.
 !>
@@ -26,6 +31,7 @@
 !> | 2026-12-23 | SvB | - | The simulation time is an argument of the reporting routines; the module no longer reads `UZNOW`. |
 !> | 2026-12-23 | SvB | - | Messages no longer request or cancel a cut of the time step, see [[mod_time_control:time_request_reduction]]. |
 !> | 2026-12-23 | SvB | - | Removed the lines after 1003 and 1024, which printed the undefined `EARRAY(1)`. |
+!> | 2026-12-23 | SvB | - | Messages can be held, and then printed or dropped. |
 !> @endhistory
 MODULE mod_error
 
@@ -37,6 +43,7 @@ MODULE mod_error
    PRIVATE
 
    PUBLIC :: RAISE_ERROR, ERR_STOP, err_set_wait_on_exit, err_set_wait_on_error
+   PUBLIC :: err_hold_messages, err_print_held_messages, err_drop_held_messages
    PUBLIC :: errstat_fileopen, errstat_fileclose
    PUBLIC :: errstat_alloc, errstat_dealloc
    PUBLIC :: errstat_read, errstat_write
@@ -74,6 +81,24 @@ MODULE mod_error
    INTEGER(KIND=I_P) :: error_counter_total = 0 !! Total number of errors and warnings recorded by `ERROR`.
    LOGICAL :: flag_wait_on_exit = .FALSE. !! Whether `ERR_STOP` waits for the user before terminating.
    LOGICAL :: flag_wait_on_error = .FALSE. !! Whether `ERR_STOP` waits for the user before a fatal termination.
+
+   ! --------------------------------------------------------------------
+   ! Held messages
+   ! --------------------------------------------------------------------
+   !> A message that waits to be printed or dropped; arguments of [[report_diagnostic]].
+   TYPE :: held_message
+      INTEGER(KIND=I_P) :: severity = 0 !! `ERRLVL_error` or `ERRLVL_warn`.
+      INTEGER(KIND=I_P) :: code = 0 !! Number of the message.
+      INTEGER(KIND=I_P) :: unit = 0 !! File unit for the output.
+      INTEGER(KIND=I_P) :: element = 0 !! Element number, or 0.
+      INTEGER(KIND=I_P) :: cell = 0 !! Cell number, or 0.
+      CHARACTER(LEN=:), ALLOCATABLE :: text !! The message itself.
+      REAL(KIND=R8P), ALLOCATABLE :: sim_time !! Simulation time [h]; not allocated if the message has none.
+   END TYPE held_message
+
+   LOGICAL :: is_holding = .FALSE. !! Errors and warnings are held.
+   TYPE(held_message), ALLOCATABLE :: held(:) !! Held messages; the size grows.
+   INTEGER(KIND=I_P) :: n_held = 0 !! Number of held messages.
 
    ! --------------------------------------------------------------------
    ! Diagnostic output destinations
@@ -127,6 +152,84 @@ CONTAINS
 
       flag_wait_on_error = wait
    END SUBROUTINE err_set_wait_on_error
+
+   !> summary: Holds errors and warnings from now on.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE err_hold_messages()
+
+      is_holding = .TRUE.
+
+   END SUBROUTINE err_hold_messages
+
+   !> summary: Prints and counts the held messages in their order, and stops holding.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   RECURSIVE SUBROUTINE err_print_held_messages()
+
+      INTEGER(KIND=I_P) :: i
+
+      is_holding = .FALSE.
+      DO i = 1, n_held
+         ! a component that is not allocated counts as an absent argument
+         CALL report_diagnostic(held(i)%severity, held(i)%code, held(i)%unit, held(i)%element, held(i)%cell, held(i)%text, &
+                                held(i)%sim_time)
+      END DO
+      n_held = 0
+
+   END SUBROUTINE err_print_held_messages
+
+   !> summary: Forgets the held messages, and stops holding.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE err_drop_held_messages()
+
+      is_holding = .FALSE.
+      n_held = 0
+
+   END SUBROUTINE err_drop_held_messages
+
+   !> summary: Adds a message to the held ones.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   RECURSIVE SUBROUTINE hold_message(message)
+      TYPE(held_message), INTENT(IN) :: message !! Copied into the list.
+
+      INTEGER(KIND=I_P), PARAMETER :: CAPACITY_START = 16 !! First size of the list.
+      TYPE(held_message), ALLOCATABLE :: larger(:) !! List with twice the size.
+      INTEGER(KIND=I_P) :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      IF (.NOT. ALLOCATED(held)) THEN
+         ALLOCATE (held(CAPACITY_START), STAT=ios, ERRMSG=emsg)
+         CALL errstat_alloc(ios, 'held', 'mod_error:hold_message', emsg, message%sim_time)
+      END IF
+      IF (n_held == SIZE(held)) THEN
+         ALLOCATE (larger(2*n_held), STAT=ios, ERRMSG=emsg)
+         CALL errstat_alloc(ios, 'larger', 'mod_error:hold_message', emsg, message%sim_time)
+         larger(1:n_held) = held
+         CALL MOVE_ALLOC(larger, held)
+      END IF
+      n_held = n_held + 1
+      held(n_held) = message
+
+   END SUBROUTINE hold_message
 
    !> summary: Standardised check for opening file return status.
    !> author: S. Berendsen, Southampton University
@@ -236,7 +339,7 @@ CONTAINS
    !> | 2026-09-06 | SvB | Report the `status` value and the optional `ERRMSG=` text. |
    !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_alloc(status, variable, location, errmsg, sim_time)
+   RECURSIVE SUBROUTINE errstat_alloc(status, variable, location, errmsg, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from allocate memory.
       CHARACTER(LEN=*), INTENT(IN) :: variable !! Name of the variable being allocated.
       CHARACTER(LEN=*), INTENT(IN) :: location !! Location where the memory was allocated.
@@ -517,8 +620,9 @@ CONTAINS
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-12-23 | SvB | Initial version, from the body of [[raise_error]]. |
+   !> | 2026-12-23 | SvB | Errors and warnings can be held. |
    !> @endhistory
-   SUBROUTINE report_diagnostic(ETYPE, ERRNUM, OUT, IEL, CELL, TEXT, sim_time)
+   RECURSIVE SUBROUTINE report_diagnostic(ETYPE, ERRNUM, OUT, IEL, CELL, TEXT, sim_time)
 
       IMPLICIT NONE
 
@@ -542,11 +646,28 @@ CONTAINS
       INTEGER(KIND=I_P) :: IO_STATUS !! Help-file open/read status.
 
       LOGICAL :: VALID !! Counter-index validity.
+      TYPE(held_message) :: message !! Message that is held.
 
       ! Modernization Fix: Replaced legacy DATA statement with a strict PARAMETER array
       CHARACTER(LEN=11), PARAMETER :: CTYPE(3) = ['FATAL ERROR', '      ERROR', '    WARNING'] !! Labels for `ETYPE` 1--3.
 
       !-------------------------------------------------------------------*
+
+      IF (is_holding) THEN
+         IF (ETYPE == ERRLVL_fatal .OR. ERRNUM == 0) THEN
+            CALL err_print_held_messages()
+         ELSE
+            message%severity = ETYPE
+            message%code = ERRNUM
+            message%unit = OUT
+            message%element = IEL
+            message%cell = CELL
+            message%text = TEXT
+            IF (PRESENT(sim_time)) message%sim_time = sim_time
+            CALL hold_message(message)
+            RETURN
+         END IF
+      END IF
 
       helppath = '/helpmessages'
 

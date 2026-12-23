@@ -32,7 +32,7 @@
 !> @endhistory
 MODULE OCmod
    USE SGLOBAL
-   USE mod_time_control, ONLY: OCNOW, OCNEXT, UZNOW, TIH, TTH
+   USE mod_time_control, ONLY: OCNOW, OCNEXT, UZNOW, TIH, TTH, time_report_value, STEP_CHANNEL_FLOW, STEP_LEVEL_CHANGE
    USE AL_C, ONLY: IDUM, NBFACE, CWIDTH, ZBFULL, &
                    DUMMY, ZBEFF, ICMBK, BEXBK, QBKB, QBKF, ICMRF2, &
                    DHF, CLENTH, CLENTH, PNETTO, QH, QOC, LINKNS, ARXL, ISORT
@@ -47,7 +47,7 @@ MODULE OCmod
    USE mod_load_filedata, ONLY: ALCHK, ALCHKI
 
    USE tolerance_testing, ONLY: gtzero, iszero, notzero
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_rewind, errstat_read, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
 
@@ -2229,6 +2229,7 @@ CONTAINS
 
       DOUBLE PRECISION :: DDI, DH, DQ, DW, H, HI, HM, OCTIME, WI, WM, Z
 
+      REAL(KIND=R8P) :: level_start(total_no_links) !! Water levels of the channels at the start of the step (m).
       LOGICAL :: found_level, channel_blowup
       CHARACTER(36) :: MSG
 
@@ -2340,6 +2341,8 @@ CONTAINS
             dd(1:ncr, irow) = tv1(1:ncr) + gg(1:ncr, irsv)
          END DO
 
+         level_start = HRFZZ(1:total_no_links)
+
          ! ----- ADVANCE WATER LEVELS AND FLOWS TO TIME LEVEL N+1,
          !       USING FIRST ORDER DERIVATIVES OF FLOWS AT TIME LEVEL N
          DO iels = 1, total_no_elements
@@ -2383,6 +2386,8 @@ CONTAINS
          ! reinstate an argument-passed form for an AD build without paying for
          ! it here.
          CALL OCFIX(ICMREF, ICMRF2, total_no_elements, dtoc)
+         IF (total_no_links > 0) &
+            CALL time_report_value(STEP_LEVEL_CHANGE, MAXVAL(ABS(HRFZZ(1:total_no_links) - level_start)))
 
          ! SET FLOWS QOC (POSITIVE X,Y) FOR USE BY OTHER COMPONENTS
          !
@@ -2428,6 +2433,8 @@ CONTAINS
          ! ----- CHECK FOR CHANNEL BLOW-UP
          channel_blowup = .FALSE.
          IF (GTZERO(QMAX)) THEN
+            IF (total_no_links > 0) &
+               CALL time_report_value(STEP_CHANNEL_FLOW, MAXVAL(ABS(QOC(1:total_no_links, :)))/QMAX)
             blowup_loop: DO iels = 1, total_no_links
                DO IFACE = 1, 4
                   IF (ABS(QOC(iels, IFACE)) > QMAX) THEN

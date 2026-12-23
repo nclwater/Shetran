@@ -96,6 +96,7 @@ MODULE ETmod
    LOGICAL :: BMETP !! Manual `ET2` selector for echoing meteorological input to the print file.
    LOGICAL :: BINETP !! Manual `ET2` selector for echoing ET parameter input to the print file.
    LOGICAL :: BMETAL !! Manual `ET2` selector for separate `PRD`/`EPD` forcing rather than combined `MED` forcing.
+   LOGICAL :: is_root_depth_reported = .FALSE. !! Warning 4999 about the root depth was given.
    LOGICAL :: BMETDATES !! Optional manual `ET2` selector for ISO-8601 dates in separate forcing files.
 
    INTEGER :: MODE(NVEE) !! Manual `ET8` actual-ET mode by vegetation type.
@@ -147,7 +148,7 @@ MODULE ETmod
              NCTPLA, PLAI1, RELPLA, TIMPLA, NCTCLA, CLAI1, NCTVHT, VHT1, RELVHT, TIMVHT, &
              PS1, RCF, FET, RTOP, RELCLA, TIMCLA, del, NROWCST, NROWPLA, NROWCLA, NROWVHT, &
              psi4, uzalfa, INITIALISE_ETMOD !THESE NEEDED ONLY FOR AD
-   PUBLIC :: et_state
+   PUBLIC :: et_state, et_report_state
 CONTAINS
 
    !> Writes or reads the state of the interception and evapotranspiration component.
@@ -172,6 +173,22 @@ CONTAINS
       CALL store%item('et/evaporation', EEVAP(1:total_no_elements))
 
    END SUBROUTINE et_state
+
+   !> Saves or restores the note that the warning about the root depth was given.
+   !>
+   !> It is undone with a step, but it is not part of the hotstart file.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE et_report_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Copy in memory.
+
+      CALL store%item('et/root_depth_reported', is_root_depth_reported)
+
+   END SUBROUTINE et_report_state
 
 !> @brief Allocates and zero-initialises the run-sized ET state.
 !>
@@ -453,7 +470,6 @@ CONTAINS
       DOUBLE PRECISION :: Q !! Net supply rate to canopy storage (mm/s).
       DOUBLE PRECISION :: TOP !! Penman numerator, or measured `PE*BOTTOM`.
       DOUBLE PRECISION :: XPSTOR !! Exponential canopy-storage integration term.
-      LOGICAL, SAVE :: first = .TRUE. !! Once-only guard for root-depth warning 4999.
 
       !----------------------------------------------------------------------*
       !-----------------
@@ -597,9 +613,9 @@ CONTAINS
       IF (top_cell_no - K < 0) THEN
          K = top_cell_no
          WRITE (msg, '(A)') 'root zone extends below aquifer bed. Values below aquifer bed are ignored'
-         IF (first) THEN
+         IF (.NOT. is_root_depth_reported) THEN
             CALL RAISE_ERROR(ERRLVL_warn, 4999, FID_logfile, 0, 0, msg, UZNOW)
-            first = .FALSE.
+            is_root_depth_reported = .TRUE.
          END IF
       END IF
 
