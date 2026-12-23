@@ -1268,6 +1268,7 @@ CONTAINS
 !> | 1997-1998 | RAH | 4.1-4.2 | Removed redundant legacy state and standardised restart/output setup. |
 !> | 2007-03-01 | SB | 4g-pc | Changed the `AIOSTO` `DATA` statement initialisation. |
 !> | 2026-03 | SB | 4.6 | Added allocation-based ET/vegetation setup and ZQ-table initialisation. |
+!> | 2026-12-23 | SvB | - | Hotstart: fatal error 1080 if no record is late enough (before, the last one was used), and 1082 with sediment, contaminants or nitrate, whose state is not in the file. |
 !> @endhistory
    SUBROUTINE FRINIT()
 
@@ -1280,6 +1281,9 @@ CONTAINS
       DOUBLE PRECISION :: rdd(NELEE), rddq(NELEE, 4)
       CHARACTER(LEN=20) :: AIOSTO
       CHARACTER(LEN=10) :: atemp
+      INTEGER :: n_records !! Number of complete records read from the hotstart file.
+      REAL(KIND=R8P) :: last_time !! Time of the last complete record in the hotstart file (hours).
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
 
       DATA AIOSTO/'11111111111111111111'/
 
@@ -1355,6 +1359,18 @@ CONTAINS
 
       IF (BHOTRD) THEN
 
+         ! the state of these components is not in the hotstart file
+         message = ''
+         IF (BEXSY) message = 'sediment'
+         IF (BEXCM) message = TRIM(message)//MERGE('  ', ', ', LEN_TRIM(message) == 0)//'contaminants'
+         IF (BEXCM .AND. ISMN) message = TRIM(message)//', nitrate'
+         IF (LEN_TRIM(message) > 0) CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
+            'Hotstart is not possible with these components, because their state is not in the hotstart file: '// &
+            TRIM(ADJUSTL(message))//'.')
+
+         n_records = 0
+         last_time = zero
+
          hotstart_read: DO
             READ (HOT, *, IOSTAT=ios, IOMSG=emsg) atemp, HOTIME, UZNEXT, top_cell_no, atemp, &
                (CSTORE(IEL), IEL=NGDBGN, total_no_elements), atemp, &
@@ -1371,14 +1387,17 @@ CONTAINS
                ((tmelt(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, total_no_elements), atemp, &
                ((VSPSI(k, iel), k=1, top_cell_no), IEL=1, total_no_elements)
 
-            ! Gracefully exit if end of hotstart file is reached
             IF (ios < 0) THEN
-               WRITE (FID_logfile, '(/ A)') ' WARNING: END OF HOTSTART FILE REACHED'
-               EXIT hotstart_read
+               WRITE (message, '(A,F0.2,A,I0,A)') 'The hotstart file has no complete record at or after the start time ', &
+                  BHOTTI, ' h (FR26). Records read: ', n_records, '.'
+               IF (n_records > 0) WRITE (message(LEN_TRIM(message) + 1:), '(A,F0.2,A)') ' Time of the last one: ', last_time, ' h.'
+               CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message))
             END IF
 
             ! a positive status is a genuine read error, not an expected end of file
             CALL errstat_read(ios, location, emsg)
+            n_records = n_records + 1
+            last_time = HOTIME
 
             DO IEL = 1, total_no_elements
                CALL SETHRF(IEL, rdd(IEL))
@@ -1388,7 +1407,7 @@ CONTAINS
             END DO
 
             ! Keep reading lines if HOTIME is less than the target BHOTTI
-            IF (HOTIME >= BHOTTI) EXIT hotstart_read
+            IF (HOTIME >= BHOTTI - TIME_TOLERANCE) EXIT hotstart_read
 
          END DO hotstart_read
 

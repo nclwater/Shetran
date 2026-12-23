@@ -93,7 +93,7 @@ Tick when the commit is done.
 | [x] | [1.4](1.04_array_sizes.md) | Fixed array sizes |
 | [x] | [1.5](1.05_input_combinations.md) | Input combinations that cannot work |
 | [x] | [1.6](1.06_snow_state.md) | Snow state |
-| [ ] | [1.7](1.07_hotstart_interim.md) | Hotstart, interim checks |
+| [x] | [1.7](1.07_hotstart_interim.md) | Hotstart, interim checks |
 | [ ] | [2.1](2.01_time_as_argument.md) | Simulation time as an argument of the error routines |
 | [ ] | [2.2](2.02_mod_time_control.md) | New module `mod_time_control` |
 | [ ] | [2.3](2.03_cut_after_1060.md) | Step cut after error 1060 |

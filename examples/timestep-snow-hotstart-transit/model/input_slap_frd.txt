@@ -20,7 +20,7 @@
 :FR22 - PRINT CONTROL PARAMETERS
       F      F      F      F      F      F      F      F      F      F
 :FR24 - COMPONENT EXECUTION CONTROL PARAMETERS (SM,BK,SY,CM)
-      T      F      F      T
+      T      F      F      F
 :FR26 - HOTSTART PARAMETERS
       T      F  48.00   0.00
 :FR28 - NO. OF MET./RAINFALL STATIONS, VEG./SOIL TYPES AND SOIL LAYER CAT.
