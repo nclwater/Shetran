@@ -1691,6 +1691,7 @@ CONTAINS
    !> | 2026-04-06 | SvB | - | Replaced the labelled `DO`/`CYCLE`/`GOTO`-style pass, element, face, and confluence loops with named `pass_loop`/`element_loop`/`face_loop`/`confluence_loop` constructs using `EXIT`/`CYCLE`; replaced the per-element `HRF`/`QSA` copy loop with whole-array assignment; and unrolled the `rdum4` array-slice arguments to the two diagnostic `WRITE` statements. |
    !> | 2026-08-20 | - | - | Changed the topology arguments to the native `ICMREF(NELEE,12)` and `ICMRF2(NLFEE,6)` layouts, eliminating caller-side staging. |
    !> | 2026-08-22 | - | - | Dropped the `inhrf`/`GGGETHRF`/`inqsa`/`GGGETQSA` buffer arguments and corrected `HRFZZ`/`QSAZZ` in place, removing three round trips of the full OC state per timestep. |
+   !> | 2026-12-23 | SvB | - | Requests the cut of the next step itself ([[mod_time_control:time_request_reduction]]): by 100 after 1024, 1030 and 1060. The cut after 1060 was 10 before. |
    !> @endhistory
    SUBROUTINE OCFIX(afromICMREF, afromICMRF2, nel, dtoc)
 
@@ -1706,14 +1707,13 @@ CONTAINS
       DOUBLE PRECISION, PARAMETER :: HCRIT = 1.0D-7  !! Minimum admissible surface water depth, \([L]\).
       DOUBLE PRECISION, PARAMETER :: HERROR = 1.0D-5 !! Minimum inoffensive negative surface water depth, \([L]\), used as the diagnostic-warning threshold.
       REAL(KIND=R8P), PARAMETER :: DIVISOR_DEPTH_CREATED = 100.0_R8P !! Cut of the next step if water had to be created.
-      REAL(KIND=R8P), PARAMETER :: DIVISOR_NOT_CONVERGED = 10.0_R8P !! Cut of the next step if the criteria could not be met.
+      REAL(KIND=R8P), PARAMETER :: DIVISOR_NOT_CONVERGED = 100.0_R8P !! Cut of the next step if the criteria could not be met.
 
       INTEGER          :: IELc, IFACE, IBR, idum
       INTEGER          :: JEL, JFACE, PPP, PASSS, PEL, PEL0, PFACE, PFACE0
       DOUBLE PRECISION :: DQE, DZE, QE, ZE, DHQ, DHH, DDZ, DQE0, FDQE, H
       DOUBLE PRECISION :: DQA, DZA, QA, ZA, QQ, QQMIN, Qasum, SGN, ZG, DXY(0:1), rdum4(4)
       LOGICAL          :: AOK, QSMALL, HSMALL, FAIL, FAILP, TEST, FLAG(4)
-      LOGICAL          :: is_depth_created
       CHARACTER(132)   :: MSG
 
       !----------------------------------------------------------------------*
@@ -1744,7 +1744,6 @@ CONTAINS
       ! the buffered form must not be the default. INTENT(INOUT) is required:
       ! the routine reads the incoming state before correcting it.
       AOK = .FALSE.
-      is_depth_created = .FALSE.
 
       pass_loop: DO PASSS = 1, NPASS
 
@@ -1867,7 +1866,7 @@ CONTAINS
                         ! PERF FIX: Unrolled the array slice rdum4(1:2)
                         WRITE (MSG, 91030) rdum4(1), rdum4(2), idum, rdum4(4)
                         CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG, UZNOW)
-                        is_depth_created = .TRUE.
+                        CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
                      END IF
                   END IF
                END IF
@@ -1888,7 +1887,7 @@ CONTAINS
                   ! PERF FIX: Unrolled the array slice rdum4(1:3)
                   WRITE (MSG, 91024) rdum4(1), rdum4(2), rdum4(3)
                   CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG, UZNOW)
-                  is_depth_created = .TRUE.
+                  CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
                END IF
             END IF
 
@@ -1903,8 +1902,6 @@ CONTAINS
       IF (.NOT. AOK) THEN
          CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
          CALL time_request_reduction(DIVISOR_NOT_CONVERGED)
-      ELSE IF (is_depth_created) THEN
-         CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
       END IF
 
       ! FORMAT STATEMENTS (Safely compiled exactly once)
