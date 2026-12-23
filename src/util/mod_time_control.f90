@@ -9,18 +9,34 @@
 !>
 !> | Call | From | Effect |
 !> |:-----|:-----|:-------|
-!> | [[time_start_step]] | [[rest:TMSTEP]] | First estimate of the step |
-!> | [[time_limit_rain_current]], [[time_limit_rain_record]] | [[rest:TMSTEP]] | Shorten the step to at most `PMAX` of rain |
+!> | [[time_start_step]] | [[rest:TMSTEP]] | First choice of the step |
+!> | [[time_shorten_step]] | [[rest:TMSTEP]] | Next shorter step, until it has at most `PMAX` of rain |
 !> | [[time_commit_step]] | [[rest:TMSTEP]] | The step is fixed |
 !> | [[time_advance_et]] | [[etmod:ETSIM]] | `TIMEUZ` to the end of the step |
 !> | [[time_advance]] | [[run_sim:SIMULATION]] | `UZNOW` to the end of the step |
 !> | [[time_request_reduction]] | [[ocmod2:OCFIX]] | Cut of the next step, if necessary |
 !> | [[time_finish_oc]] | [[run_sim:SIMULATION]] | `OCNOW` to the end of the step |
 !>
+!> **Blocks and levels.** The run is divided into blocks. A block ends at the next
+!> multiple of `TMAX`, or at the end of the run. In a block of length \(L\) the step
+!> of level \(k\) is \(L/2^k\), and it starts at a multiple of its own length:
+!>
+!> ```text
+!> time     0           1           2           3           4           5  (x TMAX)
+!> level    |-----0-----|--1--|--1--|-----0-----|--1--|-2|-2|-----0-----|
+!> ```
+!>
+!> Every multiple of `TMAX` is therefore the end of a step. The position in the
+!> block is an integer, so rounding errors do not add up.
+!>
 !> Rules:
 !>
-!> * The step grows only in [[time_start_step]]. All other changes go through
-!>   [[limit_step]], which cannot lengthen it.
+!> * The step may get shorter at any time. It gets longer only in
+!>   [[time_start_step]], by one level, if the longer step starts at a multiple of
+!>   its length, and after `n_wait` steps of the same level:
+!>   \(n = \lceil \ln 2/\ln(1 + PALFA) \rceil\). On average the step grows at most
+!>   by `1 + PALFA` per step.
+!> * Limits are lengths. The step is the longest one that keeps them.
 !> * A requested cut stays pending until the next step uses it. The largest
 !>   divisor counts; the order of the requests and messages in between have no
 !>   effect.
@@ -36,6 +52,7 @@
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version. State from `AL_C`, `AL_D`, [[sglobal]] and [[frmod]]; rules from [[rest:TMSTEP]]. |
+!> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k in blocks; every multiple of `TMAX` is the end of a step. |
 !> @endhistory
 MODULE mod_time_control
 
@@ -48,7 +65,7 @@ MODULE mod_time_control
 
    PUBLIC :: time_set_window, time_configure, time_restore, time_start_at, clock_state
    PUBLIC :: time_request_reduction
-   PUBLIC :: time_start_step, time_limit_rain_current, time_limit_rain_record
+   PUBLIC :: time_start_step, time_shorten_step
    PUBLIC :: time_step_is_valid, time_commit_step
    PUBLIC :: time_advance_et, time_advance, time_finish_oc, time_run_is_complete
 
@@ -72,6 +89,7 @@ MODULE mod_time_control
    REAL(KIND=R8P), PUBLIC, PROTECTED :: UZNEXT = 0.0_R8P !! Length of the current step [h].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: DTUZ = 0.0_R8P !! Length of the current step [s].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: OCNEXT = 0.0_R8P !! Length of the current overland and channel step [h].
+   REAL(KIND=R8P), PUBLIC, PROTECTED :: step_end = 0.0_R8P !! End of the current step [h].
    INTEGER(KIND=I_P), PUBLIC, PROTECTED :: NSTEP = 0 !! Number of steps, including the current one.
 
    ! --------------------------------------------------------------------
@@ -92,12 +110,25 @@ MODULE mod_time_control
    INTEGER(KIND=I_P), PARAMETER :: SOFT_START_STEPS = 102 !! Last value of `NSTEP` with a soft start limit.
    REAL(KIND=R8P), PARAMETER :: SOFT_START_FRACTION = 0.05_R8P !! First step of the soft start, as fraction of `TMAX`.
    REAL(KIND=R8P), PARAMETER :: SOFT_START_GROWTH = 1.03_R8P !! Growth of the soft start limit per step.
+   REAL(KIND=R8P), PARAMETER :: ROUNDING = 1.0E-9_R8P !! Relative tolerance of a limit.
+   REAL(KIND=R8P), PARAMETER :: SAME_LENGTH = 1.0E-3_R8P !! Relative difference of steps in blocks of nearly the same length.
+   REAL(KIND=R8P), PARAMETER :: BLOCK_PARTS = 1.0E9_R8P !! Block ends are rounded to 1/`BLOCK_PARTS` h.
 
    ! --------------------------------------------------------------------
    ! Private state
    ! --------------------------------------------------------------------
    REAL(KIND=R8P) :: pending_divisor = 1.0_R8P !! Requested cut of the next step; 1 means none.
    LOGICAL :: is_selecting_step = .FALSE. !! Between `time_start_step` and `time_commit_step`.
+
+   INTEGER(KIND=I_P), PARAMETER :: LEVEL_FINEST = 20 !! Shorter steps than `STEP_SMALLEST` for every valid `TMAX`.
+   INTEGER(KIND=I_P), PARAMETER :: BLOCK_UNITS = 2**LEVEL_FINEST !! Length of a block, in steps of the finest level.
+   REAL(KIND=R8P) :: block_start = 0.0_R8P !! Start of the block [h].
+   REAL(KIND=R8P) :: block_end = 0.0_R8P !! End of the block [h].
+   INTEGER(KIND=I_P) :: position = BLOCK_UNITS !! Simulation time in the block, in units; `BLOCK_UNITS` at its end.
+   INTEGER(KIND=I_P) :: level = 0 !! Level of the current step.
+   INTEGER(KIND=I_P) :: last_level = 0 !! Level of the step before.
+   INTEGER(KIND=I_P) :: steps_at_level = 0 !! Number of steps in sequence with this level.
+   INTEGER(KIND=I_P) :: n_wait = 1 !! Number of steps with one level before the step may double.
 
 CONTAINS
 
@@ -166,13 +197,18 @@ CONTAINS
       PMAX = rain_largest
       BSOFT = use_soft_start
 
+      n_wait = HUGE(n_wait)
+      IF (PALFA > 0.0_R8P) n_wait = MAX(1, CEILING(MIN(LOG(2.0_R8P)/LOG(1.0_R8P + PALFA) - ROUNDING, 1.0E9_R8P)))
       UZNEXT = TMAX
+      level = 0
+      steps_at_level = 0
 
    END SUBROUTINE time_configure
 
    !> summary: Continues at the time and with the step of a hotstart file.
    !>
-   !> The soft start is switched off. Files that contain the flag set it again ([[clock_state]]).
+   !> The soft start is switched off, and a new block starts. Files that contain the soft start and the
+   !> block set them again ([[clock_state]]).
    !>
    !> @history
    !> | Date | Author | Description |
@@ -188,6 +224,9 @@ CONTAINS
       TIMEUZ = time
       UZNEXT = step
       BSOFT = .FALSE.
+      position = BLOCK_UNITS
+      level = level_for(step, TMAX)
+      steps_at_level = 0
 
    END SUBROUTINE time_restore
 
@@ -207,10 +246,13 @@ CONTAINS
       OCNOW = time
       TIMEUZ = time
       first_time = time
+      position = BLOCK_UNITS
 
    END SUBROUTINE time_start_at
 
    !> summary: Writes or reads the state that decides the next step, except its time and length.
+   !>
+   !> A restart continues in the block of the first run. If its end does not fit any more, a new block starts.
    !>
    !> @history
    !> | Date | Author | Description |
@@ -224,6 +266,16 @@ CONTAINS
       CALL store%item('clock/soft_start', BSOFT)
       CALL store%item('clock/pending_divisor', pending_divisor)
       CALL store%item('clock/first_time', first_time)
+      CALL store%item('clock/block_start', block_start)
+      CALL store%item('clock/block_end', block_end)
+      CALL store%item('clock/position', position)
+      CALL store%item('clock/level', level)
+      CALL store%item('clock/steps_at_level', steps_at_level)
+
+      ! the block does not fit if TMAX has changed, or if it was cut at the end of the first run
+      IF (store%is_reading() .AND. position < BLOCK_UNITS) THEN
+         IF (ABS(end_of_block(block_start) - block_end)*BLOCK_PARTS > 1.0_R8P) position = BLOCK_UNITS
+      END IF
 
    END SUBROUTINE clock_state
 
@@ -243,16 +295,15 @@ CONTAINS
 
    END SUBROUTINE time_request_reduction
 
-   !> summary: First estimate of the next step.
+   !> summary: Chooses the level of the next step, without the limit for rain.
    !>
-   !> The step is the smallest of the last step times `1 + PALFA`, the soft start
-   !> limit, `TMAX`, and 0.5 h if snow can melt:
+   !> The step keeps these limits, and the rules at the top of this module:
    !>
-   !> \[
-   !> \Delta t_{soft} = 0.05\,T_{MAX}\,1.03^{NSTEP}, \qquad NSTEP \le 102.
-   !> \]
-   !>
-   !> Then a pending cut is applied, which does not go below 0.0003 h.
+   !> | Limit | Value |
+   !> |:------|:------|
+   !> | Soft start | \( 0.05\,T_{MAX}\,1.03^{NSTEP} \) for \( NSTEP \le 102 \) |
+   !> | Snow can melt | 0.5 h |
+   !> | Pending cut | Last step divided by the divisor, but not below 0.0003 h |
    !>
    !> @history
    !> | Date | Author | Description |
@@ -263,91 +314,67 @@ CONTAINS
       LOGICAL, INTENT(IN) :: is_melt_possible !! Snow is present and the air temperature is above 0 degrees C.
       REAL(KIND=R8P), INTENT(OUT) :: step_soft_start !! Soft start limit, otherwise `TMAX` [h].
 
-      REAL(KIND=R8P) :: step_snow
+      REAL(KIND=R8P) :: block_length, limit
+      INTEGER(KIND=I_P) :: level_cut
 
       IF (is_selecting_step) CALL raise_sequence_error('time_start_step')
       is_selecting_step = .TRUE.
+
+      IF (position == BLOCK_UNITS) THEN
+         block_start = UZNOW
+         block_end = end_of_block(block_start)
+         position = 0
+         ! blocks can differ in length, so keep the length of the step, not its level
+         IF (UZNEXT < TMAX*(1.0_R8P - SAME_LENGTH)) &
+            level = level_for(UZNEXT*(1.0_R8P + SAME_LENGTH), block_end - block_start)
+      END IF
+      block_length = block_end - block_start
 
       step_soft_start = TMAX
       IF (BSOFT .AND. NSTEP <= SOFT_START_STEPS) &
          step_soft_start = TMAX*SOFT_START_FRACTION*SOFT_START_GROWTH**NSTEP
 
-      step_snow = TMAX
-      IF (is_melt_possible) step_snow = STEP_LIMIT_MELT
+      limit = step_soft_start
+      IF (limit >= TMAX) limit = MAX(TMAX, block_length) ! the last block can be slightly longer
+      IF (is_melt_possible) limit = MIN(limit, STEP_LIMIT_MELT)
 
-      ! the only place where the step can grow
-      UZNEXT = MIN(UZNEXT*(1.0_R8P + PALFA), step_soft_start, step_snow)
+      ! the only place where the step can get longer
+      last_level = level
+      IF (steps_at_level >= n_wait) level = MAX(level - 1, 0)
+      DO WHILE (MOD(position, units_of(level)) /= 0)
+         level = level + 1
+      END DO
+      level = MAX(level, level_for(limit, block_length))
 
       IF (pending_divisor > 1.0_R8P) THEN
-         CALL limit_step(MAX(STEP_FLOOR_REDUCTION, UZNEXT/pending_divisor))
+         level_cut = level_for(UZNEXT/pending_divisor, block_length)
+         DO WHILE (level_cut > 0 .AND. block_length/2.0_R8P**level_cut < STEP_FLOOR_REDUCTION)
+            level_cut = level_cut - 1
+         END DO
+         level = MAX(level, level_cut)
          pending_divisor = 1.0_R8P
       END IF
 
+      CALL set_step()
+
    END SUBROUTINE time_start_step
 
-   !> summary: Limits the step to at most `PMAX` of rain, with the current record.
+   !> summary: Takes the next shorter step.
    !>
-   !> `depth` is the rain from the start of the step to its end, or to the end of
-   !> the record if that comes first.
-   !>
-   !> @history
-   !> | Date | Author | Description |
-   !> |:-----|:-------|:------------|
-   !> | 2026-12-23 | SvB | Initial version, from [[rest:TMSTEP]]. |
-   !> @endhistory
-   SUBROUTINE time_limit_rain_current(record_end, rate, depth, is_limited)
-      REAL(KIND=R8P), INTENT(IN) :: record_end !! End of the current rain record [h].
-      REAL(KIND=R8P), INTENT(IN) :: rate(:) !! Rain rate per station [mm/h].
-      REAL(KIND=R8P), INTENT(OUT) :: depth(:) !! Rain in the step per station [mm].
-      LOGICAL, INTENT(OUT) :: is_limited !! The step ends when a station reaches `PMAX`.
-
-      INTEGER(KIND=I_P) :: i
-
-      is_limited = .FALSE.
-      depth = (MIN(UZNOW + UZNEXT, record_end) - UZNOW)*rate
-
-      DO i = 1, SIZE(rate)
-         IF (depth(i) > PMAX) THEN
-            is_limited = .TRUE.
-            CALL limit_step(PMAX/rate(i))
-         END IF
-      END DO
-
-      IF (is_limited) depth = (MIN(UZNOW + UZNEXT, record_end) - UZNOW)*rate
-
-   END SUBROUTINE time_limit_rain_current
-
-   !> summary: Limits the step to at most `PMAX` of rain, with one more record.
-   !>
-   !> Adds the rain of the record to `depth`, up to the end of the step or of the
-   !> record.
+   !> For limits that depend on the end of the step, such as the depth of rain.
    !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
-   !> | 2026-12-23 | SvB | Initial version, from [[rest:TMSTEP]]. |
+   !> | 2026-12-23 | SvB | Initial version. Replaces the calculation of the step from the rate of the rain. |
    !> @endhistory
-   SUBROUTINE time_limit_rain_record(record_start, record_end, rate, depth, is_limited)
-      REAL(KIND=R8P), INTENT(IN) :: record_start !! Start of the record [h].
-      REAL(KIND=R8P), INTENT(IN) :: record_end !! End of the record [h].
-      REAL(KIND=R8P), INTENT(IN) :: rate(:) !! Rain rate per station [mm/h].
-      REAL(KIND=R8P), INTENT(INOUT) :: depth(:) !! Rain in the step per station [mm].
-      LOGICAL, INTENT(OUT) :: is_limited !! The step ends when a station reaches `PMAX`.
+   SUBROUTINE time_shorten_step()
 
-      INTEGER(KIND=I_P) :: i
+      IF (.NOT. is_selecting_step) CALL raise_sequence_error('time_shorten_step')
+      level = level + 1
+      CALL set_step()
 
-      is_limited = .FALSE.
-
-      DO i = 1, SIZE(rate)
-         IF (depth(i) + (record_end - record_start)*rate(i) > PMAX) THEN
-            is_limited = .TRUE.
-            CALL limit_step(record_start - UZNOW + (PMAX - depth(i))/rate(i))
-         END IF
-      END DO
-
-      depth = depth + (MIN(UZNOW + UZNEXT, record_end) - record_start)*rate
-
-   END SUBROUTINE time_limit_rain_record
+   END SUBROUTINE time_shorten_step
 
    !> summary: Whether the step is long enough.
    !>
@@ -380,6 +407,7 @@ CONTAINS
       DTUZ = UZNEXT*3600.0_R8P
       OCNEXT = UZNEXT
       NSTEP = NSTEP + 1
+      steps_at_level = MERGE(steps_at_level + 1, 1, level == last_level)
 
    END SUBROUTINE time_commit_step
 
@@ -393,7 +421,7 @@ CONTAINS
    SUBROUTINE time_advance_et()
 
       IF (is_selecting_step) CALL raise_sequence_error('time_advance_et')
-      TIMEUZ = TIMEUZ + UZNEXT
+      TIMEUZ = step_end
 
    END SUBROUTINE time_advance_et
 
@@ -407,7 +435,8 @@ CONTAINS
    SUBROUTINE time_advance()
 
       IF (is_selecting_step) CALL raise_sequence_error('time_advance')
-      UZNOW = UZNOW + UZNEXT
+      UZNOW = step_end
+      position = position + units_of(level)
 
    END SUBROUTINE time_advance
 
@@ -457,20 +486,82 @@ CONTAINS
 
    END SUBROUTINE report_setting
 
-   !> summary: Shortens the current step to `limit`; never lengthens it.
+   !> summary: End of the block that starts at a given time.
+   !>
+   !> The block ends at the next multiple of `TMAX`, or at the end of the run. A rest below 0.0003 h
+   !> does not get a block of its own. The multiple is rounded, because for example 100 x 0.29 is slightly
+   !> below 29 and the output tests whole hours.
    !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-12-23 | SvB | Initial version. |
    !> @endhistory
-   SUBROUTINE limit_step(limit)
-      REAL(KIND=R8P), INTENT(IN) :: limit !! Upper bound of the current step [h].
+   PURE REAL(KIND=R8P) FUNCTION end_of_block(time) RESULT(time_end)
+      REAL(KIND=R8P), INTENT(IN) :: time !! Start of the block [h].
 
-      IF (.NOT. is_selecting_step) CALL raise_sequence_error('limit_step')
-      UZNEXT = MIN(UZNEXT, limit)
+      REAL(KIND=R8P) :: n !! Number of the block.
 
-   END SUBROUTINE limit_step
+      n = AINT(time/TMAX)
+      DO
+         n = n + 1.0_R8P
+         time_end = ANINT(n*TMAX*BLOCK_PARTS)/BLOCK_PARTS
+         IF (time_end - time >= STEP_FLOOR_REDUCTION) EXIT
+      END DO
+      IF (time_end > TTH - TIH - STEP_FLOOR_REDUCTION) time_end = TTH - TIH
+
+   END FUNCTION end_of_block
+
+   !> summary: Coarsest level with a step that is not longer than a limit.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   PURE INTEGER(KIND=I_P) FUNCTION level_for(limit, block_length) RESULT(k)
+      REAL(KIND=R8P), INTENT(IN) :: limit !! Longest step [h].
+      REAL(KIND=R8P), INTENT(IN) :: block_length !! Length of the block [h].
+
+      k = 0
+      DO WHILE (k < LEVEL_FINEST .AND. block_length/2.0_R8P**k > limit*(1.0_R8P + ROUNDING))
+         k = k + 1
+      END DO
+
+   END FUNCTION level_for
+
+   !> summary: Length of a step in units of the finest level.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   PURE INTEGER(KIND=I_P) FUNCTION units_of(k) RESULT(units)
+      INTEGER(KIND=I_P), INTENT(IN) :: k !! Level.
+
+      units = 2**(LEVEL_FINEST - MIN(k, LEVEL_FINEST))
+
+   END FUNCTION units_of
+
+   !> summary: Sets length and end of the step from the level.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE set_step()
+
+      INTEGER(KIND=I_P) :: position_end !! End of the step, in units.
+
+      UZNEXT = (block_end - block_start)/2.0_R8P**level
+      position_end = position + units_of(level)
+      step_end = block_end
+      IF (position_end < BLOCK_UNITS) &
+         step_end = block_start + (block_end - block_start)*(REAL(position_end, R8P)/BLOCK_UNITS)
+
+   END SUBROUTINE set_step
 
    !> summary: Stops the run, because a routine was called in the wrong phase of the step.
    !>

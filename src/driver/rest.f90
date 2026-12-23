@@ -27,8 +27,8 @@
 MODULE rest
    USE SGLOBAL
 !USE SGLOBAL,    ONLY : NELEE, NVEE
-   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, TIMEUZ, UZNOW, TIH, TTH, &
-      time_start_step, time_limit_rain_current, time_limit_rain_record, time_step_is_valid, time_commit_step
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, TIMEUZ, UZNOW, TIH, TTH, PMAX, &
+      step_end, time_start_step, time_shorten_step, time_step_is_valid, time_commit_step
    USE AL_G, ONLY: icmref
    USE AL_C, ONLY: ARXL, CWIDTH, CLAI, DELTAZ, EEVAP, ERUZ, &
       NLYRBT, NV, &
@@ -579,16 +579,14 @@ CONTAINS
 !> the times of the records. Each step first moves them to its start and releases the
 !> records before it, also after a hotstart.
 !>
-!> Precipitation is accumulated over the candidate timestep by splitting at
-!> meteorological record boundaries:
+!> The depth of rain in the step is the sum over the records \(m\) in it:
 !>
 !> \[
 !> PTOT_i = \sum_m \Delta t_m\,PINP_{i,m}.
 !> \]
 !>
-!> If any accumulated station total would exceed `PMAX`, the timestep is
-!> reduced to the crossing time ([[mod_time_control:time_limit_rain_current]],
-!> [[mod_time_control:time_limit_rain_record]]). A step below
+!> If the total of any station would exceed `PMAX`, the step is halved until it does
+!> not ([[mod_time_control:time_shorten_step]]). A step below
 !> \(5\times10^{-5}\) h is a fatal error (1025), since this normally indicates
 !> a data problem. The final element precipitation rate is
 !> then
@@ -614,6 +612,7 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | Moved the rules for the length of the step to [[mod_time_control]]. |
 !> | 2026-12-23 | SvB | - | The met files are read with [[mod_time_series]]. After a hotstart they are positioned before the rain limit of the first step. |
 !> | 2026-12-23 | SvB | - | The vegetation tables are used in every step, also in full-met mode, where they waited for a new `MED` record. |
+!> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k: the rain limit takes the longest one with at most `PMAX`. |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
@@ -623,7 +622,9 @@ CONTAINS
       INTEGER(KIND=I_P)   :: position !! Position of a record in the buffer of the rain series.
       DOUBLE PRECISION    :: TSOFT, PTOT(NRAIN)
       REAL(KIND=R8P)      :: PETOT(NM) !! PE in the step (mm).
-      LOGICAL             :: is_limited_by_rain, is_melt_possible
+      REAL(KIND=R8P)      :: total(NRAIN + MERGE(0, N_MED_STATES*NM, BMETAL)) !! Rain (mm); other values of `MED`.
+      REAL(KIND=R8P), PARAMETER :: RAIN_ROUNDING = 1.0E-9_R8P !! Relative tolerance of `PMAX`, for steps that just reach it.
+      LOGICAL             :: is_melt_possible
 !----------------------------------------------------------------------*
 
 ! ----------------------------------------------------------------------
@@ -650,16 +651,20 @@ CONTAINS
          IF (ISTA) CALL series_ta_low%move_to(UZNOW)
       END IF
 
-      ! rain of the step, with the current record
-      position = 1
-      CALL use_met_record(position)
-      CALL time_limit_rain_current(METIME, pinp, PTOT, is_limited_by_rain)
+      ! the longest step with at most PMAX of rain at every station
+      DO
+         CALL series_rain%get_sum(UZNOW, step_end, total)
+         IF (ALL(total(1:NRAIN) <= PMAX*(1.0_R8P + RAIN_ROUNDING)) .OR. .NOT. time_step_is_valid()) EXIT
+         CALL time_shorten_step()
+      END DO
+      PTOT = total(1:NRAIN)
 
-      ! read further records up to the end of the step
-      DO WHILE (.NOT. is_limited_by_rain .AND. METIME < UZNOW + UZNEXT)
+      ! the met data of the step are those of its last record
+      position = 0
+      DO
          position = position + 1
          CALL use_met_record(position)
-         CALL time_limit_rain_record(MELAST, METIME, pinp, PTOT, is_limited_by_rain)
+         IF (METIME >= step_end) EXIT
       END DO
 
 ! check for invalid timestep (could be a result of data errors)
@@ -678,17 +683,17 @@ CONTAINS
 
       ! average PE of the step; the temperature is the value at the end of the step
       IF (BMETAL) THEN
-         CALL series_pe%get_sum(UZNOW, UZNOW + UZNEXT, PETOT)
+         CALL series_pe%get_sum(UZNOW, step_end, PETOT)
          OBSPE(1:NM) = PETOT/UZNEXT/3600.0D0
 
          IF (ISTA) THEN
-            CALL series_ta_high%get_value(UZNOW + UZNEXT, ta_high)
-            CALL series_ta_low%get_value(UZNOW + UZNEXT, ta_low)
+            CALL series_ta_high%get_value(step_end, ta_high)
+            CALL series_ta_low%get_value(step_end, ta_low)
          END IF
          TA(1:NM) = (ta_high + ta_low)/2.0D0
 
          IF (BMETP) THEN
-            CALL series_pe%get_value(UZNOW + UZNEXT, pein)
+            CALL series_pe%get_value(step_end, pein)
             CALL print_met_record()
          END IF
       END IF

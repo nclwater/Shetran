@@ -224,7 +224,7 @@ def check_cm_history() -> tuple[str, str]:
 
 def check_cm_freundlich() -> tuple[str, str]:
     c = _outlet_concentration("change-cm-freundlich")[-1]
-    current, fixed = 17.34112, 17.34018
+    current, fixed = 17.15046, 17.14966
     details = (f"last outlet concentration {c:.5f} (current code {current}, "
                f"with the fix {fixed})")
     return (REPRODUCED if abs(c - current) < 0.25 * abs(fixed - current) else
@@ -333,8 +333,8 @@ def check_zq_above_table() -> tuple[str, str]:
 def check_vs_ceta() -> tuple[str, str]:
     """Existing model: VSmod C6 (CETA) is a design decision; this tracks it."""
 
-    return _value_check("Cobres1D", "Cumulative_Soil_Evaporation", 17.872,
-                        17.717)
+    return _value_check("Cobres1D", "Cumulative_Soil_Evaporation", 18.003,
+                        17.866)
 
 
 CHECKS = {

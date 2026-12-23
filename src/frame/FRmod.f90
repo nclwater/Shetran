@@ -5447,6 +5447,7 @@ CONTAINS
 !> | 2015-02-13 | SB | - | Added the optional `TOUTPUT` interval for regular text output. |
 !> | 2026-03 | SB | 4.6 | Added current hard-coded array-capacity reporting to the print file. |
 !> | 2026-12-23 | SvB | - | The hotstart line (FR26) can have a mode and a date. |
+!> | 2026-12-23 | SvB | - | Note in the print file if the output interval is not a multiple of `TMAX`. |
 !> @endhistory
    SUBROUTINE INFR
 
@@ -5778,6 +5779,11 @@ CONTAINS
 
       ! Check if the optional outputs read successfully
       IF (ios /= 0) TOUTPUT = 24.0D0
+
+      ! steps end at every multiple of TMAX
+      IF (ABS(TOUTPUT/TMAX - ANINT(TOUTPUT/TMAX)) > 1.0E-9_R8P) &
+         WRITE (FID_logfile, '(/2(A,G0.6),A)') ' Note: the interval of the regular output (', TOUTPUT, &
+         ' h) is not a multiple of the longest step (', TMAX, ' h). Steps do not end at every output time; the output is averaged over parts of steps.'
 
       ! INITIALIZATION OF SOME PARAMETERS.
       ALLOUT = DTAO + PSTART

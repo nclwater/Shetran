@@ -288,9 +288,8 @@ def check_snow_ta_nitrate() -> tuple[str, str]:
     details = (f"steps at the 0.5 h snow cap with -7.5 degC input: with "
                f"nitrate {n_cap_mn} of {n_mn}, without nitrate {n_cap_ref} "
                f"of {n_ref}")
-    if n_cap_ref > 0:
-        return PRECONDITION, details + " (reference run is capped too)"
-    if n_cap_mn > 0:
+    # steps of 0.5 h also occur without the cap, while the step grows
+    if n_cap_mn > n_cap_ref:
         return REPRODUCED, details
     return NOT_REPRODUCED, details
 

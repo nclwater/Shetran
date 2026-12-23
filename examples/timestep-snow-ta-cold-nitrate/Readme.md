@@ -25,9 +25,11 @@ the same as without nitrate:
 
 | Run | Steps at 0.5 h | Steps in total |
 |:----|---------------:|---------------:|
-| `timestep-snow-ta-cold` (MN off) | 0 | 814 |
-| this run (MN on) | 0 | 814 |
+| `timestep-snow-ta-cold` (MN off) | 23 | 824 |
+| this run (MN on) | 23 | 824 |
 | this run before the fix | 1458 | 1536 |
+
+The 23 steps belong to the growth of the step after the start.
 
 Before, `MNCONT` set the global `TA` to 10 °C, and the test for melting snow at the
 start of the next step limited the step to 0.5 h. No snow melts, with or without the

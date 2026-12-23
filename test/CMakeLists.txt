@@ -177,7 +177,7 @@ target_include_directories(time_control_tests PRIVATE
 
 apply_shetran_fortran_options(time_control_tests)
 
-foreach(case growth soft_start melt rain_current rain_record requests floor hotstart clock
+foreach(case growth soft_start melt shorten blocks requests floor hotstart restart clock
              late_limit commit_twice invalid_step warnings
              tmax_zero tmax_large pmax_zero palfa_negative window)
     add_test(

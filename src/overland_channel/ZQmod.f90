@@ -41,7 +41,7 @@
 !> @endnote
 module ZQmod
 
-   USE mod_time_control, ONLY: UZNOW, UZNEXT                                ! simulation time and current time step (hours)
+   USE mod_time_control, ONLY: UZNOW, OCNOW ! simulation time and start of the channel step (hours)
    USE AL_D, ONLY: zqd, NoZQTables, ZQTableLink, ZQTableFace, ZQweirSill     ! module state shared with OCQDQ
    USE mod_parameters                                                          ! general parameters
    USE mod_state_store, ONLY: state_store
@@ -405,7 +405,7 @@ CONTAINS
    !! | 2026-12-23 | SvB | - | A level above the table is fatal; before, the discharge was -999 m3/s. The warning about a level below the lowest threshold goes to the PRI file. |
    !! @endhistory
    !!
-   !! @note This routine uses `UZNOW`, `UZNEXT`, `ZQTableOpHour`,
+   !! @note This routine uses `UZNOW`, `OCNOW`, `ZQTableOpHour`,
    !! `headerRealArray`, `nZQcols`, `nZQrows`, `zcol`, and `ZQ` from module or
    !! imported state. The stage-discharge lookup is table based and does not
    !! interpolate.
@@ -436,7 +436,7 @@ CONTAINS
 
       ! start sluice operation loop
       IF (INT(UZNOW + ZQTableOpHour(ZQref))/24 >                            &
-      &           INT(UZNOW + ZQTableOpHour(ZQref) - UZNEXT)/24) THEN               ! if current day integer > previous day INT(UZNOW), then operate sluices:
+      &           INT(OCNOW + ZQTableOpHour(ZQref))/24) THEN               ! if current day integer > previous day INT(UZNOW), then operate sluices:
          !WRITE(778, *), 'new day'                                            ! write for test purposes
 
          ! select weir equation (Zcol) based on which range of stages Zu falls into

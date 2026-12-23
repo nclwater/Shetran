@@ -143,13 +143,15 @@ are compared exactly.
 
 | Case | Asserts |
 |:-----|:--------|
-| `growth` | First step is `TMAX`; growth by `1 + PALFA` after a cut, up to `TMAX` |
-| `soft_start` | Limit of the soft start up to `NSTEP` = 102, none afterwards |
+| `growth` | First step is `TMAX`; after a cut the step doubles after the waiting time, on its grid, up to `TMAX` |
+| `soft_start` | Longest steps below the limit of the soft start up to `NSTEP` = 102, none afterwards |
 | `melt` | 0.5 h while snow can melt |
-| `rain_current`, `rain_record` | At most `PMAX` of rain, reached in the current or in a further record |
+| `shorten` | Shorter step for the rain; the waiting time goes on while the rain keeps the step short |
+| `blocks` | Exact ends of the blocks, also for `TMAX` = 0.29 h; shorter last block; no block for a tiny rest |
 | `requests` | The largest requested cut counts, in any order, once, and messages do not cancel it |
-| `floor` | A cut stops at 0.0003 h and never lengthens a shorter step |
-| `hotstart` | Clock and step continue, the soft start is off |
+| `floor` | A cut stops above 0.0003 h and never lengthens a shorter step |
+| `hotstart` | Old file: clock and step continue, the soft start is off, the first block ends at a multiple of `TMAX` |
+| `restart` | Within a block: the same steps as the first run; a new block if `TMAX` has changed |
 | `clock` | Order in which `TIMEUZ`, `UZNOW` and `OCNOW` move; end of the run |
 | `late_limit`, `commit_twice` | A call outside the sequence stops with error 1071 |
 | `invalid_step` | A step below 5·10⁻⁵ h stops with error 1025 |
