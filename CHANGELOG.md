@@ -18,6 +18,7 @@ Met files:
 - a dated file must start at the start of the run or earlier, otherwise the run stops with error 1079. **Files with time stamps at the end of the interval no longer run**: a time stamp is the start of the interval, so move the stamps by one interval
 - blank lines at the end of a dated file are ignored. Before, they stopped the run with error 4820
 - a missing value in a record that the run needs (`,,`) stops the run (error 1075)
+- without the fourth value in line ET1 (`BMETDATES`), executables built with gfortran could take a file without dates for one with dates, depending on what was in memory. The run then stopped with error 24
 - after a hotstart, the first step no longer gets the rain from before the restart time a second time
 - the nitrate component no longer changes the air temperature of the snow component
 

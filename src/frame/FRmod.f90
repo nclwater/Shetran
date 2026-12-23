@@ -5057,6 +5057,7 @@ CONTAINS
 !> | 2026-03 | SB | 4.6 | Added date-aware meteorological input and allocatable ET tables. |
 !> | 2026-12-23 | SvB | - | Moved the four copies of the vegetation table input to [[read_vegetation_table]], which also checks the tables. |
 !> | 2026-12-23 | SvB | - | Fatal error 1077 for combinations of options that cannot work. |
+!> | 2026-12-23 | SvB | - | `BMETDATES` is no longer random if it is blank (`ET1`). |
 !> @endhistory
    SUBROUTINE INET
 
@@ -5100,17 +5101,14 @@ CONTAINS
       ! if true then the prd, epd and temperature files contain dates in the first column
       ! for backwards compatibility the default is false and BMETDATES will not be present in line ET1
       BMETDATES = .FALSE.
-      READ (ETD, '(A)', IOSTAT=ios, IOMSG=emsg) HEAD
+      READ (ETD, '(3L7, A)', IOSTAT=ios, IOMSG=emsg) BMETP, BINETP, BMETAL, HEAD
       CALL errstat_read(ios, location, emsg)
-      emsg = ''
-      READ (HEAD, '(4L7)', IOSTAT=ios) BMETP, BINETP, BMETAL, BMETDATES
-      IF (ios /= 0) THEN
-         READ (HEAD, '(3L7)', IOSTAT=ios, IOMSG=emsg) BMETP, BINETP, BMETAL
-         BMETDATES = .FALSE.
-      END IF
 
-      ! either the 4-logical or the fallback 3-logical form must parse cleanly
-      CALL errstat_read(ios, location, emsg)
+      ! gfortran reads past the end of a string if an L field and all after it are blank, and the value is then random
+      IF (LEN_TRIM(HEAD(1:7)) > 0) THEN
+         READ (HEAD, '(L7)', IOSTAT=ios) BMETDATES
+         IF (ios /= 0) BMETDATES = .FALSE.
+      END IF
 
       !-----READ TIMESTEP FOR INPUT OF MET AND RAINDATA,
       !     TIMECONSTANT FOR RAINFALL DISTRIBUTION
@@ -5620,10 +5618,9 @@ CONTAINS
       ! :FR26
       READ (FRD, '(20A4)', IOSTAT=ios, IOMSG=emsg) TITLE
       CALL errstat_read(ios, location, emsg)
-      READ (FRD, '(A)', IOSTAT=ios, IOMSG=emsg) line
-      IF (ios == 0) READ (line, '(2L7, 2F7.2)', IOSTAT=ios, IOMSG=emsg) BHOTRD, BHOTPR, BHOTTI, BHOTST
+      READ (FRD, '(2L7, 2F7.2, A)', IOSTAT=ios, IOMSG=emsg) BHOTRD, BHOTPR, BHOTTI, BHOTST, line
       CALL errstat_read(ios, location, emsg)
-      IF (BHOTRD) CALL read_hotstart_mode(line(29:))
+      IF (BHOTRD) CALL read_hotstart_mode(line)
 
       ! PRINT INITIALISATION DATA
       WRITE (FID_logfile, 150) NX, NY
