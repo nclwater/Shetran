@@ -5,8 +5,8 @@ PROGRAM test_time_series
    USE MOD_PARAMETERS, ONLY: R8P
    USE mod_error, ONLY: FID_logfile
    USE SGLOBAL, ONLY: rootdir
-   USE UTILSMOD, ONLY: HOUR_FROM_DATE, DATE_FROM_HOUR
-   USE mod_time_series, ONLY: time_series, SERIES_DEPTH, SERIES_STATE, SERIES_RATE
+   USE UTILSMOD, ONLY: HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
+   USE mod_time_series, ONLY: time_series, SERIES_DEPTH, SERIES_STATE, SERIES_RATE, SERIES_FLUX, SERIES_HEAD
    USE shetran_test_support, ONLY: assert_close_real, assert_equal_integer, assert_true, finish_tests
 
    IMPLICIT NONE
@@ -45,6 +45,14 @@ PROGRAM test_time_series
       CALL test_regular_stamps(5.0_R8P/60.0_R8P, 0.0833_R8P, 2015, 20000, 'regular: 5 minutes')
       CALL test_regular_stamps(1.0_R8P/3.0_R8P, 0.33_R8P, 2015, 20000, 'regular: 20 minutes')
       CALL test_regular_stamps(1.0_R8P/60.0_R8P, 0.0167_R8P, 2015, 20000, 'regular: 1 minute')
+      CALL test_flux_average()
+      CALL test_flux_overshoot()
+      CALL test_flux_rounded_run_end()
+      CALL test_flux_early_record()
+      CALL test_flux_restart()
+      CALL test_head_interpolation()
+      CALL test_head_overshoot()
+      CALL test_head_early_record()
       CALL finish_tests()
 
       ! the following cases must stop with a fatal error
@@ -66,6 +74,10 @@ PROGRAM test_time_series
       CALL read_all(['1980-01-01T01:00:00 1.0', '1980-01-01T02:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
    CASE ('dated_blank_line')
       CALL read_all(['1980-01-01T00:00:00 1.0', '                       ', '1980-01-01T01:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
+   CASE ('flux_too_short')
+      CALL read_boundary(SERIES_FLUX)
+   CASE ('head_too_short')
+      CALL read_boundary(SERIES_HEAD)
    CASE DEFAULT
       ERROR STOP 'unknown case'
    END SELECT
@@ -446,5 +458,144 @@ CONTAINS
 
       READ (fid, '(F6.0, F7.0)', IOSTAT=ios, IOMSG=emsg) values
    END SUBROUTINE read_fixed
+
+   !> Opens a boundary series on a scratch file with hourly records; record *i* is at
+   !> hour *i* of the run and has the value *i*.
+   SUBROUTINE open_hourly(series, series_kind, first, last, run_length)
+      TYPE(time_series), INTENT(INOUT) :: series
+      INTEGER, INTENT(IN) :: series_kind !! Kind of the series.
+      INTEGER, INTENT(IN) :: first !! First hour with a record.
+      INTEGER, INTENT(IN) :: last !! Last hour with a record.
+      REAL(KIND=R8P), INTENT(IN) :: run_length !! Length of the run (h).
+
+      INTEGER :: fid, i
+      INTEGER :: date(6) !! Year, month, day, hour, minute and second.
+
+      OPEN (NEWUNIT=fid, STATUS='SCRATCH', FORM='FORMATTED')
+      DO i = first, last
+         date = DATE_FROM_HOUR(run_start + REAL(i, R8P))
+         WRITE (fid, '(5(I0,1X),F0.1)') date(1:5), REAL(i)
+      END DO
+      REWIND (fid)
+      CALL series%open_boundary(fid, 'test boundary', series_kind, 1, run_start, run_start + run_length, 1045)
+   END SUBROUTINE open_hourly
+
+   !> Reads a boundary series of 3 h in a run of 4 h; for the cases that stop.
+   SUBROUTINE read_boundary(series_kind)
+      INTEGER, INTENT(IN) :: series_kind
+
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: val(1)
+
+      CALL open_hourly(series, series_kind, 1, 3, 4.0_R8P)
+      IF (series_kind == SERIES_FLUX) CALL series%get_mean(0.0_R8P, 3.5_R8P, val)
+      IF (series_kind == SERIES_HEAD) CALL series%get_mid_value(0.0_R8P, 3.5_R8P, val)
+      PRINT '(A)', 'the case did not stop'
+   END SUBROUTINE read_boundary
+
+   !> The flux is the average of the piecewise constant series over the step.
+   SUBROUTINE test_flux_average()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: flux(1)
+
+      CALL open_hourly(series, SERIES_FLUX, 1, 5, 5.0_R8P)
+      CALL series%move_to(0.0_R8P)
+      CALL series%get_mean(0.0_R8P, 0.5_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 1.0, 1.0E-5, 'flux: within the first record')
+      CALL series%move_to(0.5_R8P)
+      CALL series%get_mean(0.5_R8P, 1.0_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 1.5, 1.0E-5, 'flux: half of two records')
+      CALL series%move_to(1.5_R8P)
+      CALL series%get_mean(1.5_R8P, 2.5_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 3.2, 1.0E-5, 'flux: over three records')
+   END SUBROUTINE test_flux_average
+
+   !> The series reaches the end of the run; the last step ends after it.
+   SUBROUTINE test_flux_overshoot()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: flux(1)
+
+      CALL open_hourly(series, SERIES_FLUX, 1, 3, 3.0_R8P)
+      CALL series%move_to(2.5_R8P)
+      CALL series%get_mean(2.5_R8P, 2.0_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 3.0, 1.0E-5, 'flux: last record holds in the overshoot')
+      CALL series%move_to(4.5_R8P)
+      CALL series%get_mean(4.5_R8P, 1.0_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 3.0, 1.0E-5, 'flux: last record holds after the overshoot')
+   END SUBROUTINE test_flux_overshoot
+
+   !> A run that is longer than the series by less than the tolerance.
+   SUBROUTINE test_flux_rounded_run_end()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: flux(1)
+
+      CALL open_hourly(series, SERIES_FLUX, 1, 3, 3.0_R8P + 0.5_R8P*TIME_TOLERANCE)
+      CALL series%move_to(2.0_R8P)
+      CALL series%get_mean(2.0_R8P, 1.5_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 3.0, 1.0E-5, 'flux: a rounded run end is no missing data')
+   END SUBROUTINE test_flux_rounded_run_end
+
+   !> Records before the start of the run do not count.
+   SUBROUTINE test_flux_early_record()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: flux(1)
+
+      CALL open_hourly(series, SERIES_FLUX, -4, 5, 5.0_R8P)
+      CALL series%move_to(0.0_R8P)
+      CALL series%get_mean(0.0_R8P, 0.5_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 1.0, 1.0E-5, 'flux: records before the run, first record')
+      CALL series%get_mean(0.0_R8P, 2.0_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 1.5, 1.0E-5, 'flux: records before the run, two records')
+   END SUBROUTINE test_flux_early_record
+
+   !> A restarted run begins inside the series.
+   SUBROUTINE test_flux_restart()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: flux(1)
+
+      CALL open_hourly(series, SERIES_FLUX, 1, 9, 9.0_R8P)
+      CALL series%move_to(6.5_R8P)
+      CALL series%get_mean(6.5_R8P, 1.0_R8P, flux)
+      CALL assert_close_real(REAL(flux(1)), 7.5, 1.0E-5, 'flux: start inside the series')
+   END SUBROUTINE test_flux_restart
+
+   !> The head is interpolated to the middle of the step.
+   SUBROUTINE test_head_interpolation()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: head(1)
+
+      CALL open_hourly(series, SERIES_HEAD, 1, 5, 5.0_R8P)
+      CALL series%move_to(0.0_R8P)
+      CALL series%get_mid_value(0.0_R8P, 1.0_R8P, head)
+      CALL assert_close_real(REAL(head(1)), 0.5, 1.0E-5, 'head: middle of the first interval')
+      CALL series%move_to(1.0_R8P)
+      CALL series%get_mid_value(1.0_R8P, 3.0_R8P, head)
+      CALL assert_close_real(REAL(head(1)), 2.5, 1.0E-5, 'head: step over several records')
+   END SUBROUTINE test_head_interpolation
+
+   !> The series reaches the end of the run; the middle of the last step is after it.
+   SUBROUTINE test_head_overshoot()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: head(1)
+
+      CALL open_hourly(series, SERIES_HEAD, 1, 3, 3.0_R8P)
+      CALL series%move_to(2.5_R8P)
+      CALL series%get_mid_value(2.5_R8P, 2.0_R8P, head)
+      CALL assert_close_real(REAL(head(1)), 3.0, 1.0E-5, 'head: last value holds in the overshoot')
+      CALL series%move_to(4.5_R8P)
+      CALL series%get_mid_value(4.5_R8P, 1.0_R8P, head)
+      CALL assert_close_real(REAL(head(1)), 3.0, 1.0E-5, 'head: last value holds after the overshoot')
+   END SUBROUTINE test_head_overshoot
+
+   !> The head is interpolated between the records before and after the start of the run.
+   SUBROUTINE test_head_early_record()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: head(1)
+
+      CALL open_hourly(series, SERIES_HEAD, -4, 5, 5.0_R8P)
+      CALL series%move_to(0.0_R8P)
+      CALL series%get_mid_value(0.0_R8P, 1.0_R8P, head)
+      CALL assert_close_real(REAL(head(1)), 0.5, 1.0E-5, 'head: records before the run')
+   END SUBROUTINE test_head_early_record
 
 END PROGRAM test_time_series

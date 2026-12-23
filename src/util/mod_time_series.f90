@@ -14,12 +14,15 @@
 !> | `get_record` | Start, end and values of a record in the buffer; reads it if necessary |
 !> | `get_sum` | Integral of the values over an interval |
 !> | `get_value` | Values of the record that contains a time |
+!> | `get_mean` | Mean of a flux over a step |
+!> | `get_mid_value` | Head at the middle of a step |
 !>
 !> The buffer starts with an empty record that ends at the start of the run.
 !>
 !> | Input | Rule |
 !> |:------|:-----|
 !> | File without dates | List-directed: a record may span several lines, blank lines are skipped, and text after the last value is ignored |
+!> | Boundary series (`open_boundary`) | List-directed: year, month, day, hour and minute, then the values. The time is the **end** of the record |
 !> | File with dates | One line per record: time stamp, then the values. The stamps determine the times of the records, see below. Blank lines at the end are ignored |
 !> | Missing value (`,,`) | Fatal error 1075 if the run needs the record |
 !> | End of the file | Fatal error 1075 if the missing record would start before the end of the run by more than `TIME_TOLERANCE`. Otherwise a last record follows for the overshoot of the last step: rain is 0, other values hold |
@@ -36,6 +39,11 @@
 !>
 !> A file whose first stamp is after the start of the run stops it with error 1079.
 !>
+!> Boundary series have no fixed interval. A flux (`SERIES_FLUX`) is constant from the
+!> last time to the time of the record. A head (`SERIES_HEAD`) is interpolated linearly
+!> between the times, from 0 at the start of the run if the first record is later. After
+!> the end of the file, the last value holds in the overshoot of the last step.
+!>
 !> Times are in hours since the start of the run.
 !>
 !> @history
@@ -44,6 +52,7 @@
 !> | 2026-12-23 | SvB | - | Initial version. The rules for the end of a file and the dated records are from [[rest(module)]]. |
 !> | 2026-12-23 | SvB | - | The time stamps determine the times of dated records; before, they were only used to find the first record. |
 !> | 2026-12-23 | SvB | - | Blank lines at the end of a dated file are ignored. |
+!> | 2026-12-23 | SvB | - | Added the boundary series, from `FINPUT` and `HINPUT` in [[utilsmod(module)]]. Records before the start of the run no longer count in the first step. |
 !> @endhistory
 MODULE mod_time_series
 
@@ -57,12 +66,14 @@ MODULE mod_time_series
    PRIVATE
 
    PUBLIC :: time_series, read_values_interface
-   PUBLIC :: SERIES_DEPTH, SERIES_STATE, SERIES_RATE
+   PUBLIC :: SERIES_DEPTH, SERIES_STATE, SERIES_RATE, SERIES_FLUX, SERIES_HEAD
 
    ! kinds of series
    INTEGER(KIND=I_P), PARAMETER :: SERIES_DEPTH = 1 !! A value is a depth over the interval; the buffer keeps the rate.
    INTEGER(KIND=I_P), PARAMETER :: SERIES_STATE = 2 !! A value holds during the interval, e.g. a temperature.
    INTEGER(KIND=I_P), PARAMETER :: SERIES_RATE = 3 !! A value is a rate that holds during the interval.
+   INTEGER(KIND=I_P), PARAMETER :: SERIES_FLUX = 4 !! Boundary series: a value holds from the last time to its own time.
+   INTEGER(KIND=I_P), PARAMETER :: SERIES_HEAD = 5 !! Boundary series: linear between the times.
 
    REAL(KIND=R8P), PARAMETER :: MISSING_VALUE = -HUGE(1.0_R8P) !! Marks a value that the file does not give.
    INTEGER(KIND=I_P), PARAMETER :: CAPACITY_START = 8 !! Records the buffer can hold at first.
@@ -91,6 +102,8 @@ MODULE mod_time_series
       REAL(KIND=R8P) :: run_end = 0.0_R8P !! End of the run [h].
       REAL(KIND=R8P) :: hour_start = 0.0_R8P !! Start of the run, absolute hour count [h].
       LOGICAL :: is_dated = .FALSE. !! Records start with a time stamp.
+      LOGICAL :: is_boundary = .FALSE. !! Boundary series: the time of a record is its end.
+      INTEGER(KIND=I_P) :: end_error = 1075 !! Error number if the file ends before the run.
       LOGICAL :: has_ended = .FALSE. !! End of the file reached; it must not be read again.
       LOGICAL :: is_line_pending = .FALSE. !! `line` holds a record that is not in the buffer yet.
       REAL(KIND=R8P) :: pending_start = 0.0_R8P !! Start of the record in `line` [h].
@@ -111,14 +124,18 @@ MODULE mod_time_series
       INTEGER(KIND=I_P), ALLOCATABLE :: numbers(:) !! Number of each record in the file, for messages.
    CONTAINS
       PROCEDURE, PUBLIC :: open => series_open
+      PROCEDURE, PUBLIC :: open_boundary => series_open_boundary
       PROCEDURE, PUBLIC :: move_to => series_move_to
       PROCEDURE, PUBLIC :: get_record => series_get_record
       PROCEDURE, PUBLIC :: get_sum => series_get_sum
       PROCEDURE, PUBLIC :: get_value => series_get_value
+      PROCEDURE, PUBLIC :: get_mean => series_get_mean
+      PROCEDURE, PUBLIC :: get_mid_value => series_get_mid_value
       PROCEDURE, PUBLIC :: report => series_report
       PROCEDURE, PUBLIC :: count_irregular => series_count_irregular
       PROCEDURE :: read_next
       PROCEDURE :: read_next_dated
+      PROCEDURE :: read_next_boundary
       PROCEDURE :: fill_gap
       PROCEDURE :: warn_stamp
       PROCEDURE :: read_line
@@ -204,9 +221,39 @@ CONTAINS
 
    END SUBROUTINE series_open
 
+   !> summary: Connects a boundary series to a file that is already open.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE series_open_boundary(self, fid, description, series_kind, n_values, hour_start, hour_end, end_error)
+      CLASS(time_series), INTENT(INOUT) :: self
+      INTEGER, INTENT(IN) :: fid !! Unit of the file, positioned at the first record.
+      CHARACTER(LEN=*), INTENT(IN) :: description !! Content of the file for messages.
+      INTEGER(KIND=I_P), INTENT(IN) :: series_kind !! `SERIES_FLUX` or `SERIES_HEAD`.
+      INTEGER(KIND=I_P), INTENT(IN) :: n_values !! Number of values in a record.
+      REAL(KIND=R8P), INTENT(IN) :: hour_start !! Start of the run, absolute hour count [h].
+      REAL(KIND=R8P), INTENT(IN) :: hour_end !! End of the run, absolute hour count [h].
+      INTEGER(KIND=I_P), INTENT(IN) :: end_error !! Error number if the file ends before the run.
+
+      CALL self%open(fid, description, series_kind, n_values, 0.0_R8P, hour_start, hour_end, .FALSE.)
+      self%is_boundary = .TRUE.
+      self%end_error = end_error
+
+      ! a flux holds up to the time of its record, so the first record has no start
+      IF (series_kind == SERIES_FLUX) THEN
+         self%starts(1) = -HUGE(1.0_R8P)
+         self%ends(1) = -HUGE(1.0_R8P)
+      END IF
+
+   END SUBROUTINE series_open_boundary
+
    !> summary: Reads up to `time` and releases the records that end before it.
    !>
-   !> Call it with the simulation time only, because released records are lost.
+   !> Call it with the simulation time only, because released records are lost. A head
+   !> series also keeps the last record before `time`, because it is interpolated.
    !>
    !> @history
    !> | Date | Author | Description |
@@ -216,6 +263,18 @@ CONTAINS
    SUBROUTINE series_move_to(self, time)
       CLASS(time_series), INTENT(INOUT) :: self
       REAL(KIND=R8P), INTENT(IN) :: time !! Simulation time [h].
+
+      IF (self%series_kind == SERIES_HEAD) THEN
+         DO
+            IF (self%first == self%last) THEN
+               IF (self%ends(self%last) >= time) EXIT
+               CALL self%read_next()
+            END IF
+            IF (self%ends(self%first + 1) >= time) EXIT
+            self%first = self%first + 1
+         END DO
+         RETURN
+      END IF
 
       DO WHILE (self%ends(self%first) < time)
          IF (self%first == self%last) CALL self%read_next()
@@ -316,6 +375,68 @@ CONTAINS
 
    END SUBROUTINE series_get_value
 
+   !> summary: Averages a flux over a step.
+   !>
+   !> If one record covers the step, its value is returned unchanged.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from `FINPUT` in [[utilsmod(module)]]. |
+   !> @endhistory
+   SUBROUTINE series_get_mean(self, time_start, step, mean)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: time_start !! Start of the step, i.e. the simulation time [h].
+      REAL(KIND=R8P), INTENT(IN) :: step !! Length of the step [h].
+      REAL(KIND=R8P), INTENT(OUT) :: mean(:) !! Mean per category.
+
+      REAL(KIND=R8P) :: record_start, record_end
+
+      CALL self%get_record(1, record_start, record_end, mean)
+      IF (record_end >= time_start + step) RETURN
+
+      CALL self%get_sum(time_start, time_start + step, mean)
+      mean = mean/step
+
+   END SUBROUTINE series_get_mean
+
+   !> summary: Interpolates a head to the middle of a step.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from `HINPUT` in [[utilsmod(module)]]. |
+   !> @endhistory
+   SUBROUTINE series_get_mid_value(self, time_start, step, values)
+      CLASS(time_series), INTENT(INOUT) :: self
+      REAL(KIND=R8P), INTENT(IN) :: time_start !! Start of the step, i.e. the simulation time [h].
+      REAL(KIND=R8P), INTENT(IN) :: step !! Length of the step [h].
+      REAL(KIND=R8P), INTENT(OUT) :: values(:) !! Head per category.
+
+      INTEGER(KIND=I_P) :: i
+      REAL(KIND=R8P) :: time !! Middle of the step [h].
+
+      DO WHILE (self%ends(self%last) < time_start + step)
+         CALL self%read_next()
+      END DO
+
+      time = time_start + 0.5_R8P*step
+      i = self%first
+      DO WHILE (self%ends(i) < time)
+         i = i + 1
+      END DO
+
+      CALL self%check_values(i)
+      IF (i == self%first) THEN
+         values = self%values(:, i)
+      ELSE
+         CALL self%check_values(i - 1)
+         values = self%values(:, i - 1) + (self%values(:, i) - self%values(:, i - 1))* &
+                  ((time - self%ends(i - 1))/(self%ends(i) - self%ends(i - 1)))
+      END IF
+
+   END SUBROUTINE series_get_mid_value
+
    !> summary: Reads the next record into the buffer.
    !>
    !> The record starts at the end of the last one, except in a dated file, see
@@ -336,6 +457,9 @@ CONTAINS
 
       IF (self%is_line_pending) THEN
          CALL self%read_next_dated()
+         RETURN
+      ELSE IF (self%is_boundary) THEN
+         CALL self%read_next_boundary()
          RETURN
       END IF
 
@@ -443,6 +567,42 @@ CONTAINS
       END IF
 
    END SUBROUTINE read_next_dated
+
+   !> summary: Reads the next record of a boundary series.
+   !>
+   !> The record starts at the time of the last one and ends at its own time. The
+   !> record after the end of the file has no end.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE read_next_boundary(self)
+      CLASS(time_series), INTENT(INOUT) :: self
+
+      REAL(KIND=R8P) :: record(self%n_values)
+      REAL(KIND=R8P) :: last_time
+      INTEGER :: date(5) !! Year, month, day, hour and minute.
+      INTEGER :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      last_time = self%ends(self%last)
+      emsg = ''
+      record = MISSING_VALUE
+      READ (self%fid, *, IOSTAT=ios, IOMSG=emsg) date, record
+      IF (ios > 0) CALL self%stop_on_read_error(emsg)
+
+      IF (ios < 0) THEN
+         CALL self%accept_end(last_time)
+         record = self%values(:, self%last)
+         CALL self%append_record(last_time, HUGE(1.0_R8P), record)
+      ELSE
+         self%n_read = self%n_read + 1
+         CALL self%append_record(last_time, HOUR_FROM_DATE(date(1), date(2), date(3), date(4), date(5)) - self%hour_start, record)
+      END IF
+
+   END SUBROUTINE read_next_boundary
 
    !> summary: Fills the gap between the last record in the buffer and the next one.
    !>
@@ -763,6 +923,14 @@ CONTAINS
       self%has_ended = .TRUE.
       IF (record_start >= self%run_end - TIME_TOLERANCE) RETURN
 
+      IF (self%is_boundary) THEN
+         IF (self%n_read == 0) CALL RAISE_ERROR(ERRLVL_fatal, self%end_error, FID_logfile, 0, 0, &
+                                                'The '//self%label//' has no records.', UZNOW)
+         WRITE (message, '(3A,F0.3,A,F0.3,A)') 'The ', self%label, ' ends at ', record_start, &
+            ' h, but the run ends at ', self%run_end, ' h. Extend the file.'
+         CALL RAISE_ERROR(ERRLVL_fatal, self%end_error, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END IF
+
       WRITE (message, '(3A,F0.3,A,I0,A,F0.6,A,F0.3,2A)') 'The ', self%label, ' ends at ', record_start, ' h (', &
          self%n_read, ' records of ', self%interval, ' h), but the run ends at ', self%run_end, ' h. ', &
          'Extend the file. A rounded interval in ET3 adds up, e.g. 0.0833 h for 5 minutes: give more digits.'
@@ -786,6 +954,7 @@ CONTAINS
 
       layout = ''
       IF (self%is_dated) layout = 'a time stamp in ISO 8601 format, e.g. 1980-01-01T00:00:00, and '
+      IF (self%is_boundary) layout = 'year, month, day, hour and minute, and '
       WRITE (message, '(A,I0,3A,I0,2A)') 'Record ', self%n_read + 1, ' of the ', self%label, &
          ' cannot be read. It needs '//layout, self%n_values, ' values. ', TRIM(emsg)
       CALL RAISE_ERROR(ERRLVL_fatal, 24, FID_logfile, 0, 0, TRIM(message), UZNOW)

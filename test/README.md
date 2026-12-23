@@ -2,9 +2,9 @@
 
 Five independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
 the visualisation parser tests, the open-channel row-width test described under
-*OC row width* below, the tests of the boundary series and vegetation tables
-described under *Input series*, those of the time step described under
-*Time control*, and those of the met series described under *Time series*.
+*OC row width* below, the tests of the vegetation tables described under *Input
+series*, those of the time step described under *Time control*, and those of the met
+and boundary series described under *Time series*.
 
 # Visualisation parser tests
 
@@ -124,23 +124,13 @@ are required.
 
 Status: implemented.
 
-`input_series.unit` covers `FINPUT` and `HINPUT` in `src/util/utilsmod.f90`,
-which read the boundary series, and `TERPO1`, which interpolates in the
-vegetation tables. The suite asserts:
+`input_series.unit` covers `TERPO1` in `src/util/utilsmod.f90`, which interpolates
+in the vegetation tables. The suite asserts:
 
-- the average flux over a step within one record, over parts of two, and over
-  several records;
-- the head interpolated to the middle of the step;
-- a series that ends with the run: its last value holds in the overshoot of the
-  last step, and the file is not read again, also if the end of the run is
-  rounded;
-- a series that ends before the run is reported to the caller;
 - interpolation in a table with uneven intervals, also if one step passes several
   rows; and
 - the last value of a table holds after its last row, also in a table with one
   row.
-
-The series are written to scratch files, so no input files are required.
 
 # Time control
 
@@ -173,16 +163,17 @@ No example reaches the cases `requests` and `floor`.
 
 Status: implemented.
 
-`time_series.*` covers `src/util/mod_time_series.f90`, which reads the met files.
+`time_series.*` covers `src/util/mod_time_series.f90`, which reads the met files and the boundary series.
 The series are written to scratch files, so no input files are required. The case
 is the argument of the executable; all cases but `all` must stop the program with
 the given error.
 
 | Case | Asserts |
 |:-----|:--------|
-| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; blank lines at the end; gaps and early stamps for rain, PE and temperature; a start inside a record or in a gap; regular but rounded stamps (daily, 1, 5 and 20 minutes) without a warning and with the exact depth; a layout with a reader of its own |
+| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; blank lines at the end; gaps and early stamps for rain, PE and temperature; a start inside a record or in a gap; regular but rounded stamps (daily, 1, 5 and 20 minutes) without a warning and with the exact depth; a layout with a reader of its own; boundary series: average flux and interpolated head, also over several records, in the overshoot of the last step, with a record before the start of the run and after a restart |
 | `too_short` | The file ends before the run: 1075 |
 | `missing_value` | The run needs a record with a missing value: 1075 |
+| `flux_too_short`, `head_too_short` | A boundary series ends before the run: 1045 (the code is an argument) |
 | `unreadable`, `dated_few_values` | Text or too few values: 24 |
 | `dated_before_run` | The file ends before the start of the run: 1075 |
 | `dated_late`, `dated_end_of_interval` | The file starts after the run: 1079 |

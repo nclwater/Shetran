@@ -307,6 +307,7 @@ signature, with and without the fix.
 | `change-met-date-gap` | `Cobres1D` | rest 1.5 (fixed): gap in dated met files | 0 |
 | `change-met-date-gap-ref` | `change-met-date-gap` | Reference: the missing records are written out | 0 |
 | `change-met-end-exact` | `Cobres1D` | Series that end exactly with the run are accepted | 0 |
+| `change-boundary-early-record` | `change-sy-boundary-zero` | Boundary record before the start of the run has no effect | 0 |
 | `change-met-end-early` | `Cobres1D` | Rain series that ends before the run is a fatal error | 1 |
 | `change-met-blank-line` | `Cobres1D` | rest 1.6 (fixed): blank last line of a dated file | 0 |
 | `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6: constant ZQ derivative | 0 |

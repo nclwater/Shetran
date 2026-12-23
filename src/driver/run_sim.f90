@@ -71,7 +71,7 @@ MODULE run_sim
       dqist, dqist2, sd, ts, nsmc, bhotst, tim
    USE FRmod, ONLY: tsh, tch, bstore, btime
    USE VSmod, ONLY: VSSIM, &
-      RLFTIM, icsoilsv !THESE NEEDED ONLY FOR AD
+      icsoilsv !THESE NEEDED ONLY FOR AD
    USE CMmod, ONLY: CMSIM  !"JE"
    USE ETmod, ONLY: ETSIM, &
       psi4, uzalfa !TH,ESE NEEDED ONLY FOR AD
@@ -90,11 +90,9 @@ MODULE run_sim
    USE AL_C, ONLY: eruz
    USE AL_D, ONLY: mblink, mbface, ae, s, erz, esoil, eint, pnet, drain, sf, pe, u, vht, rn, vpd, ta
    USE colm_c1, ONLY: z2sq   !"JE"
-   USE ocmod, ONLY: qfnext, hoclst, hocprv, qocfin, hocnxt, hocnxv
    USE OCQDQMOD, ONLY: hocnow, qocf, xafull !, firstocqdq
    USE OCmod2, ONLY: hrfzz, qsazz !NEEDED ONLY FOR AD
-   USE vsmod, ONLY: rlfdum, rlgnxt, firstvssim, rbhlst, rlhlst, vsaijsv, jcbcsv, rbhprv, rlglst, rlhprv, rbfprv, &
-      rlgprv, rlfprv, rwelin, rbhtim, wltime, rlhdum, rbhnxt, rlhtim, rlgdum, rlhnxt, rbftim, rlgtim, &
+   USE vsmod, ONLY: rlfdum, firstvssim, vsaijsv, jcbcsv, rlhdum, rlgdum, &
       wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow
    USE SMmod, ONLY: rhos, smelt, tmelt
    USE al_c, ONLY: qh, qvswli, vsthe, vspsi, qvsh, qvsv, qbkb, qbkf, esoila, eruz

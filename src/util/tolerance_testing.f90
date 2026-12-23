@@ -11,57 +11,16 @@
 MODULE tolerance_testing
 
    USE MOD_PARAMETERS, ONLY: I_P, R8P
-   USE SGLOBAL, ONLY: ZERO, ONE, VSMALL, IMARKER
+   USE SGLOBAL, ONLY: ZERO, ONE, VSMALL
 
    IMPLICIT NONE
    PRIVATE
 
-   PUBLIC :: eqmarker, gtzero, gezero, ltzero, lezero, iszero, iszero_a, &
+   PUBLIC :: gtzero, gezero, ltzero, lezero, iszero, iszero_a, &
              i_iszero_a2, notzero, isone, notone, &
              idimje, dimje
 
 contains
-
-!> summary: Detects the time-series end marker by integer truncation.
-!>
-!> Returns true when `INT(a)==imarker`, where `imarker` is
-!> `INT(marker999)=999999`. For positive finite input this accepts the entire
-!> half-open interval `999999.0 <= a < 1000000.0`, not only the real marker
-!> value `999999.9`; it performs neither exact real equality nor a tolerance
-!> comparison.
-!>
-!> [[utilsmod:FINPUT]] writes `marker999` after end-of-file, while
-!> [[utilsmod:HINPUT]] writes it after any failed read. [[ocmod:OCEXT]] tests
-!> its head and flux boundary times, and [[vsmod:VSPREP]] tests the well,
-!> lateral-flow, lateral-head, lateral-head-gradient, base-flow, and base-head
-!> times. Each current caller supplies a scalar and raises a fatal error for
-!> the boundary data when this function returns true.
-!>
-!> The scalar dummy makes the `ELEMENTAL` function callable with either a
-!> scalar or an array; an array call returns a conformable logical array. The
-!> function has no side effects.
-!>
-!> @warning
-!> A legitimate time in the accepted integer bucket is indistinguishable
-!> from the marker. Conversion with `INT` also assumes `a` is finite and lies
-!> within the range representable by the default integer kind; the function
-!> performs no guard for unsupported values.
-!> @endwarning
-!>
-!> @note
-!> The pre-FORD source labelled this wrapper “needed for AD” but recorded no
-!> further rationale.
-!> @endnote
-!>
-!> @history
-!> | Date | Author | Description |
-!> |:-----|:-------|:------------|
-!> | 2026-03-28 | SvB | Converted the helper to selected real kind, made it elemental, and added the initial FORD block. |
-!> @endhistory
-   ELEMENTAL LOGICAL FUNCTION eqmarker(a)
-      REAL(KIND=R8P), INTENT(IN) :: a !! Candidate time value [h].
-      eqmarker = INT(a) == imarker
-   END FUNCTION eqmarker
 
 !> summary: Tests whether a value is strictly positive.
 !>

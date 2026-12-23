@@ -33,9 +33,7 @@
 !> | `filnam` | Command-line setup and [[frmod:FROPEN]] | Rundata path, then mutable `FROPEN` record buffer. |
 !> | Visualisation filenames | [[frmod:FROPEN]] | Nonblank records 48--50 provide plan, check, and HDF5 paths. |
 !>
-!> `marker999` is the end-of-input time sentinel produced by
-!> [[utilsmod:FINPUT]] and [[utilsmod:HINPUT]]. The one-element integer and real
-!> constants support legacy scalar/array checker interfaces; `vsmall` is the
+!> The one-element integer and real constants support legacy scalar/array checker interfaces; `vsmall` is the
 !> strict absolute tolerance used by the comparison helpers in this module.
 !>
 !> @note
@@ -86,7 +84,7 @@ MODULE sglobal
    PUBLIC :: total_no_elements, total_no_links, top_cell_no, szmonte, ran2monte1, ran2monte2, pcmonte, montec
    PUBLIC :: DIRQQ, filnam, cnam, rootdir, hdf5filename, visualisation_plan_filename, visualisation_check_filename
    PUBLIC :: cellarea, DXQQ, DYQQ, ZGRUND
-   PUBLIC :: marker999, imarker, izero, ione, izero1, ione1, zero, half, one, two, three, five, vsmall, zero1, one1
+   PUBLIC :: izero, ione, izero1, ione1, zero, half, one, two, three, five, vsmall, zero1, one1
    PUBLIC :: text32
 
    ! --------------------------------------------------------------------
@@ -148,8 +146,6 @@ MODULE sglobal
    ! --------------------------------------------------------------------
    ! Mathematical and Numerical Constants
    ! --------------------------------------------------------------------
-   REAL(KIND=R8P), PARAMETER :: marker999 = 999999.9_R8P !! End-of-input time sentinel returned by `FINPUT` and `HINPUT` [h].
-   INTEGER(KIND=I_P), PARAMETER :: imarker = INT(marker999) !! Truncated sentinel used internally by `eqmarker`.
    INTEGER(KIND=I_P), PARAMETER :: izero = 0 !! Integer zero constant.
    INTEGER(KIND=I_P), PARAMETER :: ione = 1 !! Integer one constant.
    INTEGER(KIND=I_P), PARAMETER, DIMENSION(1) :: izero1 = [0] !! One-element integer-zero vector for checker calls.

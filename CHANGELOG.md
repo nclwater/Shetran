@@ -21,6 +21,11 @@ Met files:
 - after a hotstart, the first step no longer gets the rain from before the restart time a second time
 - the nitrate component no longer changes the air temperature of the snow component
 
+Boundary series:
+
+- a record before the start of the run no longer changes the flux of the first step
+- the overland and channel boundary series (`OHB`, `OFB`) no longer start from undefined values
+
 Time step:
 
 - the time step and the simulation clock are in the new module `mod_time_control`

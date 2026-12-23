@@ -39,11 +39,12 @@ MODULE OCmod
    USE AL_D, ONLY: DQ0ST, DQIST, DQIST2, OCD, ESWA, QMAX, NOCBCC, &
                    NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB
    USE AL_G, ONLY: NGDBGN, NX, NY, ICMREF, ICMXY
-   USE UTILSMOD, ONLY: HINPUT, FINPUT, AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
+   USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
+   USE UTILSMOD, ONLY: AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
    USE OC_ROW_WIDTH, ONLY: MAX_ACTIVE_ROW_WIDTH
    USE mod_load_filedata, ONLY: ALCHK, ALCHKI
 
-   USE tolerance_testing, ONLY: gtzero, iszero, notzero, eqmarker
+   USE tolerance_testing, ONLY: gtzero, iszero, notzero
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_rewind, errstat_read, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
@@ -65,16 +66,14 @@ MODULE OCmod
    INTEGER            :: NROWST(NYEE + 1)        !! Row-start pointer into `NROWEL`.
    INTEGER            :: NXSECT(NLFEE)         !! Number of width-depth cross-section points for each channel link.
 
-   ! Boundary-series and diagnostic-output timing state
-   DOUBLEPRECISION    :: HOCLST                 !! Previous time-varying OC head-boundary time.
-   DOUBLEPRECISION    :: HOCNXT                 !! Next time-varying OC head-boundary time.
-   DOUBLEPRECISION    :: QFLAST                 !! Previous time-varying OC flow-boundary time.
-   DOUBLEPRECISION    :: QFNEXT                 !! Next time-varying OC flow-boundary time.
+   ! Boundary series, see OCEXT
+   LOGICAL            :: is_boundary_open = .FALSE. !! `.TRUE.` once the boundary series are open.
+   TYPE(time_series)  :: bnd_head               !! `OHB`, head boundary.
+   TYPE(time_series)  :: bnd_flux               !! `OFB`, flux boundary.
+
+   ! Diagnostic-output timing state
    DOUBLEPRECISION    :: TDC                    !! First time for detailed OC diagnostic output; see the [[ocini]] shadowing warning.
    DOUBLEPRECISION    :: TFC                    !! Last time for detailed OC diagnostic output; see the [[ocini]] shadowing warning.
-   DOUBLEPRECISION    :: HOCPRV(NOCTAB)        !! Previous head-boundary values by category.
-   DOUBLEPRECISION    :: QOCFIN(NOCTAB)        !! Previous flow-boundary values by category.
-   DOUBLEPRECISION    :: HOCNXV(NOCTAB)        !! Next head-boundary values by category.
 
    ! Channel cross-section tables (see [[ocxs]])
    DOUBLEPRECISION    :: XINH(NLFEE, NOCTAB)   !! Channel cross-section depths above bed.
@@ -102,8 +101,7 @@ MODULE OCmod
 
    PRIVATE
 
-   PUBLIC :: OCINI, OCSIM, OCLTL, LINKNO, FINALISE_OCSIM_WORKSPACE, & !REST ARE PUBLIC FOR AD ONLY
-             qfnext, hoclst, hocprv, qocfin, hocnxt, hocnxv
+   PUBLIC :: OCINI, OCSIM, OCLTL, LINKNO, FINALISE_OCSIM_WORKSPACE
 
 CONTAINS
 
@@ -1249,46 +1247,42 @@ CONTAINS
 
 !> @brief Reads time-varying head and flux boundary values for the current OC step.
 !>
-!> Boundary time series are advanced from the head-boundary and flux-boundary
-!> files into `HOCNOW` and `QOCF`; end-of-file markers are treated as fatal
-!> input errors.
+!> Sets `HOCNOW` for the `NOCHB` head categories, interpolated to the middle of the
+!> step, and `QOCF` for the `NOCFB` flux categories, averaged over the step. The
+!> resulting `QOCF` values are prescribed inflow rates consumed by
+!> [[ocmod2:ocqbc]].
 !>
-!> `HINPUT` interpolates or advances head values for `NOCHB` categories using
-!> `TIH`, `OCNOW`, and `OCNEXT`. `FINPUT` does the same for `NOCFB` flux
-!> categories. The resulting `QOCF` values are prescribed inflow rates
-!> consumed by [[ocmod2:ocqbc]].
+!> The files are series of [[mod_time_series]], opened in the first call. They move to
+!> the simulation time in every step, also after a hotstart. A file that ends before the
+!> run stops it (1007, 1023).
 !>
-!> @warning
-!> [[OCINI]] does not explicitly initialise `HOCLST`, `HOCNXT`, `QFLAST`,
-!> `QFNEXT`, `HOCPRV`, `HOCNXV`, or `QOCFIN` before the first call to this
-!> routine, so `HINPUT`/`FINPUT` receive processor-dependent initial state on
-!> that call. This documents current behaviour; it was not repaired in this
-!> transfer.
-!> @endwarning
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | The files are read with [[mod_time_series]]; before, the times and values had no defined start. |
+!> @endhistory
    SUBROUTINE OCEXT
 
       IMPLICIT NONE
 
       !----------------------------------------------------------------------*
 
-      ! --- HEAD BOUNDARY ---
-      IF (NOCHB > 0) THEN
-         CALL HINPUT(OHB, TIH, OCNOW, OCNEXT, TTH - TIH, HOCLST, HOCNXT, &
-                     HOCPRV(1:NOCHB), HOCNXV(1:NOCHB), NOCHB, HOCNOW(1:NOCHB))
+      IF (.NOT. is_boundary_open) THEN
+         IF (NOCHB > 0) CALL bnd_head%open_boundary(OHB, 'overland and channel head boundary', SERIES_HEAD, NOCHB, TIH, TTH, 1007)
+         IF (NOCFB > 0) CALL bnd_flux%open_boundary(OFB, 'overland and channel flux boundary', SERIES_FLUX, NOCFB, TIH, TTH, 1023)
+         is_boundary_open = .TRUE.
       END IF
 
-      IF (EQMARKER(HOCNXT)) THEN
-         CALL RAISE_ERROR(ERRLVL_fatal, 1007, FID_logfile, 0, 0, 'END OF OC HEAD BOUNDARY DATA', UZNOW)
+      ! --- HEAD BOUNDARY ---
+      IF (NOCHB > 0) THEN
+         CALL bnd_head%move_to(OCNOW)
+         CALL bnd_head%get_mid_value(OCNOW, OCNEXT, HOCNOW(1:NOCHB))
       END IF
 
       ! --- FLUX BOUNDARY ---
       IF (NOCFB > 0) THEN
-         CALL FINPUT(OFB, TIH, OCNOW, OCNEXT, TTH - TIH, QFLAST, QFNEXT, &
-                     QOCFIN(1:NOCFB), NOCFB, QOCF(1:NOCFB))
-      END IF
-
-      IF (EQMARKER(QFNEXT)) THEN
-         CALL RAISE_ERROR(ERRLVL_fatal, 1023, FID_logfile, 0, 0, 'END OF OC FLUX BOUNDARY DATA', UZNOW)
+         CALL bnd_flux%move_to(OCNOW)
+         CALL bnd_flux%get_mean(OCNOW, OCNEXT, QOCF(1:NOCFB))
       END IF
 
    END SUBROUTINE OCEXT

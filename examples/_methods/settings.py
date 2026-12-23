@@ -48,6 +48,7 @@ list_long_running = [
     # "timestep-snow-ta-missing",
     # "timestep-snow-ta-warm",
     # results-changing findings, see docs/code_analysis/_changes_results.md
+    # "change-boundary-early-record",
     # "change-cm-freundlich",
     # "change-cm-freundlich-nan",
     # "change-cm-history",
@@ -106,6 +107,7 @@ list_medium_runtime = [
     # "timestep-snow-ta-missing",
     # "timestep-snow-ta-warm",
     # results-changing findings, see docs/code_analysis/_changes_results.md
+    # "change-boundary-early-record",
     # "change-cm-freundlich",
     # "change-cm-freundlich-nan",
     # "change-cm-history",
@@ -165,6 +167,7 @@ list_short_runtime = [
     "timestep-snow-ta-missing",
     "timestep-snow-ta-warm",
     # results-changing findings, see docs/code_analysis/_changes_results.md
+    "change-boundary-early-record",
     "change-cm-freundlich",
     "change-cm-freundlich-nan",
     "change-cm-history",

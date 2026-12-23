@@ -44,7 +44,7 @@
 !> Boundary condition categories follow the manual `VS11`-`VS18` groups:
 !> pumping wells, springs, lateral flow/head/head-gradient boundaries, and
 !> bottom flow/head/free-drainage boundaries. Time-varying well and boundary
-!> files are advanced by [[vsprep]] using `FINPUT`/`HINPUT`. Their terms are
+!> files are read by [[vsprep]] with [[mod_time_series]]. Their terms are
 !> folded into the column matrix by [[vswell]], [[vsspr]], [[vsbc]],
 !> [[vslowr]], [[vsuppr]], [[vsintc]], and [[vssai]].
 !>
@@ -102,7 +102,7 @@ MODULE VSmod
    USE mod_load_filedata, ONLY: ALSPRD, ALREAD
 
    USE tolerance_testing, ONLY: dimje, ltzero, gtzero, gezero, iszero, notzero, &
-                                isone, notone, eqmarker
+                                isone, notone
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_read, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
@@ -117,7 +117,8 @@ MODULE VSmod
 !USE VSINIT_INC
 !USE VSCOM1_INC
 !USE VSSOIL_INC
-   USE UTILSMOD, ONLY: TRIDAG, FINPUT, HINPUT, DCOPY
+   USE UTILSMOD, ONLY: TRIDAG, DCOPY
+   USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
    USE OCmod2, ONLY: GETHRF
    IMPLICIT NONE
 ! Saved legacy state moved here for AD/current builds.
@@ -134,27 +135,14 @@ MODULE VSmod
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: RSDUM_VSREAD  !! `VSREAD` work buffer: real-valued fields read from `VS05`.
    LOGICAL, DIMENSION(:), ALLOCATABLE :: BDONE_VSREAD    !! `VSREAD` work buffer: per-element layer-data-assigned flag.
 
-   DOUBLEPRECISION :: WLLAST = zero        !! Previous well-input record time.
-   DOUBLEPRECISION :: WLTIME = zero        !! Current/next well-input record time.
-   DOUBLEPRECISION :: RWELIN(NVSEE) = zero !! Current well abstraction input values.
-   DOUBLEPRECISION :: RLFLST = zero        !! Previous lateral-flow boundary record time.
-   DOUBLEPRECISION :: RLFTIM = zero        !! Current/next lateral-flow boundary record time.
-   DOUBLEPRECISION :: RLFPRV(NVSEE) = zero !! Previous lateral-flow boundary values.
-   DOUBLEPRECISION :: RLHLST = zero        !! Previous lateral-head boundary record time.
-   DOUBLEPRECISION :: RLHTIM = zero        !! Current/next lateral-head boundary record time.
-   DOUBLEPRECISION :: RLHPRV(NVSEE) = zero !! Previous lateral-head boundary values.
-   DOUBLEPRECISION :: RLHNXT(NVSEE) = zero !! Next lateral-head boundary values.
-   DOUBLEPRECISION :: RLGLST = zero        !! Previous lateral-gradient boundary record time.
-   DOUBLEPRECISION :: RLGTIM = zero        !! Current/next lateral-gradient boundary record time.
-   DOUBLEPRECISION :: RLGPRV(NVSEE) = zero !! Previous lateral-gradient boundary values.
-   DOUBLEPRECISION :: RLGNXT(NVSEE) = zero !! Next lateral-gradient boundary values.
-   DOUBLEPRECISION :: RBFLST = zero        !! Previous base-flow boundary record time.
-   DOUBLEPRECISION :: RBFTIM = zero        !! Current/next base-flow boundary record time.
-   DOUBLEPRECISION :: RBFPRV(NVSEE) = zero !! Previous base-flow boundary values.
-   DOUBLEPRECISION :: RBHLST = zero        !! Previous base-head boundary record time.
-   DOUBLEPRECISION :: RBHTIM = zero        !! Current/next base-head boundary record time.
-   DOUBLEPRECISION :: RBHPRV(NVSEE) = zero !! Previous base-head boundary values.
-   DOUBLEPRECISION :: RBHNXT(NVSEE) = zero !! Next base-head boundary values.
+   ! Boundary series, see VSPREP
+   LOGICAL           :: is_boundary_open = .FALSE. !! `.TRUE.` once the boundary series are open.
+   TYPE(time_series) :: series_well !! `WLD`, well abstraction.
+   TYPE(time_series) :: series_lateral_flow !! `LFB`, lateral flow.
+   TYPE(time_series) :: series_lateral_head !! `LHB`, lateral head.
+   TYPE(time_series) :: series_lateral_gradient !! `LGB`, lateral head gradient.
+   TYPE(time_series) :: series_base_flow !! `BFB`, flow at the column base.
+   TYPE(time_series) :: series_base_head !! `BHB`, head at the column base.
    DOUBLEPRECISION :: RLFDUM(NVSEE) = zero !! Lateral-flow interpolation workspace.
    DOUBLEPRECISION :: RLHDUM(NVSEE) = zero !! Lateral-head interpolation workspace.
    DOUBLEPRECISION :: RLGDUM(NVSEE) = zero !! Lateral-gradient interpolation workspace.
@@ -284,11 +272,10 @@ MODULE VSmod
 
    PRIVATE
    PUBLIC :: VSIN, VSSIM, & !REST ARE PUBLIC ONLY FOR AD
-             rlfdum, rlgnxt, firstvssim, rbhlst, rlhlst, vsaijsv, jcbcsv, rbhprv, rlglst, rlhprv, rbfprv, rlgprv, &
-             rlfprv, rwelin, rbhtim, wltime, rlhdum, rbhnxt, rlhtim, rlgdum, rlhnxt, rbftim, rlgtim, &
+             rlfdum, firstvssim, vsaijsv, jcbcsv, rlhdum, rlgdum, &
              VSPTHE, NVSSOL, VSPKR, VSPETA, VSPDTH, VSPDKR, VSPDET, VSPPSI, &
              wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow, INITIALISE_VSMOD, &
-             RLFTIM, icsoilsv !THESE NEEDED ONLY FOR AD
+             icsoilsv !THESE NEEDED ONLY FOR AD
 CONTAINS
 
 !> Allocates run-size VSS work arrays.
@@ -3106,14 +3093,12 @@ CONTAINS
 !>
 !> `VSPREP` is the timestep preparatory reader for the VSS boundary data files
 !> described in the manual's time-varying boundary-condition section. Flow
-!> files are processed with `FINPUT`, which returns the timestep-averaged value
-!> for a piecewise-constant input series,
+!> series give the timestep-averaged value of a piecewise-constant input series,
 !> \[
 !>   \bar q(t_n,t_{n+1}) =
 !>   {1 \over \Delta t}\int_{t_n}^{t_{n+1}} q_b(t)\,dt ,
 !> \]
-!> while head files are processed with `HINPUT`, which linearly interpolates the
-!> breakpoint series to the current computational time,
+!> while head series are interpolated linearly to the middle of the step,
 !> \[
 !>   h(t) = h_i + {t-t_i \over t_{i+1}-t_i}\,(h_{i+1}-h_i).
 !> \]
@@ -3131,22 +3116,15 @@ CONTAINS
 !> | `BFB` | bottom flow boundary, m/s | `NVSBF` | `RBFNOW` |
 !> | `BHB` | bottom head boundary, m above datum | `NVSBH` | `RBHNOW` |
 !>
-!> If a boundary file reaches its missing/end marker before the required model
-!> time, `EQMARKER` triggers a fatal `ERROR` call (`1042`-`1046` or `1052`) so
-!> the solver cannot continue with stale boundary conditions.
+!> The series are read with [[mod_time_series]], see [[open_boundary_series]]. They
+!> move to the simulation time in every step, also after a hotstart. A file that ends
+!> before the run stops it (1042 to 1046, 1052).
 !>
 !> @note
 !> Lateral head-gradient data (`LGB`/`RLGNOW`) are still read and interpolated
 !> when `NVSLG > 0`, but the downstream `JCBC=5` implementation in [[vsbc]]
 !> only prints an unfinished-code message and does not apply those values to the
 !> matrix.
-!> @endnote
-!>
-!> @note
-!> The saved interpolation state (`WLLAST`, `WLTIME`, `RWELIN`, and similar
-!> `RL*`/`RB*` arrays for each boundary category) lives in module-level storage
-!> declared near the top of `VSmod`, rather than as `SAVE` locals of this
-!> routine.
 !> @endnote
 !>
 !> @history
@@ -3158,6 +3136,7 @@ CONTAINS
 !> | 1997-02-13 | RAH | 4.1 | Reversed the `RLFNOW`, `RLHNOW`, and `RLGNOW` subscripts (see [[vssim]]). |
 !> | 1997-05-22 | RAH | 4.1 | Initialised the saved locals. |
 !> | 2026-04-03 | SvB | 4.6 | Moved the saved interpolation state out of routine `SAVE` locals into module-level storage, so it survives independently of this routine's declarations. |
+!> | 2026-12-23 | SvB | - | The boundary files are read with [[mod_time_series]]. |
 !> @endhistory
    SUBROUTINE VSPREP()
 
@@ -3173,51 +3152,21 @@ CONTAINS
 
       ! Locals
       INTEGER :: I, II, III, NDUM
-      REAL(KIND=R8P) :: run_end !! End of the run, in model hours.
-
-      ! Modernization Fix: Resurrected the saved state variables from the comments!
-      ! These must be SAVED to track time-series interpolation across timesteps.
-      ! DOUBLE PRECISION, SAVE :: WLLAST = 0.0D0, WLTIME = 0.0D0
-      ! DOUBLE PRECISION, SAVE :: RWELIN(NVSEE) = 0.0D0
-
-      ! DOUBLE PRECISION, SAVE :: RLFLST = 0.0D0, RLFTIM = 0.0D0
-      ! DOUBLE PRECISION, SAVE :: RLFPRV(NVSEE) = 0.0D0
-
-      ! DOUBLE PRECISION, SAVE :: RLHLST = 0.0D0, RLHTIM = 0.0D0
-      ! DOUBLE PRECISION, SAVE :: RLHPRV(NVSEE) = 0.0D0, RLHNXT(NVSEE) = 0.0D0
-
-      ! DOUBLE PRECISION, SAVE :: RLGLST = 0.0D0, RLGTIM = 0.0D0
-      ! DOUBLE PRECISION, SAVE :: RLGPRV(NVSEE) = 0.0D0, RLGNXT(NVSEE) = 0.0D0
-
-      ! DOUBLE PRECISION, SAVE :: RBFLST = 0.0D0, RBFTIM = 0.0D0
-      ! DOUBLE PRECISION, SAVE :: RBFPRV(NVSEE) = 0.0D0
-
-      ! DOUBLE PRECISION, SAVE :: RBHLST = 0.0D0, RBHTIM = 0.0D0
-      ! DOUBLE PRECISION, SAVE :: RBHPRV(NVSEE) = 0.0D0, RBHNXT(NVSEE) = 0.0D0
-
-      ! Workspace arrays for boundary data reads
-      ! DOUBLE PRECISION :: RLFDUM(NVSEE), RLHDUM(NVSEE), RLGDUM(NVSEE)
 
       !----------------------------------------------------------------------*
 
-      run_end = TTH - TIH
+      IF (.NOT. is_boundary_open) CALL open_boundary_series()
 
       ! wells
       IF (NVSWL > 0) THEN
-         CALL FINPUT(WLD, TIH, UZNOW, UZNEXT, run_end, WLLAST, WLTIME, RWELIN, NVSWL, WLNOW)
-
-         IF (EQMARKER(WLTIME)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1042, FID_logfile, 0, 0, 'End of well abstraction file (WLD)', UZNOW)
-         END IF
+         CALL series_well%move_to(UZNOW)
+         CALL series_well%get_mean(UZNOW, UZNEXT, WLNOW(1:NVSWL))
       END IF
 
       ! lateral flow boundary condition
       IF (NVSLF > 0) THEN
-         CALL FINPUT(LFB, TIH, UZNOW, UZNEXT, run_end, RLFLST, RLFTIM, RLFPRV, NVSLFT, RLFDUM)
-
-         IF (EQMARKER(RLFTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1043, FID_logfile, 0, 0, 'End of lateral flow boundary condition file (LFB)', UZNOW)
-         END IF
+         CALL series_lateral_flow%move_to(UZNOW)
+         CALL series_lateral_flow%get_mean(UZNOW, UZNEXT, RLFDUM(1:NVSLFT))
 
          III = 1
          lf_main_loop: DO I = 1, NVSLF
@@ -3233,12 +3182,8 @@ CONTAINS
 
       ! lateral head boundary condition
       IF (NVSLH > 0) THEN
-         CALL HINPUT(LHB, TIH, UZNOW, UZNEXT, run_end, RLHLST, RLHTIM, RLHPRV, &
-                     RLHNXT, NVSLHT, RLHDUM)
-
-         IF (EQMARKER(RLHTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1044, FID_logfile, 0, 0, 'End of lateral head boundary condition file (LHB)', UZNOW)
-         END IF
+         CALL series_lateral_head%move_to(UZNOW)
+         CALL series_lateral_head%get_mid_value(UZNOW, UZNEXT, RLHDUM(1:NVSLHT))
 
          III = 1
          lh_main_loop: DO I = 1, NVSLH
@@ -3254,13 +3199,8 @@ CONTAINS
 
       ! lateral head gradient boundary condition
       IF (NVSLG > 0) THEN
-         CALL HINPUT(LGB, TIH, UZNOW, UZNEXT, run_end, RLGLST, RLGTIM, RLGPRV, &
-                     RLGNXT, NVSLGT, RLGDUM)
-
-         IF (EQMARKER(RLGTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1052, FID_logfile, 0, 0, 'End of lateral head gradient boundary condition file (LGB)', &
-               UZNOW)
-         END IF
+         CALL series_lateral_gradient%move_to(UZNOW)
+         CALL series_lateral_gradient%get_mid_value(UZNOW, UZNEXT, RLGDUM(1:NVSLGT))
 
          III = 1
          lg_main_loop: DO I = 1, NVSLG
@@ -3276,27 +3216,40 @@ CONTAINS
 
       ! column base flow boundary condition
       IF (NVSBF > 0) THEN
-         CALL FINPUT(BFB, TIH, UZNOW, UZNEXT, run_end, RBFLST, RBFTIM, RBFPRV, &
-                     NVSBF, RBFNOW)
-
-         IF (EQMARKER(RBFTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1045, FID_logfile, 0, 0, 'End of column base flow boundary condition file (BFB)', &
-               UZNOW)
-         END IF
+         CALL series_base_flow%move_to(UZNOW)
+         CALL series_base_flow%get_mean(UZNOW, UZNEXT, RBFNOW(1:NVSBF))
       END IF
 
       ! column base head boundary condition
       IF (NVSBH > 0) THEN
-         CALL HINPUT(BHB, TIH, UZNOW, UZNEXT, run_end, RBHLST, RBHTIM, RBHPRV, &
-                     RBHNXT, NVSBH, RBHNOW)
-
-         IF (EQMARKER(RBHTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1046, FID_logfile, 0, 0, 'End of column base head boundary condition file (BHB)', &
-               UZNOW)
-         END IF
+         CALL series_base_head%move_to(UZNOW)
+         CALL series_base_head%get_mid_value(UZNOW, UZNEXT, RBHNOW(1:NVSBH))
       END IF
 
    END SUBROUTINE VSPREP
+
+!> Opens the boundary series of the subsurface component.
+!>
+!> [[vsread]] has read the title line of each file.
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | Initial version. |
+!> @endhistory
+   SUBROUTINE open_boundary_series()
+
+      IF (NVSWL > 0) CALL series_well%open_boundary(WLD, 'well abstraction', SERIES_FLUX, NVSWL, TIH, TTH, 1042)
+      IF (NVSLF > 0) CALL series_lateral_flow%open_boundary(LFB, 'lateral flow boundary', SERIES_FLUX, NVSLFT, TIH, TTH, 1043)
+      IF (NVSLH > 0) CALL series_lateral_head%open_boundary(LHB, 'lateral head boundary', SERIES_HEAD, NVSLHT, TIH, TTH, 1044)
+      IF (NVSLG > 0) CALL series_lateral_gradient%open_boundary(LGB, 'lateral head gradient boundary', SERIES_HEAD, NVSLGT, &
+                                                                TIH, TTH, 1052)
+      IF (NVSBF > 0) CALL series_base_flow%open_boundary(BFB, 'column base flow boundary', SERIES_FLUX, NVSBF, TIH, TTH, 1045)
+      IF (NVSBH > 0) CALL series_base_head%open_boundary(BHB, 'column base head boundary', SERIES_HEAD, NVSBH, TIH, TTH, 1046)
+
+      is_boundary_open = .TRUE.
+
+   END SUBROUTINE open_boundary_series
 
 !> Reads static VSS data from the subsurface input file.
 !>

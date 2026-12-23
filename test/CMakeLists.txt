@@ -233,7 +233,8 @@ target_include_directories(time_series_tests PRIVATE
 apply_shetran_fortran_options(time_series_tests)
 
 foreach(case all too_short missing_value unreadable dated_late dated_before_run dated_few_values
-             dated_not_increasing dated_end_of_interval dated_blank_line)
+             dated_not_increasing dated_end_of_interval dated_blank_line
+             flux_too_short head_too_short)
     add_test(
         NAME time_series.${case}
         COMMAND $<TARGET_FILE:time_series_tests> ${case}
@@ -250,6 +251,9 @@ set_tests_properties(time_series.too_short time_series.missing_value time_series
 )
 set_tests_properties(time_series.unreadable time_series.dated_few_values time_series.dated_blank_line PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 0024"
+)
+set_tests_properties(time_series.flux_too_short time_series.head_too_short PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1045"
 )
 set_tests_properties(time_series.dated_late time_series.dated_not_increasing time_series.dated_end_of_interval PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1079"
