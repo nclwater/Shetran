@@ -114,6 +114,10 @@ Important behavior:
 - Models whose exit code differs from the expected one (see above) are
   reported and not compared; the remaining models still run.
 - `output_*` files produced but missing from `output_should/` count as a difference.
+- `comparison_overview.csv` contains the run time (`sim_duration` in s, wall
+  clock) and the exit code of each model that was run, also if the exit code
+  is not the expected one. Run times are only comparable if nothing else runs
+  at the same time.
 - Prints a summary of how many runs finished as expected (exit code matches),
   lists the models with an unexpected exit code, and how many show no
   differences to the expected results.
@@ -125,6 +129,18 @@ CLI options:
 - `--shetran-exe <path>`: Path to SHETRAN executable (default from settings).
 - `--skip-simulation`: Skip running SHETRAN.
 - `--skip-comparison`: Skip file comparison.
+- `--exact`: Compare without tolerances, to tell "identical" from "within
+  tolerance":
+  - text and CSV files byte by byte. Only the line with the run directory in the
+    PRI file is ignored, because it is the only one that differs between runs
+    of the same build;
+  - HDF5 files dataset by dataset (type, shape, every value; NaN equals NaN). The
+    files themselves always differ, because HDF5 stores creation times;
+  - missing or additional files and datasets count as a difference;
+  - no size limits;
+  - `diff_delta/` lists the first differing lines of text files;
+    `comparison_results.csv` gives the largest absolute difference per HDF5
+    dataset. For plots and metrics, run without `--exact`.
 
 Generated comparison details in `<model>/diff_delta/`:
 

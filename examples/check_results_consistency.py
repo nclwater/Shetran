@@ -12,13 +12,13 @@
 import argparse
 import os
 import re
-import subprocess
 
 # Package Imports
 import pandas as pd
 
 # Local Imports
 from _methods import compare as compare
+from _methods import compare_exact as compare_exact
 from _methods import compute as compute
 from _methods import metrics as metrics
 from _methods import settings as settings
@@ -140,6 +140,7 @@ def do_comparison(
     fn_shetran: str,
     run_simulation: bool = True,
     run_comparison: bool = True,
+    exact: bool = False,
 ) -> dict:
 
     print(f"\nRunning comparison with main directory: {dir_main}")
@@ -167,9 +168,10 @@ def do_comparison(
                                   dir_sim,
                                   dir_diff,
                                   expected_exit_code=expected_exit_code))
-        except subprocess.CalledProcessError as e:
+        except compute.UnexpectedExitCodeError as e:
             print(f"  SHETRAN failed with exit code {e.returncode} "
                   f"(expected {expected_exit_code}).")
+            res_model["sim_duration"] = e.sim_duration
             res_model["exit_code"] = e.returncode
 
             # the outputs of a failed run aren't worth comparing
@@ -179,7 +181,12 @@ def do_comparison(
 
     if run_comparison:
         # compare the results with the known good ones
-        res_files = compare.compare_results(dir_should, dir_sim, dir_diff)
+        if exact:
+            util.remove_non_empty_dir(dir_diff)
+            res_files = compare_exact.compare_results_exact(
+                dir_should, dir_sim, dir_diff)
+        else:
+            res_files = compare.compare_results(dir_should, dir_sim, dir_diff)
 
         differing_files = sorted([
             filename for filename, file_res in res_files.items()
@@ -283,6 +290,13 @@ def main() -> None:
         help="Do not compare outputs; only run SHETRAN.",
     )
     parser.add_argument(
+        "--exact",
+        action="store_true",
+        help=("Compare text files byte by byte and HDF5 datasets value by "
+              "value, without tolerances and size limits. Only the run "
+              "directory in the PRI file is ignored."),
+    )
+    parser.add_argument(
         "--shetran-exe",
         dest="fn_shetran",
         default=settings.default_shetran_exe,
@@ -361,6 +375,7 @@ def main() -> None:
             args.fn_shetran,
             run_simulation=args.run_simulation,
             run_comparison=args.run_comparison,
+            exact=args.exact,
         )
 
     if overview:
@@ -394,6 +409,12 @@ def main() -> None:
               f"{n_same} of {n_compared} compared")
         if n_compared < n_models:
             print(f"  Not compared (failed run): {n_models - n_compared}")
+        if args.exact and n_same < n_compared:
+            different = [
+                name for name, res in overview.items()
+                if res.get("any_differences")
+            ]
+            print(f"  Not identical: {different}")
 
 
 if __name__ == "__main__":

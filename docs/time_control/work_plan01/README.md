@@ -85,7 +85,7 @@ Tick when the commit is done.
 | Done | Commit | Content |
 |:-----|:-------|:--------|
 | [x] | [0.1](0.01_documents.md) | Documents and branch |
-| [ ] | [0.2](0.02_exact_comparison.md) | Exact comparison and run times |
+| [x] | [0.2](0.02_exact_comparison.md) | Exact comparison and run times |
 | [ ] | [0.3](0.03_baselines.md) | Baselines of the unmodified code |
 | [ ] | [1.1](1.01_series_end.md) | End of met and boundary series |
 | [ ] | [1.2](1.02_vegetation_tables.md) | Vegetation tables |

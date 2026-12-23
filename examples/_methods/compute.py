@@ -22,9 +22,10 @@ class UnexpectedExitCodeError(subprocess.CalledProcessError):
     """
 
     def __init__(self, returncode: int, cmd: list[str],
-                 expected_exit_code: int):
+                 expected_exit_code: int, sim_duration: float):
         super().__init__(returncode, cmd)
         self.expected_exit_code = expected_exit_code
+        self.sim_duration = sim_duration  # run time [s]
 
     def __str__(self) -> str:
         return (f"SHETRAN exited with code {self.returncode}, expected "
@@ -100,15 +101,17 @@ def run_model(fn_shetran: str,
     t_start = datetime.datetime.now()
     exit_code = _run_and_log(cmd, os.path.abspath(dir_simulation), fn_log)
     t_end = datetime.datetime.now()
+    sim_duration = (t_end - t_start).total_seconds()
 
     if exit_code != expected_exit_code:
-        raise UnexpectedExitCodeError(exit_code, cmd, expected_exit_code)
+        raise UnexpectedExitCodeError(exit_code, cmd, expected_exit_code,
+                                      sim_duration)
 
     if exit_code != 0:
         print(f"  SHETRAN exited with code {exit_code}, as expected for "
               f"this model.")
 
     return {
-        "sim_duration": (t_end - t_start).total_seconds(),
+        "sim_duration": sim_duration,
         "exit_code": exit_code,
     }
