@@ -262,7 +262,7 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12 (fixed): snow without temperature files is a fatal error | 1 |
 | `timestep-snow-ta-warm` | `Slapton-1D-1year-nitrate` | 12/13: reference, +5 °C | 0 |
 | `timestep-snow-ta-cold` | `Slapton-1D-1year-nitrate` | 12/13: reference, −7.5 °C | 0 |
-| `timestep-snow-ta-cold-nitrate` | `Slapton-1D-1year-nitrate` | 13: nitrate component sets `TA` = 10 °C | 0 |
+| `timestep-snow-ta-cold-nitrate` | `Slapton-1D-1year-nitrate` | 13 (fixed): the nitrate component must not change `TA` | 0 |
 | `timestep-snow-slug-limit` | `Slapton-1D-1year-nitrate` | 16: small steps overflow the meltwater slug store | 1 |
 
 The restart models use a hot file that is committed in their `model/`
@@ -290,7 +290,7 @@ signature, with and without the fix.
 | `timestep-snow-eb-bmetal` | `timestep-snow-ta-cold` | F10 (fixed): energy budget in `BMETAL` mode is a fatal error | 1 |
 | `timestep-snow-eb-vapour` | `timestep-snow-ta-warm` | F12/F4: vapour flux units, sublimation | 0 |
 | `timestep-snow-eb-condensation` | `timestep-snow-ta-warm` | smmod C6: condensation mass dropped (with F12) | 0 |
-| `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2: pack melts at −7.5 °C in full-met mode | 0 |
+| `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2 (fixed): nitrate must not change `TA` in full-met mode | 0 |
 | `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 1 |
 | `timestep-snow-hotstart-write` | `timestep-snow-ta-warm` | F11: reference, writes the hot file | 0 |
 | `timestep-snow-hotstart-transit` | `timestep-snow-ta-warm` | F11: restart with water in transit crashes | −11 |

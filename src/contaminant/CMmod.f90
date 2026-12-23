@@ -653,7 +653,6 @@ CONTAINS
       USE LINK_CW
       USE PLANT_CC
       USE mod_time_control, ONLY: UZNOW
-      USE AL_D, ONLY: TA
 
       IMPLICIT NONE
 
@@ -689,12 +688,12 @@ CONTAINS
             CALL MNINITIALISE(MND, MNFC, MNFN, MNPL, MNPR, MNOUTPL, NCETOP, NCON, NEL, NLF, NS, NV, NX, NY, &
                               ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NVC, NLYRBT, NTSOIL, &
                               D0, TIH, RHOPL, Z2, DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, &
-                              BEXBK, LINKNS, CLAI, TA, SSS1, SSS2)
+                              BEXBK, LINKNS, CLAI, SSS1, SSS2)
          ELSE
             CALL MNCONT(MNFC, MNFN, MNPR, MNOUT1, MNOUT2, NCETOP, NEL, NLF, NS, NV, NX, NY, &
                         ICMBK, ICMREF(1:NEL, 5), ICMXY, NCOLMB, NLYR, NRD, NLYRBT, NTSOIL, &
                         D0, TIH, RHOPL, Z2, DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, RDF, ZVSNOD, BEXBK, LINKNS, &
-                        DTUZ, uznow, CLAI, CCCC, PNETTO, SSSS, TA, VSPSI, VSTHE, VSTHEO, SSS1, SSS2)
+                        DTUZ, uznow, CLAI, CCCC, PNETTO, SSSS, VSPSI, VSTHE, VSTHEO, SSS1, SSS2)
          END IF
       END IF
 

@@ -29,9 +29,10 @@
 !> `MNINITIALISE`; its contaminant solve uses zero MN source/sink terms. MN
 !> process updates begin on the following `CMSIM` call.
 !>
-!> @note The implementation overwrites `TA(1:NV)` with 10 deg C in [[mncont]],
-!> hard-codes the mobile-water uptake fraction `PPHI` to 0.5 in [[mnint2]], and
-!> accumulates [[mnout]] budgets from that routine's first call.
+!> @note The implementation uses a constant air temperature (`AIR_TEMPERATURE`,
+!> 10 deg C) instead of the met input, hard-codes the mobile-water uptake
+!> fraction `PPHI` to 0.5 in [[mnint2]], and accumulates [[mnout]] budgets from
+!> that routine's first call.
 !> @endnote
 !>
 !> @warning Several retained current-code limitations affect interpretation:
@@ -55,7 +56,7 @@ module MNmod
 
    use sglobal, only: llee, nconee, nelee, nlfee, nlyree, npelee, npltee, nsee, nvee, nxee, nyee
 
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE mod_time_control, ONLY: sim_time => UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
@@ -122,6 +123,7 @@ module MNmod
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: vol    !! Ammonia-volatilisation loss rate.
 
    INTEGER, PARAMETER :: MN_PLANT_NVALEE = 30
+   REAL(KIND=R8P), PARAMETER :: AIR_TEMPERATURE = 10.0_R8P !! Constant air temperature of the nitrate component (deg C).
 
    TYPE :: MN_CONFIG_TYPE
       INTEGER :: NBOTCE
@@ -613,7 +615,7 @@ CONTAINS
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
    SUBROUTINE MNINITIALISE(MND, MNFC, MNFN, MNPL, MNPR, MNOUTPL, NCETOP, NCON, NEL, NLF, NS, NV, NX, NY, &
       ICMBK, ICMREF, ICMXY, NCOLMB, NLYR, NVC, NLYRBT, NTSOIL, D0, TIH, RHOPL, Z2, &
-      DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, BEXBK, LINKNS, CLAI, TA, SSS1, SSS2)
+      DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, PLAI, ZVSNOD, BEXBK, LINKNS, CLAI, SSS1, SSS2)
 
       IMPLICIT NONE
 
@@ -625,7 +627,7 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN) :: D0, TIH, RHOPL, Z2
       DOUBLE PRECISION, INTENT(IN) :: DELONE(NPLTEE), PLAI(NV), CLAI(NV)
       DOUBLE PRECISION, INTENT(INOUT) :: DXQQ(NELEE), DYQQ(NELEE), VSPOR(NS)
-      DOUBLE PRECISION, INTENT(INOUT) :: DELTAZ(LLEE, NEL), ZVSNOD(LLEE, NEL), TA(NV)
+      DOUBLE PRECISION, INTENT(INOUT) :: DELTAZ(LLEE, NEL), ZVSNOD(LLEE, NEL)
       DOUBLE PRECISION, INTENT(OUT) :: SSS1(NEL, NCETOP + 1), SSS2(NEL, NCETOP + 1)
       LOGICAL, INTENT(IN) :: BEXBK, LINKNS(NLFEE)
 
@@ -661,7 +663,6 @@ CONTAINS
          'MNINITIALISE was called more than once', sim_time)
 
       CALL MNALLOCATE(NEL, NCETOP)
-      TA(1:NV) = 10.0D0
       CALL MNPLANTINITIALISE(MNPL, MNOUTPL, NEL, NLF, NV, NVC, RHOPL, DELONE, DXQQ, DYQQ, PLAI, CLAI)
 
       ALLOCATE (CELEM(NELEE), STAT=ios, ERRMSG=emsg)
@@ -742,7 +743,6 @@ CONTAINS
 !>
 !> | Phase | Main action |
 !> |:------|:------------|
-!> | Temporary temperature setup | Set every vegetation air-temperature entry `TA(1:NV)` to 10.0 before plant uptake and the main nitrogen update. |
 !> | Plant uptake | Call [[mnplant]] to calculate nitrogen plant uptake demand and related plant output. |
 !> | Main MN update | Call [[mnmain]] to initialise/check/read inputs on the first pass and then update ammonium/nitrate source-sink terms. |
 !>
@@ -750,10 +750,6 @@ CONTAINS
 !> `cccc` and `ssss`; ammonium, litter, humus, manure, and process-rate pools are
 !> held internally by `MNmod`. Rates and pools are evaluated over land columns
 !> from `NLF+1:NEL`; channel links are not treated as nitrogen soil columns.
-!>
-!> @note `MNCONT` overwrites the incoming `TA` values with 10 deg C before
-!> [[mnplant]] and [[mnmain]] are called.
-!> @endnote
 !>
 !> @warning The legacy source comments note that [[mnplant]] has limited input
 !> checking. The main nitrogen update path performs more extensive validation in
@@ -769,7 +765,7 @@ CONTAINS
    SUBROUTINE MNCONT(MNFC, MNFN, MNPR, MNOUT1, MNOUT2, NCETOP, NEL, NLF, NS, NV, NX, NY, &
       ICMBK, ICMREF, ICMXY, NCOLMB, NLYR, NRD, NLYRBT, NTSOIL, &
       D0, TIH, RHOPL, Z2, DELONE, DXQQ, DYQQ, VSPOR, DELTAZ, RDF, ZVSNOD, BEXBK, &
-      LINKNS, DTUZ, UZNOW, CLAI, CCCC, PNETTO, SSSS, TA, VSPSI, VSTHE, VSTHEO, SSS1, SSS2)
+      LINKNS, DTUZ, UZNOW, CLAI, CCCC, PNETTO, SSSS, VSPSI, VSTHE, VSTHEO, SSS1, SSS2)
 
       IMPLICIT NONE
 
@@ -784,7 +780,7 @@ CONTAINS
       INTEGER, INTENT(IN) :: NEL  !! Number of elements.
       INTEGER, INTENT(IN) :: NLF  !! Number of overland/channel links.
       INTEGER, INTENT(IN) :: NS  !! Number of soil types.
-      INTEGER, INTENT(IN) :: NV  !! Number of vegetation/meteorological entries.
+      INTEGER, INTENT(IN) :: NV  !! Number of vegetation types.
       INTEGER, INTENT(IN) :: NX  !! Number of grid columns.
       INTEGER, INTENT(IN) :: NY  !! Number of grid rows.
       INTEGER, INTENT(IN) :: ICMBK(NLF, 2)  !! Bank-element numbers for each channel link.
@@ -822,30 +818,21 @@ CONTAINS
       DOUBLE PRECISION, INTENT(INOUT) :: ZVSNOD(*)  !! Vertical node elevation/depth by cell and element.
       DOUBLE PRECISION, INTENT(INOUT) :: CLAI(NV)  !! Current canopy leaf-area index by vegetation type.
       DOUBLE PRECISION, INTENT(INOUT) :: PNETTO(NEL)  !! Net precipitation/effective rainfall by element.
-      DOUBLE PRECISION, INTENT(INOUT) :: TA(NV)  !! Air temperature overwritten with 10 deg C before MN calculations.
 
       ! --- Output arguments ---
       DOUBLE PRECISION, INTENT(OUT) :: SSS1(NEL, NCETOP + 1)  !! Dynamic-region CM source/sink array.
       DOUBLE PRECISION, INTENT(OUT) :: SSS2(NEL, NCETOP + 1)  !! Dead-space CM source/sink array.
-
-      ! --- Local variables ---
-      INTEGER :: I
 
       !----------------------------------------------------------------------*
 
       IF (.NOT. MN_INITIALISED) CALL RAISE_ERROR(ERRLVL_fatal, 3003, MNPR, 0, 0, &
          'MNCONT called before MNINITIALISE', sim_time)
 
-      ! Retained MN behaviour: use a fixed 10 deg C temperature input.
-      DO I = 1, NV
-         TA(I) = 10.0D0
-      END DO
-
       CALL MNPLANT(NCETOP, NEL, NLF, NV, NCOLMB, NRD, RHOPL, DELONE, DXQQ, DYQQ, DELTAZ, RDF, DTUZ, UZNOW, CLAI)
 
       CALL MNMAIN(MNFC, MNFN, MNPR, MNOUT1, MNOUT2, NCETOP, NEL, NLF, NS, NV, NX, NY, ICMBK, &
          ICMREF, ICMXY, NCOLMB, NLYR, NLYRBT, NTSOIL, D0, TIH, Z2, DXQQ, DYQQ, VSPOR, DELTAZ, &
-         ZVSNOD, BEXBK, LINKNS, DTUZ, UZNOW, CCCC, PNETTO, SSSS, TA, VSPSI, VSTHE, VSTHEO, &
+         ZVSNOD, BEXBK, LINKNS, DTUZ, UZNOW, CCCC, PNETTO, SSSS, VSPSI, VSTHE, VSTHEO, &
          SSS1, SSS2)
 
    END SUBROUTINE MNCONT
@@ -3337,7 +3324,7 @@ CONTAINS
 !> reaction constants, `MNCREF`, and `ISBOTC`, are retained in `MN_CONFIG`.
    SUBROUTINE MNMAIN(MNFC, MNFN, MNPR, MNOUT1, MNOUT2, NCETOP, NEL, NLF, NS, NV, NX, NY, ICMBK, &
       ICMREF, ICMXY, NCOLMB, NLYR, NLYRBT, NTSOIL, D0, TIH, Z2, DXQQ, DYQQ, VSPOR, DELTAZ, &
-      ZVSNOD, BEXBK, LINKNS, DTUZ, UZNOW, CCCC, PNETTO, SSSS, TA, VSPSI, VSTHE, VSTHEO, &
+      ZVSNOD, BEXBK, LINKNS, DTUZ, UZNOW, CCCC, PNETTO, SSSS, VSPSI, VSTHE, VSTHEO, &
       SSS1, SSS2)
 
       IMPLICIT NONE
@@ -3353,7 +3340,7 @@ CONTAINS
       INTEGER, INTENT(IN) :: NEL  !! Number of elements.
       INTEGER, INTENT(IN) :: NLF  !! Number of overland/channel links.
       INTEGER, INTENT(IN) :: NS  !! Number of soil types.
-      INTEGER, INTENT(IN) :: NV  !! Number of vegetation/meteorological entries.
+      INTEGER, INTENT(IN) :: NV  !! Number of vegetation types.
       INTEGER, INTENT(IN) :: NX  !! Number of grid columns.
       INTEGER, INTENT(IN) :: NY  !! Number of grid rows.
       INTEGER, INTENT(IN) :: ICMBK(NLFEE, 2)  !! Bank-element numbers for each channel link.
@@ -3372,7 +3359,6 @@ CONTAINS
       DOUBLE PRECISION, INTENT(IN) :: UZNOW  !! Current unsaturated-zone simulation time.
       DOUBLE PRECISION, INTENT(IN) :: CCCC(NEL, NCETOP + 1)  !! Dynamic-region nitrate concentration.
       DOUBLE PRECISION, INTENT(IN) :: SSSS(NEL, NCETOP + 1)  !! Dead-space nitrate concentration.
-      DOUBLE PRECISION, INTENT(IN) :: TA(NV)  !! Air temperature by vegetation/meteorological entry.
       DOUBLE PRECISION, INTENT(IN) :: VSPSI(NCETOP, NEL)  !! Matric potential/pressure head by cell and element.
       DOUBLE PRECISION, INTENT(IN) :: VSTHE(NCETOP, NEL)  !! Current volumetric water content.
       DOUBLE PRECISION, INTENT(IN) :: VSTHEO(NEL, NCETOP + 1)  !! Previous volumetric water content.
@@ -3422,7 +3408,7 @@ CONTAINS
          PNETTO, SSSS, VSTHE, ISADDC, ISADDN, MN_WORK%CNRALT, MN_WORK%CNRAMN, MN_WORK%DUMMY)
 
       ! * environmental reduction factors are calculated
-      CALL MNTEMP(LLEE, NCETOP, NEL, NELEE, NLF, NV, NCOLMB, Z2, DELTAZ, ZVSNOD, DTUZ, TA)
+      CALL MNTEMP(LLEE, NCETOP, NEL, NELEE, NLF, NCOLMB, Z2, DELTAZ, ZVSNOD, DTUZ, AIR_TEMPERATURE)
       CALL MNEMT(LLEE, MN_CONFIG%NBOTCE, NCETOP, NEL, NELEE, NLF, NCOLMB, MN_CONFIG%Q10M, MN_CONFIG%ISBOTC, MN_CONFIG%ISQ10)
       CALL MNENT(LLEE, MN_CONFIG%NBOTCE, NCETOP, NEL, NELEE, NLF, NCOLMB, MN_CONFIG%Q10N, MN_CONFIG%ISBOTC, MN_CONFIG%ISQ10)
       CALL MNEMPH(LLEE, MN_CONFIG%NBOTCE, NCETOP, NEL, NELEE, NLF, NCOLMB, VSPSI, MN_CONFIG%ISBOTC)
@@ -4977,9 +4963,7 @@ CONTAINS
 !> surface air temperature and a fixed deep boundary temperature, then maps the
 !> solved profile onto each active SHETRAN soil cell.
 !>
-!> The driving air temperature is `TA`, read from the manual's meteorological
-!> input records. The routine uses the first meteorological site's air
-!> temperature and sets the ground-surface boundary to
+!> The ground-surface boundary follows from the air temperature:
 !>
 !> \[
 !> T_1 = T_{air} + 2.
@@ -5022,12 +5006,17 @@ CONTAINS
 !> After all columns are mapped, the saved temperature profile `TEMPR` is
 !> replaced by the newly solved profile for the next call.
 !>
-!> @note Although `TA` originates in the meteorological state, the only current
-!> caller is [[mncont]], which first sets every `TA(1:NV)` value to 10 deg C.
-!> Consequently this routine currently receives 10 deg C and prescribes a
-!> 12 deg C surface boundary on every call.
+!> @note [[mnmain]] passes the constant `AIR_TEMPERATURE` of 10 deg C, so the
+!> surface boundary is 12 deg C on every call. The temperature of the met input is
+!> not used.
 !> @endnote
-   SUBROUTINE MNTEMP(LLEE, NCETOP, NEL, NELEE, NLF, NV, NCOLMB, Z2, DELTAZ, ZVSNOD, DTUZ, TA)
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | The air temperature is a scalar; before, the global `TA` was overwritten with 10 deg C. |
+!> @endhistory
+   SUBROUTINE MNTEMP(LLEE, NCETOP, NEL, NELEE, NLF, NCOLMB, Z2, DELTAZ, ZVSNOD, DTUZ, air_temperature_now)
 
       USE UTILSMOD, ONLY: TRIDAG
 
@@ -5040,7 +5029,6 @@ CONTAINS
       INTEGER, INTENT(IN) :: NEL  !! Number of elements.
       INTEGER, INTENT(IN) :: NELEE  !! Element-array dimension.
       INTEGER, INTENT(IN) :: NLF  !! Number of overland/channel links excluded from land-column updates.
-      INTEGER, INTENT(IN) :: NV  !! Number of vegetation/meteorological temperature entries.
       INTEGER, INTENT(IN) :: NCOLMB(NELEE)  !! Lowest active soil cell in each land-column element.
       DOUBLE PRECISION, INTENT(IN) :: Z2  !! Vertical length scale for the temperature diffusion calculation.
       DOUBLE PRECISION, INTENT(IN) :: DELTAZ(LLEE, NEL)  !! Cell thickness by cell and element.
@@ -5048,7 +5036,7 @@ CONTAINS
 
       ! * varying
       DOUBLE PRECISION, INTENT(IN) :: DTUZ  !! Unsaturated-zone timestep in seconds.
-      DOUBLE PRECISION, INTENT(IN) :: TA(NV)  !! Air temperature input; only the first value is used.
+      REAL(KIND=R8P), INTENT(IN) :: air_temperature_now  !! Air temperature (deg C).
 
       ! locals etc
       INTEGER :: IEL, NCE, NCEBOT, NCELLS, NNUM, NSERCH
@@ -5071,7 +5059,7 @@ CONTAINS
 
       ! * ground temperature is equal to the air temperature plus a
       ! * constant value
-      GRDTEM = TA(1) + DIFFGA
+      GRDTEM = air_temperature_now + DIFFGA
       TEMPR1(1) = GRDTEM
 
       ! * position in the matrix are one lower than in the column,

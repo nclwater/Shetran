@@ -1,4 +1,4 @@
-# Timestep finding: nitrate component sets TA to 10 °C
+# Timestep finding: nitrate must not change the air temperature
 
 Covers observation 13 in `docs/time_control/overview_current.md`. Check it
 with `python check_timestep_findings.py -f 13-snow-ta-nitrate` (this needs the
@@ -20,17 +20,17 @@ Base model: `Slapton-1D-1year-nitrate`. Same as `timestep-snow-ta-cold`
 
 ## Expected signature
 
-`MNCONT` sets `TA = 10` at every contaminant step. The next `TMSTEP` snow test
-runs before `METIN` refreshes `TA`, so it sees 10 °C and caps the step at
-0.5 h whenever there is snow:
+Fixed: the nitrate component uses a constant temperature of its own. The steps are
+the same as without nitrate:
 
 | Run | Steps at 0.5 h | Steps in total |
 |:----|---------------:|---------------:|
 | `timestep-snow-ta-cold` (MN off) | 0 | 814 |
-| this run (MN on) | 1458 | 1536 |
+| this run (MN on) | 0 | 814 |
+| this run before the fix | 1458 | 1536 |
 
-The melt itself still sees the data temperature, so no snow melts and the
-snow store stays (130.0 → 172.0 mm water equivalent). The run takes about
-twice as many steps for nothing.
+Before, `MNCONT` set the global `TA` to 10 °C, and the test for melting snow at the
+start of the next step limited the step to 0.5 h. No snow melts, with or without the
+fix (130.0 → 172.0 mm water equivalent).
 
 The run finishes normally (exit code 0).

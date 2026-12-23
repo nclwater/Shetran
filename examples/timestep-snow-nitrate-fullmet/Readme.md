@@ -1,13 +1,14 @@
-# Snow finding: nitrate overwrites the air temperature in full-met mode
+# Snow finding: nitrate must not change the air temperature in full-met mode
 
 Covers F2 (issue 2) in `docs/time_control/snow/proposal.md` and observation 13
 in `docs/time_control/overview_current.md`. Check it with
 `check_changes_findings.py`.
 
-`MNCONT` sets the global `TA` to 10 °C. With daily MED records this value
-stays in place for the rest of the record, so the pack melts at −7.5 °C.
-`timestep-snow-ta-cold-nitrate` shows the same defect in `BMETAL` mode, where
-only the step length changes.
+Fixed: the nitrate component uses a constant temperature of its own. Before,
+`MNCONT` set the global `TA` to 10 °C. With daily MED records this value stayed in
+place for the rest of the record, so the pack melted at −7.5 °C.
+`timestep-snow-ta-cold-nitrate` covers the same defect in `BMETAL` mode, where only
+the step length changed.
 
 Base model: `timestep-snow-ta-cold-nitrate`.
 
@@ -23,6 +24,6 @@ Base model: `timestep-snow-ta-cold-nitrate`.
 ## Expected signature
 
 * Initial snow 130 mm water equivalent, 62 mm of precipitation at −7.5 °C.
-  Snow storage at the end: 0.08 mm. With F2: 192.0 mm.
+  Snow storage at the end: 192.0 mm. Before the fix: 0.08 mm.
 
 The run finishes normally (exit code 0).
