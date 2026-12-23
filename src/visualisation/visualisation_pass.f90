@@ -59,6 +59,7 @@
 MODULE visualisation_pass
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc
 
    IMPLICIT NONE
@@ -216,27 +217,27 @@ CONTAINS
 
       CASE ('is_square')
          ALLOCATE (IS_SQUARE(nel), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IS_SQUARE", location, emsg)
+         CALL errstat_alloc(ios, "IS_SQUARE", location, emsg, sim_time=UZNOW)
          IS_SQUARE = L1
       CASE ('is_bank')
          ALLOCATE (IS_BANK(nel), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IS_BANK", location, emsg)
+         CALL errstat_alloc(ios, "IS_BANK", location, emsg, sim_time=UZNOW)
          IS_BANK = L1
       CASE ('is_link')
          ALLOCATE (IS_LINK(nel), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IS_LINK", location, emsg)
+         CALL errstat_alloc(ios, "IS_LINK", location, emsg, sim_time=UZNOW)
          IS_LINK = L1
       CASE ('su')
          ALLOCATE (SU_NUMBER(grid_nx, grid_ny), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "SU_NUMBER", location, emsg)
+         CALL errstat_alloc(ios, "SU_NUMBER", location, emsg, sim_time=UZNOW)
          SU_NUMBER = d2
       CASE ('bank_no')
          ALLOCATE (BANK_NO(nel, 4), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "BANK_NO", location, emsg)
+         CALL errstat_alloc(ios, "BANK_NO", location, emsg, sim_time=UZNOW)
          BANK_NO = d2
       CASE ('river_no')
          ALLOCATE (RIVER_NO(nel, 4), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "RIVER_NO", location, emsg)
+         CALL errstat_alloc(ios, "RIVER_NO", location, emsg, sim_time=UZNOW)
          RIVER_NO = d2
 
       CASE ('nsed'); nsed = ii

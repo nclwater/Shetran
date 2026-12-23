@@ -56,6 +56,7 @@ module MNmod
    use sglobal, only: llee, nconee, nelee, nlfee, nlyree, npelee, npltee, nsee, nvee, nxee, nyee
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: sim_time => UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
    use mod_load_filedata, only: alallf, alalli, alchk, alchki, alintp, alred2, alredc, alredf, alredi, alredl
@@ -327,7 +328,7 @@ CONTAINS
                ! * exiting early, it has failed to converge
                IF (ntime > niters) THEN
                   WRITE (msg, 9000) wer1sq
-                  CALL RAISE_ERROR(warn, 3018, mnpr, 0, 0, msg)
+                  CALL RAISE_ERROR(warn, 3018, mnpr, 0, 0, msg, sim_time)
                END IF
 
             END DO layer_loop
@@ -451,148 +452,148 @@ CONTAINS
       IF (ALLOCATED(CAHUM)) THEN
          IF (MN_ALLOCATED_NEL /= NEL .OR. MN_ALLOCATED_NCETOP /= NCETOP) &
             CALL RAISE_ERROR(ERRLVL_fatal, 3001, FID_logfile, 0, 0, &
-            'MN state was already allocated with different dimensions')
+            'MN state was already allocated with different dimensions', sim_time)
          RETURN
       END IF
 
       ALLOCATE (CAHUM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CAHUM", location, emsg)
+      CALL errstat_alloc(ios, "CAHUM", location, emsg, sim_time=sim_time)
       ALLOCATE (CALIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CALIT", location, emsg)
+      CALL errstat_alloc(ios, "CALIT", location, emsg, sim_time=sim_time)
       ALLOCATE (CAMAN(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CAMAN", location, emsg)
+      CALL errstat_alloc(ios, "CAMAN", location, emsg, sim_time=sim_time)
       ALLOCATE (CDORT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CDORT", location, emsg)
+      CALL errstat_alloc(ios, "CDORT", location, emsg, sim_time=sim_time)
       ALLOCATE (CHUM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CHUM", location, emsg)
+      CALL errstat_alloc(ios, "CHUM", location, emsg, sim_time=sim_time)
       ALLOCATE (CHUM1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CHUM1", location, emsg)
+      CALL errstat_alloc(ios, "CHUM1", location, emsg, sim_time=sim_time)
       ALLOCATE (CLIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CLIT", location, emsg)
+      CALL errstat_alloc(ios, "CLIT", location, emsg, sim_time=sim_time)
       ALLOCATE (CLIT1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CLIT1", location, emsg)
+      CALL errstat_alloc(ios, "CLIT1", location, emsg, sim_time=sim_time)
       ALLOCATE (CMAN(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CMAN", location, emsg)
+      CALL errstat_alloc(ios, "CMAN", location, emsg, sim_time=sim_time)
       ALLOCATE (CMAN1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CMAN1", location, emsg)
+      CALL errstat_alloc(ios, "CMAN1", location, emsg, sim_time=sim_time)
 
       ALLOCATE (DENIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DENIT", location, emsg)
+      CALL errstat_alloc(ios, "DENIT", location, emsg, sim_time=sim_time)
       ALLOCATE (DUMMY4(NCETOP, NEL), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DUMMY4", location, emsg)
+      CALL errstat_alloc(ios, "DUMMY4", location, emsg, sim_time=sim_time)
       ALLOCATE (DUMMY6(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DUMMY6", location, emsg)
+      CALL errstat_alloc(ios, "DUMMY6", location, emsg, sim_time=sim_time)
 
       ALLOCATE (EDETH(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "EDETH", location, emsg)
+      CALL errstat_alloc(ios, "EDETH", location, emsg, sim_time=sim_time)
       ALLOCATE (EMPH(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "EMPH", location, emsg)
+      CALL errstat_alloc(ios, "EMPH", location, emsg, sim_time=sim_time)
       ALLOCATE (EMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "EMT", location, emsg)
+      CALL errstat_alloc(ios, "EMT", location, emsg, sim_time=sim_time)
       ALLOCATE (ENPH(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "ENPH", location, emsg)
+      CALL errstat_alloc(ios, "ENPH", location, emsg, sim_time=sim_time)
       ALLOCATE (ENT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "ENT", location, emsg)
+      CALL errstat_alloc(ios, "ENT", location, emsg, sim_time=sim_time)
 
       ALLOCATE (GAM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "GAM", location, emsg)
+      CALL errstat_alloc(ios, "GAM", location, emsg, sim_time=sim_time)
       ALLOCATE (GAMTMP(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "GAMTMP", location, emsg)
+      CALL errstat_alloc(ios, "GAMTMP", location, emsg, sim_time=sim_time)
       ALLOCATE (IMAMM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "IMAMM", location, emsg)
+      CALL errstat_alloc(ios, "IMAMM", location, emsg, sim_time=sim_time)
       ALLOCATE (IMDIFF(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "IMDIFF", location, emsg)
+      CALL errstat_alloc(ios, "IMDIFF", location, emsg, sim_time=sim_time)
       ALLOCATE (IMNIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "IMNIT", location, emsg)
+      CALL errstat_alloc(ios, "IMNIT", location, emsg, sim_time=sim_time)
       ALLOCATE (ISIMTF(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "ISIMTF", location, emsg)
+      CALL errstat_alloc(ios, "ISIMTF", location, emsg, sim_time=sim_time)
 
       ALLOCATE (KD1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KD1", location, emsg)
+      CALL errstat_alloc(ios, "KD1", location, emsg, sim_time=sim_time)
       ALLOCATE (KD2(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KD2", location, emsg)
+      CALL errstat_alloc(ios, "KD2", location, emsg, sim_time=sim_time)
       ALLOCATE (KHUM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KHUM", location, emsg)
+      CALL errstat_alloc(ios, "KHUM", location, emsg, sim_time=sim_time)
       ALLOCATE (KLIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KLIT", location, emsg)
+      CALL errstat_alloc(ios, "KLIT", location, emsg, sim_time=sim_time)
       ALLOCATE (KMAN(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KMAN", location, emsg)
+      CALL errstat_alloc(ios, "KMAN", location, emsg, sim_time=sim_time)
       ALLOCATE (KNIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KNIT", location, emsg)
+      CALL errstat_alloc(ios, "KNIT", location, emsg, sim_time=sim_time)
       ALLOCATE (KVOL(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KVOL", location, emsg)
+      CALL errstat_alloc(ios, "KVOL", location, emsg, sim_time=sim_time)
 
       ALLOCATE (MINER(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "MINER", location, emsg)
+      CALL errstat_alloc(ios, "MINER", location, emsg, sim_time=sim_time)
 
       ALLOCATE (NAAMM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NAAMM", location, emsg)
+      CALL errstat_alloc(ios, "NAAMM", location, emsg, sim_time=sim_time)
       ALLOCATE (NAMM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NAMM", location, emsg)
+      CALL errstat_alloc(ios, "NAMM", location, emsg, sim_time=sim_time)
       ALLOCATE (NAMM1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NAMM1", location, emsg)
+      CALL errstat_alloc(ios, "NAMM1", location, emsg, sim_time=sim_time)
       ALLOCATE (NANIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NANIT", location, emsg)
+      CALL errstat_alloc(ios, "NANIT", location, emsg, sim_time=sim_time)
       ALLOCATE (NDNIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NDNIT", location, emsg)
+      CALL errstat_alloc(ios, "NDNIT", location, emsg, sim_time=sim_time)
       ALLOCATE (NDSNT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NDSNT", location, emsg)
+      CALL errstat_alloc(ios, "NDSNT", location, emsg, sim_time=sim_time)
       ALLOCATE (NLIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NLIT", location, emsg)
+      CALL errstat_alloc(ios, "NLIT", location, emsg, sim_time=sim_time)
       ALLOCATE (NLIT1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NLIT1", location, emsg)
+      CALL errstat_alloc(ios, "NLIT1", location, emsg, sim_time=sim_time)
       ALLOCATE (NMAN(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NMAN", location, emsg)
+      CALL errstat_alloc(ios, "NMAN", location, emsg, sim_time=sim_time)
       ALLOCATE (NMAN1(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NMAN1", location, emsg)
+      CALL errstat_alloc(ios, "NMAN1", location, emsg, sim_time=sim_time)
       ALLOCATE (NTRF(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NTRF", location, emsg)
+      CALL errstat_alloc(ios, "NTRF", location, emsg, sim_time=sim_time)
 
       ALLOCATE (PLAMM(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "PLAMM", location, emsg)
+      CALL errstat_alloc(ios, "PLAMM", location, emsg, sim_time=sim_time)
       ALLOCATE (PLNIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "PLNIT", location, emsg)
+      CALL errstat_alloc(ios, "PLNIT", location, emsg, sim_time=sim_time)
       ALLOCATE (PLUP(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "PLUP", location, emsg)
+      CALL errstat_alloc(ios, "PLUP", location, emsg, sim_time=sim_time)
       ALLOCATE (PPHI(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "PPHI", location, emsg)
+      CALL errstat_alloc(ios, "PPHI", location, emsg, sim_time=sim_time)
 
       ALLOCATE (SNIT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "SNIT", location, emsg)
+      CALL errstat_alloc(ios, "SNIT", location, emsg, sim_time=sim_time)
       ALLOCATE (TEMP(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "TEMP", location, emsg)
+      CALL errstat_alloc(ios, "TEMP", location, emsg, sim_time=sim_time)
       ALLOCATE (VOL(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "VOL", location, emsg)
+      CALL errstat_alloc(ios, "VOL", location, emsg, sim_time=sim_time)
 
       ALLOCATE (MN_WORK%IDUM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "IDUM", location, emsg)
+      CALL errstat_alloc(ios, "IDUM", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%DUMMY(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DUMMY", location, emsg)
+      CALL errstat_alloc(ios, "DUMMY", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%LDUM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "LDUM", location, emsg)
+      CALL errstat_alloc(ios, "LDUM", location, emsg, sim_time=sim_time)
 
       ALLOCATE (MN_WORK%CDPTHB(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CDPTHB", location, emsg)
+      CALL errstat_alloc(ios, "CDPTHB", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CLTFCT(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CLTFCT", location, emsg)
+      CALL errstat_alloc(ios, "CLTFCT", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CMNFCT(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CMNFCT", location, emsg)
+      CALL errstat_alloc(ios, "CMNFCT", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CNRAL(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CNRAL", location, emsg)
+      CALL errstat_alloc(ios, "CNRAL", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CNRALT(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CNRALT", location, emsg)
+      CALL errstat_alloc(ios, "CNRALT", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CNRAM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CNRAM", location, emsg)
+      CALL errstat_alloc(ios, "CNRAM", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CNRAMN(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CNRAMN", location, emsg)
+      CALL errstat_alloc(ios, "CNRAMN", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%CTOT(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CTOT", location, emsg)
+      CALL errstat_alloc(ios, "CTOT", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%NAMFCT(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NAMFCT", location, emsg)
+      CALL errstat_alloc(ios, "NAMFCT", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%NDPTHB(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NDPTHB", location, emsg)
+      CALL errstat_alloc(ios, "NDPTHB", location, emsg, sim_time=sim_time)
       ALLOCATE (MN_WORK%NTOT(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NTOT", location, emsg)
+      CALL errstat_alloc(ios, "NTOT", location, emsg, sim_time=sim_time)
 
       MN_ALLOCATED_NEL = NEL
       MN_ALLOCATED_NCETOP = NCETOP
@@ -657,44 +658,44 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "MNmod:MNINITIALISE"
 
       IF (MN_INITIALISED) CALL RAISE_ERROR(ERRLVL_fatal, 3002, MNPR, 0, 0, &
-         'MNINITIALISE was called more than once')
+         'MNINITIALISE was called more than once', sim_time)
 
       CALL MNALLOCATE(NEL, NCETOP)
       TA(1:NV) = 10.0D0
       CALL MNPLANTINITIALISE(MNPL, MNOUTPL, NEL, NLF, NV, NVC, RHOPL, DELONE, DXQQ, DYQQ, PLAI, CLAI)
 
       ALLOCATE (CELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CELEM", location, emsg)
+      CALL errstat_alloc(ios, "CELEM", location, emsg, sim_time=sim_time)
       ALLOCATE (KD1ELM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KD1ELM", location, emsg)
+      CALL errstat_alloc(ios, "KD1ELM", location, emsg, sim_time=sim_time)
       ALLOCATE (KD2ELM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KD2ELM", location, emsg)
+      CALL errstat_alloc(ios, "KD2ELM", location, emsg, sim_time=sim_time)
       ALLOCATE (KHELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KHELEM", location, emsg)
+      CALL errstat_alloc(ios, "KHELEM", location, emsg, sim_time=sim_time)
       ALLOCATE (KLELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KLELEM", location, emsg)
+      CALL errstat_alloc(ios, "KLELEM", location, emsg, sim_time=sim_time)
       ALLOCATE (KMELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KMELEM", location, emsg)
+      CALL errstat_alloc(ios, "KMELEM", location, emsg, sim_time=sim_time)
       ALLOCATE (KNELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KNELEM", location, emsg)
+      CALL errstat_alloc(ios, "KNELEM", location, emsg, sim_time=sim_time)
       ALLOCATE (KVELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KVELEM", location, emsg)
+      CALL errstat_alloc(ios, "KVELEM", location, emsg, sim_time=sim_time)
       ALLOCATE (NAELEM(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NAELEM", location, emsg)
+      CALL errstat_alloc(ios, "NAELEM", location, emsg, sim_time=sim_time)
 
       ALLOCATE (DUMMY2(NLYREE, NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DUMMY2", location, emsg)
+      CALL errstat_alloc(ios, "DUMMY2", location, emsg, sim_time=sim_time)
       ALLOCATE (IDUM1X(NELEE + 3), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "IDUM1X", location, emsg)
+      CALL errstat_alloc(ios, "IDUM1X", location, emsg, sim_time=sim_time)
 
       ALLOCATE (CTOTTP(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "CTOTTP", location, emsg)
+      CALL errstat_alloc(ios, "CTOTTP", location, emsg, sim_time=sim_time)
       ALLOCATE (DAMHLF(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DAMHLF", location, emsg)
+      CALL errstat_alloc(ios, "DAMHLF", location, emsg, sim_time=sim_time)
       ALLOCATE (DCHLF(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DCHLF", location, emsg)
+      CALL errstat_alloc(ios, "DCHLF", location, emsg, sim_time=sim_time)
       ALLOCATE (NAMTOP(NELEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NAMTOP", location, emsg)
+      CALL errstat_alloc(ios, "NAMTOP", location, emsg, sim_time=sim_time)
 
       CALL MNERR0(LLEE, MND, MNFC, MNFN, MNPR, NCETOP, NCON, NCONEE, NEL, NELEE, NLF, NLFEE, NLYREE, NMNEEE, NMNTEE, NS, NSEE, NV, &
          NVEE, NX, NXEE, NY)
@@ -833,7 +834,7 @@ CONTAINS
       !----------------------------------------------------------------------*
 
       IF (.NOT. MN_INITIALISED) CALL RAISE_ERROR(ERRLVL_fatal, 3003, MNPR, 0, 0, &
-         'MNCONT called before MNINITIALISE')
+         'MNCONT called before MNINITIALISE', sim_time)
 
       ! Retained MN behaviour: use a fixed 10 deg C temperature input.
       DO I = 1, NV
@@ -1411,7 +1412,7 @@ CONTAINS
       ! 4. epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(FATAL, 3010, MNPR, 0, 0, 'error(s) detected while checking cm-mn interface variables')
+         CALL RAISE_ERROR(FATAL, 3010, MNPR, 0, 0, 'error(s) detected while checking cm-mn interface variables', sim_time)
       END IF
 
    END SUBROUTINE MNERR0
@@ -1676,7 +1677,7 @@ CONTAINS
       ! 6. epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(FATAL, 3011, MNPR, 0, 0, 'error(s) detected while checking static/initial interface')
+         CALL RAISE_ERROR(FATAL, 3011, MNPR, 0, 0, 'error(s) detected while checking static/initial interface', sim_time)
       END IF
 
    END SUBROUTINE MNERR1
@@ -2040,7 +2041,7 @@ CONTAINS
       ! 7. epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(FATAL, 3012, MNPR, 0, 0, 'error(s) detected whilst checking the static input data')
+         CALL RAISE_ERROR(FATAL, 3012, MNPR, 0, 0, 'error(s) detected whilst checking the static input data', sim_time)
       END IF
 
    END SUBROUTINE MNERR2
@@ -2273,7 +2274,8 @@ CONTAINS
       ! 6. epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(FATAL, 3013, MNPR, 0, 0, 'error(s) detected whilst checking the time dependent' // ' variables from cm -mn interface')
+         CALL RAISE_ERROR(FATAL, 3013, MNPR, 0, 0, 'error(s) detected whilst checking the time dependent' // ' variables from cm -mn interface', &
+            sim_time)
       END IF
 
    END SUBROUTINE MNERR3
@@ -2381,7 +2383,8 @@ CONTAINS
       ! 3. epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(FATAL, 3014, MNPR, 0, 0, 'error(s) detected whilst checking the time dependent'//' fertilizer input variables')
+         CALL RAISE_ERROR(FATAL, 3014, MNPR, 0, 0, 'error(s) detected whilst checking the time dependent'//' fertilizer input variables', &
+            sim_time)
       END IF
 
    END SUBROUTINE MNERR4
@@ -3161,7 +3164,7 @@ CONTAINS
             ! * failed to converge
             IF (ntime > niters) THEN
                WRITE (msg, 9000) wer1sq, wer2sq
-               CALL RAISE_ERROR(warn, 3016, mnpr, 0, 0, msg)
+               CALL RAISE_ERROR(warn, 3016, mnpr, 0, 0, msg, sim_time)
             END IF
 
          END DO layer_loop
@@ -3307,7 +3310,7 @@ CONTAINS
             ! * failed to converge
             IF (ntime > niters) THEN
                WRITE (msg, 9000) wer1sq
-               CALL RAISE_ERROR(warn, 3017, mnpr, 0, 0, msg)
+               CALL RAISE_ERROR(warn, 3017, mnpr, 0, 0, msg, sim_time)
             END IF
 
          END DO layer_loop
@@ -3394,7 +3397,7 @@ CONTAINS
       !-------------------------------------------------------------------*
 
       IF (.NOT. MN_INITIALISED) CALL RAISE_ERROR(ERRLVL_fatal, 3003, MNPR, 0, 0, &
-         'MNMAIN called before MNINITIALISE')
+         'MNMAIN called before MNINITIALISE', sim_time)
 
       ! * checks time varying input variables from cm - mn interface
       CALL MNERR3(LLEE, MNPR, NCETOP, NEL, NELEE, NLF, NCOLMB, DTUZ, UZNOW, CCCC, PNETTO, SSSS, VSTHE, VSTHEO, MN_WORK%LDUM, LDUM2)
@@ -3595,7 +3598,7 @@ CONTAINS
             ! * failed to converge
             IF (ntime > niters) THEN
                WRITE (msg, 9000) wer1sq, wer2sq
-               CALL RAISE_ERROR(warn, 3015, mnpr, 0, 0, msg)
+               CALL RAISE_ERROR(warn, 3015, mnpr, 0, 0, msg, sim_time)
             END IF
 
          END DO layer_loop
@@ -3909,37 +3912,37 @@ CONTAINS
       IF (PASS == 1) THEN
 
          ALLOCATE (ADAMMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADAMMT", location, emsg)
+         CALL errstat_alloc(ios, "ADAMMT", location, emsg, sim_time=sim_time)
          ALLOCATE (ADDCT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADDCT", location, emsg)
+         CALL errstat_alloc(ios, "ADDCT", location, emsg, sim_time=sim_time)
          ALLOCATE (ADNITT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADNITT", location, emsg)
+         CALL errstat_alloc(ios, "ADNITT", location, emsg, sim_time=sim_time)
          ALLOCATE (ADORNT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "ADORNT", location, emsg)
+         CALL errstat_alloc(ios, "ADORNT", location, emsg, sim_time=sim_time)
          ALLOCATE (CDOTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "CDOTOT", location, emsg)
+         CALL errstat_alloc(ios, "CDOTOT", location, emsg, sim_time=sim_time)
          ALLOCATE (DETOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DETOT", location, emsg)
+         CALL errstat_alloc(ios, "DETOT", location, emsg, sim_time=sim_time)
 
          ALLOCATE (GAMTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "GAMTOT", location, emsg)
+         CALL errstat_alloc(ios, "GAMTOT", location, emsg, sim_time=sim_time)
          ALLOCATE (IMAMMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IMAMMT", location, emsg)
+         CALL errstat_alloc(ios, "IMAMMT", location, emsg, sim_time=sim_time)
          ALLOCATE (IMNITT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IMNITT", location, emsg)
+         CALL errstat_alloc(ios, "IMNITT", location, emsg, sim_time=sim_time)
          ALLOCATE (MINTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "MINTOT", location, emsg)
+         CALL errstat_alloc(ios, "MINTOT", location, emsg, sim_time=sim_time)
          ALLOCATE (NTRTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "NTRTOT", location, emsg)
+         CALL errstat_alloc(ios, "NTRTOT", location, emsg, sim_time=sim_time)
          ALLOCATE (PLAMMT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "PLAMMT", location, emsg)
+         CALL errstat_alloc(ios, "PLAMMT", location, emsg, sim_time=sim_time)
 
          ALLOCATE (PLNITT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "PLNITT", location, emsg)
+         CALL errstat_alloc(ios, "PLNITT", location, emsg, sim_time=sim_time)
          ALLOCATE (STOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "STOT", location, emsg)
+         CALL errstat_alloc(ios, "STOT", location, emsg, sim_time=sim_time)
          ALLOCATE (VOLTOT(NEL, NCETOP), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "VOLTOT", location, emsg)
+         CALL errstat_alloc(ios, "VOLTOT", location, emsg, sim_time=sim_time)
 
          TOTC = 0.0D0
          TOTN = 0.0D0
@@ -3989,7 +3992,7 @@ CONTAINS
          ios = 0
          IF (ios == 0) WRITE (MNOUT2, '(/A30,G16.8)', IOSTAT=ios, IOMSG=emsg) 'initial nitrogen (kg n m-2) = ', TOTN/TAREA
          IF (ios == 0) WRITE (MNOUT1, '(/A28,G16.8)', IOSTAT=ios, IOMSG=emsg) 'initial carbon (kg c m-2) = ', TOTC/TAREA
-         CALL errstat_write(ios, location//' (initial carbon/nitrogen budget)', emsg)
+         CALL errstat_write(ios, location//' (initial carbon/nitrogen budget)', emsg, sim_time=sim_time)
       END IF
 
       ! Main simulation timestep updates
@@ -4069,7 +4072,7 @@ CONTAINS
          IF (ios == 0) WRITE (MNOUT1, '(A26,G16.8)', IOSTAT=ios, IOMSG=emsg) 'total carbon (kg c m-2) = ', TOTC/TAREA
          IF (ios == 0) WRITE (MNOUT1, '(A32,G16.8)', IOSTAT=ios, IOMSG=emsg) 'total carbon added (kg c m-2) = ', TOTADC/TAREA
          IF (ios == 0) WRITE (MNOUT1, '(A28,G16.8)', IOSTAT=ios, IOMSG=emsg) 'total co2 lost (kg c m-2) = ', TOTCO2/TAREA
-         CALL errstat_write(ios, location//' (periodic carbon/nitrogen budget)', emsg)
+         CALL errstat_write(ios, location//' (periodic carbon/nitrogen budget)', emsg, sim_time=sim_time)
       END IF
 
    END SUBROUTINE MNOUT
@@ -4183,14 +4186,14 @@ CONTAINS
       CALL ALRED2(0, MNPL, MNOUTPL, 'mnptin')
       CALL ALREDC(0, MNPL, MNOUTPL, ':MNP1', 1, 1, CDUM)
       WRITE (MNOUTPL, '(/1x,A/)', IOSTAT=ios, IOMSG=emsg) CDUM
-      CALL errstat_write(ios, "MNmod:MNPLANTINITIALISE", emsg)
+      CALL errstat_write(ios, "MNmod:MNPLANTINITIALISE", emsg, sim_time=sim_time)
 
       DO I = 1, NV
          CALL ALREDI(0, MNPL, MNOUTPL, ':MNP10', 1, 1, IDUM)
          IF (IDUM(1) > MN_PLANT_NVALEE) THEN
             WRITE (message, '(3(A,I0),A)') 'Nitrate canopy table (MNP11) of vegetation type ', I, ' has ', IDUM(1), &
                ' rows (MNP10); the limit is ', MN_PLANT_NVALEE, '.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message), sim_time)
          END IF
          MN_PLANT_STATE%NVALUE(I) = IDUM(1)
          NDATA = IDUM(1)*2
@@ -4203,10 +4206,10 @@ CONTAINS
       END DO
 
       CLOSE (MNPL, IOSTAT=ios, IOMSG=emsg)
-      CALL errstat_fileclose(ios, fid=MNPL, iomsg=emsg)
+      CALL errstat_fileclose(ios, fid=MNPL, iomsg=emsg, sim_time=sim_time)
 
       CLOSE (MNOUTPL, IOSTAT=ios, IOMSG=emsg)
-      CALL errstat_fileclose(ios, fid=MNOUTPL, iomsg=emsg)
+      CALL errstat_fileclose(ios, fid=MNOUTPL, iomsg=emsg, sim_time=sim_time)
 
       DO NELM = NLF + 1, NEL
          DO I = 1, NPLTEE
@@ -4521,7 +4524,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN15a', 1, 1, IDUM)
       NMN15E = IDUM(1)
       IF ((NMN15E > NMNEEE) .OR. (NMN15E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn15 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn15 in mn data file', sim_time)
       END IF
 
       ! * read the catagory type for each element into the element number
@@ -4532,7 +4535,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN16a', 1, 1, NMNT)
          NMN15T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn16a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn16a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4548,7 +4551,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN17a', 1, 1, IDUM)
       NMN17E = IDUM(1)
       IF ((NMN17E > NMNEEE) .OR. (NMN17E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn17 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn17 in mn data file', sim_time)
       END IF
 
       CALL ALALLI(NMN17E, MND, MNPR, ':MN17b', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, KLELEM, IDUM)
@@ -4557,7 +4560,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN18a', 1, 1, NMNT)
          NMN17T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn18a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn18a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4573,7 +4576,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN19a', 1, 1, IDUM)
       NMN19E = IDUM(1)
       IF ((NMN19E > NMNEEE) .OR. (NMN19E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn19 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn19 in mn data file', sim_time)
       END IF
 
       CALL ALALLI(NMN19E, MND, MNPR, ':MN19b', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, KMELEM, IDUM)
@@ -4582,7 +4585,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN20a', 1, 1, NMNT)
          NMN19T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn20a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn20a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4598,7 +4601,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN21a', 1, 1, IDUM)
       NMN21E = IDUM(1)
       IF ((NMN21E > NMNEEE) .OR. (NMN21E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn21 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn21 in mn data file', sim_time)
       END IF
 
       CALL ALALLI(NMN21E, MND, MNPR, ':MN21b', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, KNELEM, IDUM)
@@ -4607,7 +4610,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN22a', 1, 1, NMNT)
          NMN21T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn22a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn22a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4623,7 +4626,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN23a', 1, 1, IDUM)
       NMN23E = IDUM(1)
       IF ((NMN23E > NMNEEE) .OR. (NMN23E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn23 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn23 in mn data file', sim_time)
       END IF
 
       CALL ALALLI(NMN23E, MND, MNPR, ':MN23b', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, KVELEM, IDUM)
@@ -4632,7 +4635,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN24a', 1, 1, NMNT)
          NMN23T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn24a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn24a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4648,7 +4651,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN25a', 1, 1, IDUM)
       NMN25E = IDUM(1)
       IF ((NMN25E > NMNEEE) .OR. (NMN25E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn25 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn25 in mn data file', sim_time)
       END IF
 
       CALL ALALLI(NMN25E, MND, MNPR, ':MN25b', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, KD1ELM, IDUM)
@@ -4657,7 +4660,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN26a', 1, 1, NMNT)
          NMN25T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn26a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn26a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4673,7 +4676,7 @@ CONTAINS
       CALL ALREDI(0, MND, MNPR, ':MN27a', 1, 1, IDUM)
       NMN27E = IDUM(1)
       IF ((NMN27E > NMNEEE) .OR. (NMN27E <= 0)) THEN
-         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn27 in mn data file')
+         CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn27 in mn data file', sim_time)
       END IF
 
       CALL ALALLI(NMN27E, MND, MNPR, ':MN27b', NEL, NLF, NX, NY, NELEE, NLFEE, NXEE, ICMXY, ICMBK, ICMREF, BEXBK, LINKNS, KD2ELM, IDUM)
@@ -4682,7 +4685,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN28a', 1, 1, NMNT)
          NMN27T(NC) = NMNT(1)
          IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn28a in mn data file')
+            CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn28a in mn data file', sim_time)
          END IF
 
          NDATA = NMNT(1)*2
@@ -4730,7 +4733,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN43a', 1, 1, IDUM)
          NMN43E = IDUM(1)
          IF ((NMN43E > NMNEEE) .OR. (NMN43E <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn43 in mn data file')
+            CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn43 in mn data file', sim_time)
          END IF
 
          ! * read the catagory type for each element into the element number
@@ -4741,7 +4744,7 @@ CONTAINS
             CALL ALREDI(0, MND, MNPR, ':MN44a', 1, 1, NMNT)
             NMN43T(NC) = NMNT(1)
             IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-               CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn44a in mn data file')
+               CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn44a in mn data file', sim_time)
             END IF
 
             NDATA = NMNT(1)*2
@@ -4776,7 +4779,7 @@ CONTAINS
          CALL ALREDI(0, MND, MNPR, ':MN53a', 1, 1, IDUM)
          NMN53E = IDUM(1)
          IF ((NMN53E > NMNEEE) .OR. (NMN53E <= 0)) THEN
-            CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn53 in mn data file')
+            CALL RAISE_ERROR(FATAL, 3090, MNPR, 0, 0, 'error in ncat in :mn53 in mn data file', sim_time)
          END IF
 
          ! * read the catagory type for each element into the element number
@@ -4787,7 +4790,7 @@ CONTAINS
             CALL ALREDI(0, MND, MNPR, ':MN54a', 1, 1, NMNT)
             NMN53T(NC) = NMNT(1)
             IF ((NMNT(1) > NMNTEE) .OR. (NMNT(1) <= 0)) THEN
-               CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn54a in mn data file')
+               CALL RAISE_ERROR(FATAL, 3091, MNPR, 0, 0, 'error in nmnt in :mn54a in mn data file', sim_time)
             END IF
 
             NDATA = NMNT(1)*2

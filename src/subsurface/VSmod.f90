@@ -1174,9 +1174,10 @@ CONTAINS
       IF (NIT > NITMAX .AND. ELEVEL > 0) THEN
          errorcount = errorcount + 1
          IF (errorcount < errcntallowed) THEN
-            CALL RAISE_ERROR(ELEVEL, 1036, FID_logfile, IEL, 0, 'Maximum iterations in VSS column solver')
+            CALL RAISE_ERROR(ELEVEL, 1036, FID_logfile, IEL, 0, 'Maximum iterations in VSS column solver', UZNOW)
          ELSE IF (errorcount == errcntallowed) THEN
-            CALL RAISE_ERROR (ELEVEL, 1036, FID_logfile, IEL, 0, '**** Last printout of the error message - maximum iterations error in VSS column solver *****')
+            CALL RAISE_ERROR (ELEVEL, 1036, FID_logfile, IEL, 0, '**** Last printout of the error message - maximum iterations error in VSS column solver *****', &
+               UZNOW)
          END IF
       END IF
 
@@ -1337,7 +1338,7 @@ CONTAINS
 
          ! Safe inline error trap replaces GOTO 8048
          IF (NRENUM > NELEE) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1048, FID_logfile, 0, 0, 'Attempts to renumber cells have failed.')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1048, FID_logfile, 0, 0, 'Attempts to renumber cells have failed.', UZNOW)
             RETURN
          END IF
 
@@ -1637,11 +1638,11 @@ CONTAINS
                   ! Checking conditions and splitting cells
                   IF (NITOT == 0 .AND. NJTOT > 0) THEN
                      WRITE (MSG, 9200) JFA, JLYR
-                     IF (NRENUM == 1) CALL RAISE_ERROR(ERRLVL_warn, 1053, FID_logfile, JEL, 0, MSG)
+                     IF (NRENUM == 1) CALL RAISE_ERROR(ERRLVL_warn, 1053, FID_logfile, JEL, 0, MSG, UZNOW)
 
                   ELSE IF (NJTOT == 0 .AND. NITOT > 0) THEN
                      WRITE (MSG, 9200) IFA, ILYR
-                     IF (NRENUM == 1) CALL RAISE_ERROR(ERRLVL_warn, 1053, FID_logfile, IEL, 0, MSG)
+                     IF (NRENUM == 1) CALL RAISE_ERROR(ERRLVL_warn, 1053, FID_logfile, IEL, 0, MSG, UZNOW)
 
                   ELSE IF (NJTOT < NJMIN) THEN
                      BRENUM = .TRUE.
@@ -1650,7 +1651,7 @@ CONTAINS
                         IF (JVSALN(JEL, JL, JFA) /= 0) THEN
                            IF (BWARN) THEN
                               WRITE (MSG, 9300) JFA, JL
-                              CALL RAISE_ERROR(ERRLVL_warn, 1037, FID_logfile, JEL, 0, MSG)
+                              CALL RAISE_ERROR(ERRLVL_warn, 1037, FID_logfile, JEL, 0, MSG, UZNOW)
                            END IF
                            NCELL = FNCELL(JL, JEL, JTOP)
                            NDUM = NCELL*NJMIN + NEXTRA + NJTOT/2
@@ -1666,7 +1667,7 @@ CONTAINS
                         IF (JVSALN(IEL, IL, IFA) /= 0) THEN
                            IF (BWARN) THEN
                               WRITE (MSG, 9300) IFA, IL
-                              CALL RAISE_ERROR(ERRLVL_warn, 1037, FID_logfile, IEL, 0, MSG)
+                              CALL RAISE_ERROR(ERRLVL_warn, 1037, FID_logfile, IEL, 0, MSG, UZNOW)
                            END IF
                            NCELL = FNCELL(IL, IEL, ITOP)
                            NDUM = NCELL*NIMIN + NEXTRA + NITOT/2
@@ -1996,7 +1997,7 @@ CONTAINS
                ! * note: MSG for ILYR>0.and.JRANGE=0 is lost
                ! * if also JLYR>0.and.IRANGE=0
                IF (MSG /= ' ') THEN
-                  CALL RAISE_ERROR(ERRLVL_error, 1038, FID_logfile, KEL, 0, MSG)
+                  CALL RAISE_ERROR(ERRLVL_error, 1038, FID_logfile, KEL, 0, MSG, UZNOW)
                   NVSERR = NVSERR + 1
                END IF
             END DO aqcon_loop
@@ -2332,7 +2333,8 @@ CONTAINS
 
       IF (IS_ERROR) THEN
          DRY = NINT(MAX(ZERO, MIN(PDUM, ONE)))
-         CALL RAISE_ERROR(ERRLVL_fatal, 1034 + DRY, FID_logfile, IEL, ICL, 'soil property interpolation out of range '//WETDRY(DRY))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1034 + DRY, FID_logfile, IEL, ICL, 'soil property interpolation out of range '//WETDRY(DRY), &
+            UZNOW)
       END IF
 
    END SUBROUTINE VSFUNC
@@ -2544,7 +2546,7 @@ CONTAINS
             IF (IELIN /= IEL) THEN
                NVSERR = NVSERR + 1
                WRITE (MSG, 9040) IEL
-               CALL RAISE_ERROR(ERRLVL_error, 1041, FID_logfile, 0, 0, MSG)
+               CALL RAISE_ERROR(ERRLVL_error, 1041, FID_logfile, 0, 0, MSG, UZNOW)
                CALL ABORT_VSIN()
                RETURN
             END IF
@@ -2612,7 +2614,7 @@ CONTAINS
       !> from [[vsin]].
       SUBROUTINE ABORT_VSIN()
          WRITE (MSG, 9030) NVSERR
-         CALL RAISE_ERROR(ERRLVL_fatal, 1040, FID_logfile, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_fatal, 1040, FID_logfile, 0, 0, MSG, UZNOW)
 
          ! Format statement scoped correctly to the internal subroutine
 9030     FORMAT(I4, ' Errors have occurred in VSS data reading ', 'or initialisation.')
@@ -3206,7 +3208,7 @@ CONTAINS
          CALL FINPUT(WLD, TIH, UZNOW, UZNEXT, run_end, WLLAST, WLTIME, RWELIN, NVSWL, WLNOW)
 
          IF (EQMARKER(WLTIME)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1042, FID_logfile, 0, 0, 'End of well abstraction file (WLD)')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1042, FID_logfile, 0, 0, 'End of well abstraction file (WLD)', UZNOW)
          END IF
       END IF
 
@@ -3215,7 +3217,7 @@ CONTAINS
          CALL FINPUT(LFB, TIH, UZNOW, UZNEXT, run_end, RLFLST, RLFTIM, RLFPRV, NVSLFT, RLFDUM)
 
          IF (EQMARKER(RLFTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1043, FID_logfile, 0, 0, 'End of lateral flow boundary condition file (LFB)')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1043, FID_logfile, 0, 0, 'End of lateral flow boundary condition file (LFB)', UZNOW)
          END IF
 
          III = 1
@@ -3236,7 +3238,7 @@ CONTAINS
                      RLHNXT, NVSLHT, RLHDUM)
 
          IF (EQMARKER(RLHTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1044, FID_logfile, 0, 0, 'End of lateral head boundary condition file (LHB)')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1044, FID_logfile, 0, 0, 'End of lateral head boundary condition file (LHB)', UZNOW)
          END IF
 
          III = 1
@@ -3257,7 +3259,8 @@ CONTAINS
                      RLGNXT, NVSLGT, RLGDUM)
 
          IF (EQMARKER(RLGTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1052, FID_logfile, 0, 0, 'End of lateral head gradient boundary condition file (LGB)')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1052, FID_logfile, 0, 0, 'End of lateral head gradient boundary condition file (LGB)', &
+               UZNOW)
          END IF
 
          III = 1
@@ -3278,7 +3281,8 @@ CONTAINS
                      NVSBF, RBFNOW)
 
          IF (EQMARKER(RBFTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1045, FID_logfile, 0, 0, 'End of column base flow boundary condition file (BFB)')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1045, FID_logfile, 0, 0, 'End of column base flow boundary condition file (BFB)', &
+               UZNOW)
          END IF
       END IF
 
@@ -3288,7 +3292,8 @@ CONTAINS
                      RBHNXT, NVSBH, RBHNOW)
 
          IF (EQMARKER(RBHTIM)) THEN
-            CALL RAISE_ERROR(ERRLVL_fatal, 1046, FID_logfile, 0, 0, 'End of column base head boundary condition file (BHB)')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1046, FID_logfile, 0, 0, 'End of column base head boundary condition file (BHB)', &
+               UZNOW)
          END IF
       END IF
 
@@ -3473,7 +3478,7 @@ CONTAINS
             CALL errstat_read(ios, location, emsg)
             IF (IS /= ISDUM1) THEN
                WRITE (MSG, 9030) IS
-               CALL RAISE_ERROR(ERRLVL_fatal, 1051, FID_logfile, 0, 0, MSG)
+               CALL RAISE_ERROR(ERRLVL_fatal, 1051, FID_logfile, 0, 0, MSG, UZNOW)
             END IF
 
             WRITE (MSG, '(A,I0)') 'Number of rows (VS05, IVSNTB) of the soil curve of soil type ', IS
@@ -3690,7 +3695,7 @@ CONTAINS
       ! check no. of category elements consistent with no. of individual elements
       IF (NCOUNT /= NELEM) THEN
          WRITE (MSG, 9000) NCOUNT
-         CALL RAISE_ERROR(ERRLVL_fatal, 1032, FID_logfile, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_fatal, 1032, FID_logfile, 0, 0, MSG, UZNOW)
       END IF
 
       ! --- element data
@@ -3784,7 +3789,7 @@ CONTAINS
          IF (.NOT. BEXBK .AND. ICMREF(IEL, 1) /= 0) CYCLE check_done_loop
          IF (.NOT. BDONE_VSREAD(IEL)) THEN
             WRITE (MSG, 9020) IEL
-            CALL RAISE_ERROR(ERRLVL_error, 1033, FID_logfile, 0, 0, MSG)
+            CALL RAISE_ERROR(ERRLVL_error, 1033, FID_logfile, 0, 0, MSG, UZNOW)
          END IF
       END DO check_done_loop
 
@@ -4057,7 +4062,7 @@ CONTAINS
       iel = 0
       IF (PRESENT(element)) iel = element
       WRITE (message, '(2(A,I0),A)') input_name//': ', n, ', but the limit is ', limit, '.'
-      CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, iel, 0, TRIM(message))
+      CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, iel, 0, TRIM(message), UZNOW)
 
    END SUBROUTINE check_array_size
 
@@ -4616,9 +4621,10 @@ CONTAINS
       IF (.NOT. g670) THEN
          errorcount2 = errorcount2 + 1
          IF (errorcount2 < errcntallowed) THEN
-            CALL RAISE_ERROR(ERRLVL_error, 1039, FID_logfile, 0, 0, 'Maximum iterations in VSS global solver')
+            CALL RAISE_ERROR(ERRLVL_error, 1039, FID_logfile, 0, 0, 'Maximum iterations in VSS global solver', UZNOW)
          ELSE IF (errorcount2 == errcntallowed) THEN
-            CALL RAISE_ERROR (ERRLVL_error, 1039, FID_logfile, 0, 0, '**** Last printout of the error message - maximum iterations in VSS global solver *****')
+            CALL RAISE_ERROR (ERRLVL_error, 1039, FID_logfile, 0, 0, '**** Last printout of the error message - maximum iterations in VSS global solver *****', &
+               UZNOW)
          END IF
       END IF
 
@@ -4833,7 +4839,7 @@ CONTAINS
                      WRITE (message, '(A,I0,2(A,F0.3),A)') 'The curve (VS05a) of soil type ', IS, ' ends at psi = ', &
                         TBPSI(IVSNTB(IS), IS), ' m, but values are needed down to ', &
                         -(10.0D0**(-two + 6.0D0*DBLE(NVSSOL - 6)/RVSSOL)), ' m.'
-                     CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+                     CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
                   END IF
                   NTBPOS(IS) = NTBPOS(IS) + 1
                END DO

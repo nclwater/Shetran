@@ -107,6 +107,7 @@ MODULE visualisation_interface_right
       SEND_P
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc
 
    IMPLICIT NONE
@@ -215,7 +216,7 @@ CONTAINS
                oty(i)%units, oty(i)%title, GRID_NX(), GRID_NY(), oty(i)%extra_dimensions, oty(i)%varies_with_elevation)
          END DO
          DEALLOCATE (oty, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "oty", location, emsg)
+         CALL errstat_dealloc(ios, "oty", location, emsg, sim_time=UZNOW)
          oty => GET_OUTPUT_TYPE('dynamic')
          DO k = 1, 2
             DO i = LBOUND(oty, DIM=1), UBOUND(oty, DIM=1)
@@ -226,7 +227,7 @@ CONTAINS
             END DO
          END DO
          DEALLOCATE (oty, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "oty", location, emsg)
+         CALL errstat_dealloc(ios, "oty", location, emsg, sim_time=UZNOW)
       END IF
 
       MM: DO mn = 1, G_I(0, 'no_items')
@@ -742,7 +743,7 @@ CONTAINS
        CASE (2)
          total_no_elements = NO_EL()
          ALLOCATE (iel(total_no_elements), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "iel", location, emsg)
+         CALL errstat_alloc(ios, "iel", location, emsg, sim_time=UZNOW)
          iel = (/(i, i=1, total_no_elements)/)
          nx = GRID_NX()
          ny = GRID_NY()
@@ -760,14 +761,14 @@ CONTAINS
          CALL SEND_P('is_bank', L1=IS_BANK(iel), da=total_no_elements, db=0)
          CALL SEND_P('is_link', L1=IS_LINK(iel), da=total_no_elements, db=0)
          ALLOCATE (dum(nx, ny), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "dum", location, emsg)
+         CALL errstat_alloc(ios, "dum", location, emsg, sim_time=UZNOW)
          DO i = 1, nx; dum(i, :) = SU_NUMBER(i, (/(j, j=1, ny)/))
          END DO
          CALL SEND_P('su', d2=dum, da=nx, db=ny)
          DEALLOCATE (dum, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "dum", location, emsg)
+         CALL errstat_dealloc(ios, "dum", location, emsg, sim_time=UZNOW)
          ALLOCATE (dum(total_no_elements, 4), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "dum", location, emsg)
+         CALL errstat_alloc(ios, "dum", location, emsg, sim_time=UZNOW)
          DO j = 1, 4
             WHERE (IS_SQUARE(iel)); dum(:, j) = BANK_NO(iel, j); ELSEWHERE; dum(:, j) = 0; END WHERE
          END DO
@@ -777,7 +778,7 @@ CONTAINS
          END DO
          CALL SEND_P('river_no', d2=dum, da=total_no_elements, db=4)
          DEALLOCATE (dum, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "dum", location, emsg)
+         CALL errstat_dealloc(ios, "dum", location, emsg, sim_time=UZNOW)
       END SELECT
    END SUBROUTINE send_pass
 

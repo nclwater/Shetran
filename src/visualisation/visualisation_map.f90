@@ -85,6 +85,7 @@ MODULE visualisation_map
    USE VISUALISATION_METADATA, ONLY: G_L => GET_METADATA_L
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc
 
    IMPLICIT NONE
@@ -149,7 +150,7 @@ CONTAINS
       maxr = MAXVAL(rreal, MASK=(rreal /= river .AND. rreal /= background))
 
       ALLOCATE (r(mag*sz(1), mag*sz(2)), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       DO j = 1, mag*sz(2)
          DO i = 1, mag*sz(1)
             IF (rreal(i, j) == river) THEN
@@ -163,7 +164,7 @@ CONTAINS
       END DO
 
       DEALLOCATE (rreal, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "rreal", location, emsg)
+      CALL errstat_dealloc(ios, "rreal", location, emsg, sim_time=UZNOW)
    END FUNCTION get_real_image_index
 
 !> @brief Expands a real compound field into fixed-size raster blocks.
@@ -212,7 +213,7 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "VISUALISATION_MAP:get_magnified_real"
 
       ALLOCATE (r(mag*sz(1), mag*sz(2)), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
 
       ilow = 1
       ihigh = sz(1)
@@ -328,12 +329,12 @@ CONTAINS
 
       su = GET_MAGNIFIED_SU_ARR(sz, mag, mn)
       ALLOCATE (r(mag*sz(1), mag*sz(2)), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       DO i = 1, mag*sz(1)
          r(i, :) = IS_LINK(su(i, :))
       END DO
       DEALLOCATE (su, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "su", location, emsg)
+      CALL errstat_dealloc(ios, "su", location, emsg, sim_time=UZNOW)
    END FUNCTION get_is_link_magnified
 
 !> @brief Expands selected element numbers and topology into a raster grid.
@@ -381,7 +382,7 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "VISUALISATION_MAP:get_magnified_su_arr"
 
       ALLOCATE (r(mag*sz(1), mag*sz(2)), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       ilow = 1
       ihigh = sz(1)
       jlow = 1

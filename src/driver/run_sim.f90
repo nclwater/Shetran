@@ -323,7 +323,7 @@ CONTAINS
          END IF
          IF (BCM) THEN
             IF (BEXSY .AND. (.NOT. BSY)) CALL RAISE_ERROR(ERRLVL_fatal, 1041, CMP, 0, 0, &
-               'Start-time for sediment is later than for contaminants')
+               'Start-time for sediment is later than for contaminants', UZNOW)
             IF (CMFRST) THEN
                CALL INCM(BEXSY)
                CMFRST = .FALSE.
@@ -382,14 +382,14 @@ CONTAINS
                   total_no_elements), "SMELT= ", ((SMELT(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, &
                   total_no_elements), "TMELT= ", ((TMelt(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, &
                   total_no_elements), "vspsi= ", ((VSPSI(j, iel), j=1, top_cell_no), IEL=1, total_no_elements)
-               CALL errstat_write(ios, 'run_sim:SIMULATION (hotstart state dump)', emsg)
+               CALL errstat_write(ios, 'run_sim:SIMULATION (hotstart state dump)', emsg, sim_time=UZNOW)
                HOTIME = HOTIME + BHOTST
             END IF
          END IF
          ! time-couter file
          IF (BTIME) THEN
             REWIND (TIM, IOSTAT=ios, IOMSG=emsg)
-            CALL errstat_rewind(ios, fid=TIM, iomsg=emsg)
+            CALL errstat_rewind(ios, fid=TIM, iomsg=emsg, sim_time=UZNOW)
             WRITE (TIM, 9800) UZNOW, NSTEP
          END IF
          CALL RECORD_VISUALISATION_DATA(REAL(uznow, KIND=4))  !VISVISVIS

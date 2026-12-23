@@ -458,7 +458,7 @@ CONTAINS
          !---------PE MUST BE CALCULATED USING PENMAN EQUATION
          IF (RA(N) <= ZERO) THEN
             WRITE (msg, '(A,I0,A,I0,A,ES24.16E3)') 'invalid aerodynamic resistance in ET: IEL=', IEL, ' N=', N, ' RA=', RA(N)
-            CALL RAISE_ERROR(ERRLVL_fatal, 4998, FID_logfile, IEL, 0, msg)
+            CALL RAISE_ERROR(ERRLVL_fatal, 4998, FID_logfile, IEL, 0, msg, UZNOW)
          END IF
          TOP = MAX(ZERO, RN(MS)*DEL(MS) + RHO*CP*VPD(MS)/RA(N))
          !         TOP = TOP * 1D3 / densityOfWater   is implied!
@@ -572,7 +572,7 @@ CONTAINS
          K = top_cell_no
          WRITE (msg, '(A)') 'root zone extends below aquifer bed. Values below aquifer bed are ignored'
          IF (first) THEN
-            CALL RAISE_ERROR(ERRLVL_warn, 4999, FID_logfile, 0, 0, msg)
+            CALL RAISE_ERROR(ERRLVL_warn, 4999, FID_logfile, 0, 0, msg, UZNOW)
             first = .FALSE.
          END IF
       END IF
@@ -721,7 +721,7 @@ CONTAINS
       CALL ALCHK(ERR, 1062, PRI, 1, NV, IUNDEF, IUNDEF, 'RDL(veg)', &
                  'EQ', ZERO1, ZERO, RDL, NERR, LDUM1)
 
-      IF (NERR .GT. 0) CALL RAISE_ERROR(ERRLVL_fatal, 1000, PRI, 0, 0, 'Error(s) detected while checking ET input data')
+      IF (NERR .GT. 0) CALL RAISE_ERROR(ERRLVL_fatal, 1000, PRI, 0, 0, 'Error(s) detected while checking ET input data', UZNOW)
    END SUBROUTINE ETCHK2
 
 !> @brief Coordinates snow/ET processing and exports fluxes for one element.

@@ -52,6 +52,7 @@ MODULE CMmod
       nlf => total_no_links, area => cellarea, NEL => total_no_elements, &
       ZERO, ONE, TWO, HALF, DYQQ, DXQQ, ZGRUND
 
+   USE SGLOBAL, ONLY: sim_time => UZNOW
    USE mod_error, ONLY: RAISE_ERROR
    USE tolerance_testing, ONLY: notzero, iszero, gtzero, ltzero, gezero, idimje
 
@@ -261,7 +262,7 @@ CONTAINS
          NREQ = 2*NCLBND
          IF (NREQ > NELEE) THEN
             WRITE (MSG, 9809) NELEE, NREQ, 'non-default columns', 'CM9: NCLBND ', NCLBND
-            CALL RAISE_ERROR(FATAL, 3001, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3001, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL ALREDI(0, CMD, CPR, ':CM11', 2, NCLBND, IDUM)
       END IF
@@ -282,7 +283,7 @@ CONTAINS
          IEL = IDUM(INDX)
          IF (IEL <= NLF .OR. IEL > NEL) THEN
             WRITE (MSG, 9811) IEL, 'CM11', 'column element'
-            CALL RAISE_ERROR(FATAL, 3002, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3002, CPR, 0, 0, MSG, sim_time)
          END IF
          NCOLMB(IEL) = IDUM(INDX + 1)
          INDX = INDX + 2
@@ -328,7 +329,7 @@ CONTAINS
       !
       IF (NCONCM < 1 .OR. NCONCM > NMAX(1)) THEN
          WRITE (MSG, 9819) 'contaminants', 'CM19: NCONCM', NCONCM, NMAX(1)
-         CALL RAISE_ERROR(FATAL, 3003, CPR, 0, 0, MSG)
+         CALL RAISE_ERROR(FATAL, 3003, CPR, 0, 0, MSG, sim_time)
       END IF
 
       DO I = 1, NCONCM
@@ -353,7 +354,7 @@ CONTAINS
 
             IF ((NUM_CATEGORIES_TYPES(I) > MAX_NUM_CATEGORY_TYPES) .OR. &
                 (NUM_CATEGORIES_TYPES(I) <= 0)) THEN
-               CALL RAISE_ERROR(FATAL, 2101, CPR, 0, 0, 'Error in NUM_CATEGORIES_TYPES in :CM26 in CM data file')
+               CALL RAISE_ERROR(FATAL, 2101, CPR, 0, 0, 'Error in NUM_CATEGORIES_TYPES in :CM26 in CM data file', sim_time)
             END IF
 
             ! * Read the category type for each element into the element number
@@ -368,7 +369,7 @@ CONTAINS
 
                NTAB(NC, I) = NTBL
                IF ((NTBL > MAX_NUM_DATA_PAIRS) .OR. (NTBL <= 0)) THEN
-                  CALL RAISE_ERROR(FATAL, 2102, CPR, 0, 0, 'Error in NTBL in :CM26a in CM data file')
+                  CALL RAISE_ERROR(FATAL, 2102, CPR, 0, 0, 'Error in NTBL in :CM26a in CM data file', sim_time)
                END IF
 
                NDATA = NTBL*2
@@ -399,7 +400,7 @@ CONTAINS
          NREQ = (1 + NCONCM)*NFEX
          IF (NREQ > NELEE) THEN
             WRITE (MSG, 9809) NELEE, NREQ, 'flow-receiving columns', 'CM29: NFEX', NFEX
-            CALL RAISE_ERROR(FATAL, 3001, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3001, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL ALREDF(0, CMD, CPR, ':CM31', 1 + NCONCM, NFEX, DUMMY)
       END IF
@@ -413,7 +414,7 @@ CONTAINS
          IEL = NINT(DUMMY(INDX))
          IF (IEL <= NLF .OR. IEL > NEL) THEN
             WRITE (MSG, 9811) IEL, 'CM31', 'column element'
-            CALL RAISE_ERROR(FATAL, 3002, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3002, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL DCOPY(NCONCM, DUMMY(INDX + 1), 1, CCAPE(IEL, 1), NELEE)
          INDX = INDX + 1 + NCONCM
@@ -441,7 +442,7 @@ CONTAINS
          NREQ = (1 + NCONCM)*NCBC
          IF (NREQ > NELEE) THEN
             WRITE (MSG, 9809) NELEE, NREQ, 'non-default columns', 'CM35: NCBC ', NCBC
-            CALL RAISE_ERROR(FATAL, 3001, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3001, CPR, 0, 0, MSG, sim_time)
          END IF
 
          CALL ALREDF(0, CMD, CPR, ':CM37', 1 + NCONCM, NCBC, DUMMY)
@@ -451,7 +452,7 @@ CONTAINS
             IEL = NINT(DUMMY(INDX))
             IF (IEL <= NLF .OR. IEL > NEL) THEN
                WRITE (MSG, 9811) IEL, 'CM37', 'column element'
-               CALL RAISE_ERROR(FATAL, 3002, CPR, 0, 0, MSG)
+               CALL RAISE_ERROR(FATAL, 3002, CPR, 0, 0, MSG, sim_time)
             END IF
 
             IF (ISFLXB) THEN
@@ -472,7 +473,7 @@ CONTAINS
       !
       IF (NSCM < 1 .OR. NSCM > NMAX(2)) THEN
          WRITE (MSG, 9819) 'soil types', 'CM21: NSCM', NSCM, NMAX(2)
-         CALL RAISE_ERROR(FATAL, 3004, CPR, 0, 0, MSG)
+         CALL RAISE_ERROR(FATAL, 3004, CPR, 0, 0, MSG, sim_time)
       END IF
 
       ! * 3 size fractions (used only if SY module inactive)
@@ -483,7 +484,7 @@ CONTAINS
          SOIL = NINT(DUMMY(INDX))
          IF (SOIL < 1 .OR. SOIL > NSCM) THEN
             WRITE (MSG, 9811) SOIL, 'CM41', 'soil type'
-            CALL RAISE_ERROR(FATAL, 3006, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3006, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL DCOPY(3, DUMMY(INDX + 1), 1, SOFN(SOIL, 1), NSEE)
          INDX = INDX + 4
@@ -509,7 +510,7 @@ CONTAINS
       !
       IF (NSEDCM < 1 .OR. NSEDCM > NMAX(3)) THEN
          WRITE (MSG, 9819) 'sediment sizes', 'CM23: NSEDCM', NSEDCM, NMAX(3)
-         CALL RAISE_ERROR(FATAL, 3005, CPR, 0, 0, MSG)
+         CALL RAISE_ERROR(FATAL, 3005, CPR, 0, 0, MSG, sim_time)
       END IF
 
       ! * Reference Kd for each particle size
@@ -520,7 +521,7 @@ CONTAINS
          NCONT = NINT(DUMMY(INDX))
          IF (NCONT < 1 .OR. NCONT > NCONCM) THEN
             WRITE (MSG, 9811) NCONT, 'CM51', 'contaminant number'
-            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL DCOPY(NSEDCM, DUMMY(INDX + 1), 1, KDDLS(1, NCONT), 1)
          INDX = INDX + 1 + NSEDCM
@@ -533,7 +534,7 @@ CONTAINS
          NCONT = NINT(DUMMY(INDX))
          IF (NCONT < 1 .OR. NCONT > NCONCM) THEN
             WRITE (MSG, 9811) NCONT, 'CM53', 'contaminant number'
-            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL DCOPY(NSCM, DUMMY(INDX + 1), 1, ALPHA(1, NCONT), 1)
          INDX = INDX + 1 + NSCM
@@ -546,7 +547,7 @@ CONTAINS
          NCONT = NINT(DUMMY(INDX))
          IF (NCONT < 1 .OR. NCONT > NCONCM) THEN
             WRITE (MSG, 9811) NCONT, 'CM55', 'contaminant number'
-            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL DCOPY(NSCM, DUMMY(INDX + 1), 1, FADS(1, NCONT), 1)
          INDX = INDX + 1 + NSCM
@@ -565,7 +566,7 @@ CONTAINS
          NCONT = NINT(DUMMY(INDX))
          IF (NCONT < 1 .OR. NCONT > NCONCM) THEN
             WRITE (MSG, 9811) NCONT, 'CM61', 'contaminant number'
-            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG)
+            CALL RAISE_ERROR(FATAL, 3007, CPR, 0, 0, MSG, sim_time)
          END IF
          CALL DCOPY(NSCM, DUMMY(INDX + 1), 1, DISPDT(1, NCONT), 1)
          INDX = INDX + 1 + NSCM
@@ -580,7 +581,7 @@ CONTAINS
       ! * Is everything defined?
       IF (NCONCM < NCON .OR. NSCM < NS .OR. NSEDCM < NSED) THEN
          WRITE (MSG, 9800) NCONCM, NSCM, NSEDCM, NCON, NS, NSED
-         CALL RAISE_ERROR(FATAL, 3008, CPR, 0, 0, MSG)
+         CALL RAISE_ERROR(FATAL, 3008, CPR, 0, 0, MSG, sim_time)
       END IF
 
       RETURN

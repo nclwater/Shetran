@@ -89,6 +89,7 @@ MODULE visualisation_metadata
    USE VISUALISATION_STRUCTURE, ONLY : MBR_COUNT, GET_MBR, csz
 
    USE MOD_PARAMETERS, ONLY : LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY : errstat_alloc, errstat_dealloc, errstat_fileclose
 
    IMPLICIT NONE
@@ -287,9 +288,9 @@ CONTAINS
       IF(first) THEN
          first = F
          ALLOCATE(previous_time(no_items), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "previous_time", location, emsg)
+         CALL errstat_alloc(ios, "previous_time", location, emsg, sim_time=UZNOW)
          ALLOCATE(next_time(no_items), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "next_time", location, emsg)
+         CALL errstat_alloc(ios, "next_time", location, emsg, sim_time=UZNOW)
          previous_time = zero
          next_time     = GET_NEXT_TIME( (/(i,i=1,no_items)/) )
       ENDIF
@@ -633,7 +634,7 @@ CONTAINS
       ENDDO
       CALL FINAL_CHECK_OF_ITEM()
       CLOSE (UNIT=vp_in, STATUS="delete", IOSTAT=ios, IOMSG=emsg)
-      CALL errstat_fileclose(ios, fid=vp_in, iomsg=emsg)
+      CALL errstat_fileclose(ios, fid=vp_in, iomsg=emsg, sim_time=UZNOW)
 
    END SUBROUTINE read_dynamic_visualisation_metadata
 
@@ -851,7 +852,7 @@ CONTAINS
          first= F
          CALL READ_DYNAMIC_VISUALISATION_METADATA()
          ALLOCATE(found(NO_static_items+1:no_items), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "found", location, emsg)
+         CALL errstat_alloc(ios, "found", location, emsg, sim_time=UZNOW)
          found = F
       ENDIF
       DO i=no_static_items+1, no_items
@@ -934,7 +935,7 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location='create_hdf5_metadata'
 
       ALLOCATE(hdf5_items(no_items), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "hdf5_items", location, emsg)
+      CALL errstat_alloc(ios, "hdf5_items", location, emsg, sim_time=UZNOW)
 
       DO mn=1,no_items
          ii => items(mn)
@@ -953,7 +954,7 @@ CONTAINS
          hh%extra_dimensions          = GET_METADATA_C(mn,'extra_dimensions')
 
          ALLOCATE(hh%names_of_extra_dimensions(nex), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "hh%names_of_extra_dimensions", location, emsg)
+         CALL errstat_alloc(ios, "hh%names_of_extra_dimensions", location, emsg, sim_time=UZNOW)
 
          hh%names_of_extra_dimensions = NAMES_of_EXTRA_DIMENSIONS(nex, ii%extra_dimensions)
          hh%isgrid                    = ii%isgrid
@@ -971,18 +972,18 @@ CONTAINS
          hh%contaminant_no = GET_METADATA_I(mn,'ncon')
 
          ALLOCATE(hh%dimensions(ndim), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "hh%dimensions", location, emsg)
+         CALL errstat_alloc(ios, "hh%dimensions", location, emsg, sim_time=UZNOW)
          ALLOCATE(hh%names_of_dimensions(ndim), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "hh%names_of_dimensions", location, emsg)
+         CALL errstat_alloc(ios, "hh%names_of_dimensions", location, emsg, sim_time=UZNOW)
          ALLOCATE(hh%szorder(ndim), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "hh%szorder", location, emsg)
+         CALL errstat_alloc(ios, "hh%szorder", location, emsg, sim_time=UZNOW)
 
          CALL GET_SZ_CR(hh)
          hh%mbr => GET_MBR(hh%typ)
          IF(.NOT.hh%isgrid) THEN
             hh%sz = ii%alist%sz
             ALLOCATE(hh%list(hh%sz), STAT=ios, ERRMSG=emsg)
-            CALL errstat_alloc(ios, "hh%list", location, emsg)
+            CALL errstat_alloc(ios, "hh%list", location, emsg, sim_time=UZNOW)
             hh%list = ii%alist%a
          ENDIF
       ENDDO
@@ -1278,14 +1279,14 @@ CONTAINS
       IF(first) THEN
          first    =  F
          ALLOCATE(sstatic, STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "sstatic", location, emsg)
+         CALL errstat_alloc(ios, "sstatic", location, emsg, sim_time=UZNOW)
          r  => sstatic
          r%number = 999
          r%sz     = 1
          ALLOCATE(r%tstep(1), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "r%tstep", location, emsg)
+         CALL errstat_alloc(ios, "r%tstep", location, emsg, sim_time=UZNOW)
          ALLOCATE(r%tstop(1), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "r%tstop", location, emsg)
+         CALL errstat_alloc(ios, "r%tstop", location, emsg, sim_time=UZNOW)
          r%tstep(1) = HUGE(1.0)
          r%tstop(1) = HUGE(1.0)
       ENDIF
@@ -1324,7 +1325,7 @@ CONTAINS
       IF(first) THEN
          first    =  F
          ALLOCATE(whole_grid, STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "whole_grid", location, emsg)
+         CALL errstat_alloc(ios, "whole_grid", location, emsg, sim_time=UZNOW)
          r => whole_grid
          r%number = 999
          r%ilow   =1
@@ -1332,7 +1333,7 @@ CONTAINS
          r%jlow   =1
          r%jhigh  =j
          ALLOCATE(r%ma(i,j), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "r%ma", location, emsg)
+         CALL errstat_alloc(ios, "r%ma", location, emsg, sim_time=UZNOW)
          r%ma = T
       ENDIF
       r => whole_grid
@@ -1732,9 +1733,9 @@ CONTAINS
       CALL R_I('TIMES number and size', t%number, t%sz)
 
       ALLOCATE(t%tstep(t%sz+1), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "t%tstep", location, emsg)
+      CALL errstat_alloc(ios, "t%tstep", location, emsg, sim_time=UZNOW)
       ALLOCATE(t%tstop(t%sz+1), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "t%tstop", location, emsg)
+      CALL errstat_alloc(ios, "t%tstop", location, emsg, sim_time=UZNOW)
 
       DO i=1,t%sz
          CALL R_R('TIMES',t%tstep(i), t%tstop(i))
@@ -2012,7 +2013,7 @@ CONTAINS
 
       szd = MAXVAL(a)
       ALLOCATE(d(szd), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "d", location, emsg)
+      CALL errstat_alloc(ios, "d", location, emsg, sim_time=UZNOW)
       d = F
       j = 0
       DO i=1,sza
@@ -2023,9 +2024,9 @@ CONTAINS
       IF(j<sza) THEN     ! Remove absent zeroes and duplicate element numbers.
          sza = j
          DEALLOCATE(a, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "a", location, emsg)
+         CALL errstat_dealloc(ios, "a", location, emsg, sim_time=UZNOW)
          ALLOCATE(a(sza), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "a", location, emsg)
+         CALL errstat_alloc(ios, "a", location, emsg, sim_time=UZNOW)
       ENDIF
 
       j = 1
@@ -2134,7 +2135,7 @@ CONTAINS
       WRITE(vp_out, fmt_str) cc
 
       DEALLOCATE(cc, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "cc", location, emsg)
+      CALL errstat_dealloc(ios, "cc", location, emsg, sim_time=UZNOW)
    END SUBROUTINE mask_write
 
 
@@ -2171,13 +2172,13 @@ CONTAINS
          old => s
          NULLIFY(s)
          ALLOCATE(s(sz+n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
          IF (sz > 0) s(1:sz) = old
          DEALLOCATE(old, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "old", location, emsg)
+         CALL errstat_dealloc(ios, "old", location, emsg, sim_time=UZNOW)
       ELSE
          ALLOCATE(s(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
       END IF
       no_items   = no_items + 1
    END SUBROUTINE INCREMENT_item
@@ -2217,13 +2218,13 @@ CONTAINS
          old => s
          NULLIFY(s)
          ALLOCATE(s(sz+n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
          IF (sz > 0) s(1:sz) = old
          DEALLOCATE(old, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "old", location, emsg)
+         CALL errstat_dealloc(ios, "old", location, emsg, sim_time=UZNOW)
       ELSE
          ALLOCATE(s(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
       END IF
       no_lists   = no_lists + 1
    END SUBROUTINE INCREMENT_LIST
@@ -2262,13 +2263,13 @@ CONTAINS
          old => s
          NULLIFY(s)
          ALLOCATE(s(sz+n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
          IF (sz > 0) s(1:sz) = old
          DEALLOCATE(old, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "old", location, emsg)
+         CALL errstat_dealloc(ios, "old", location, emsg, sim_time=UZNOW)
       ELSE
          ALLOCATE(s(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
       END IF
       no_masks  = no_masks + 1
    END SUBROUTINE INCREMENT_MASK
@@ -2308,13 +2309,13 @@ CONTAINS
          old => s
          NULLIFY(s)
          ALLOCATE(s(sz+n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
          IF (sz > 0) s(1:sz) = old
          DEALLOCATE(old, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "old", location, emsg)
+         CALL errstat_dealloc(ios, "old", location, emsg, sim_time=UZNOW)
       ELSE
          ALLOCATE(s(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "s", location, emsg)
+         CALL errstat_alloc(ios, "s", location, emsg, sim_time=UZNOW)
       END IF
       no_times  = no_times + 1
    END SUBROUTINE INCREMENT_TIME

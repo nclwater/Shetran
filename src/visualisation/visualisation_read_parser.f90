@@ -66,6 +66,7 @@ MODULE visualisation_read_parser
    USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, LENGTH_LINELONG
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc
 
    IMPLICIT NONE
@@ -742,7 +743,7 @@ CONTAINS
       status = VIS_READ_OK
       message = ''
       ALLOCATE (segments(0), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "segments", location, emsg)
+      CALL errstat_alloc(ios, "segments", location, emsg, sim_time=UZNOW)
 
       content_length = LEN_TRIM(record)
       IF (content_length > 0) THEN
@@ -786,9 +787,9 @@ CONTAINS
       END DO
 
       DEALLOCATE (segments, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "segments", location, emsg)
+      CALL errstat_dealloc(ios, "segments", location, emsg, sim_time=UZNOW)
       ALLOCATE (segments(count), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "segments", location, emsg)
+      CALL errstat_alloc(ios, "segments", location, emsg, sim_time=UZNOW)
       count = 0
       first = 1
       DO i = 1, content_length + 1

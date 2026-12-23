@@ -350,9 +350,9 @@ CONTAINS
       END DO iteration_loop
 
       IF (FAILED) THEN
-         CALL RAISE_ERROR(ERRLVL_warn, 1027, FID_logfile, IELA, 0, 'maximum iterations exceeded for OC confluence')
+         CALL RAISE_ERROR(ERRLVL_warn, 1027, FID_logfile, IELA, 0, 'maximum iterations exceeded for OC confluence', UZNOW)
          IF (ABS(FN) > SIGMAQ*1.0D-2 .OR. ABS(B - A) > 1.0D-3) THEN
-            CALL RAISE_ERROR(ERRLVL_warn, 1028, FID_logfile, IELA, 0, 'Bad iteration failure for OC confluence')
+            CALL RAISE_ERROR(ERRLVL_warn, 1028, FID_logfile, IELA, 0, 'Bad iteration failure for OC confluence', UZNOW)
          END IF
       END IF
 
@@ -1861,7 +1861,7 @@ CONTAINS
 
                         ! PERF FIX: Unrolled the array slice rdum4(1:2)
                         WRITE (MSG, 91030) rdum4(1), rdum4(2), idum, rdum4(4)
-                        CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG)
+                        CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG, UZNOW)
                      END IF
                   END IF
                END IF
@@ -1881,7 +1881,7 @@ CONTAINS
 
                   ! PERF FIX: Unrolled the array slice rdum4(1:3)
                   WRITE (MSG, 91024) rdum4(1), rdum4(2), rdum4(3)
-                  CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG)
+                  CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG, UZNOW)
                END IF
             END IF
 
@@ -1893,7 +1893,7 @@ CONTAINS
 
       END DO pass_loop
 
-      IF (.NOT. AOK) CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met')
+      IF (.NOT. AOK) CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
 
       ! FORMAT STATEMENTS (Safely compiled exactly once)
 91024 FORMAT('Surface water depth adjusted from', SP, 1PG15.7, ' to zero', ': depth created =', 2G15.7)

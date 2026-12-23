@@ -123,9 +123,9 @@ CONTAINS
 
       if (FIRST) then
          ALLOCATE (TMELT(max_no_snowmelt_slugs, total_no_elements), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "TMELT", location, emsg)
+         CALL errstat_alloc(ios, "TMELT", location, emsg, sim_time=UZNOW)
          ALLOCATE (SMELT(max_no_snowmelt_slugs, total_no_elements), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "SMELT", location, emsg)
+         CALL errstat_alloc(ios, "SMELT", location, emsg, sim_time=UZNOW)
          FIRST = .FALSE.
       end if
    END SUBROUTINE initialise_smmod
@@ -459,7 +459,7 @@ CONTAINS
          WRITE (message, '(A,I0,2(A,G0.4),4(A,G0.4),A)') 'Snow pack is not a finite number. Element ', IEL, &
             ': depth ', SD(IEL), ' mm, temperature ', TS(IEL), ' degC; TA ', TA(MS), ' degC, U ', U(MS), &
             ' m/s, RN ', RN(MS), ' W/m2, VPD ', VPD(MS), ' mbar.'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1078, FID_logfile, IEL, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1078, FID_logfile, IEL, 0, TRIM(message), UZNOW)
       END IF
 
       ! ROUTE SNOWMELT THROUGH SNOWPACK
@@ -474,7 +474,7 @@ CONTAINS
          WRITE (message, '(2(A,I0),2(A,G0.4),A)') 'Element ', IEL, ' needs more than the limit of ', max_no_snowmelt_slugs, &
             ' meltwater slugs. Snow depth ', SD(IEL), ' mm, time step ', DTUZ/3600.0D0, &
             ' h; every step with melt or rain adds a slug.'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1078, FID_logfile, IEL, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1078, FID_logfile, IEL, 0, TRIM(message), UZNOW)
       END IF
 
       ! ADD ANY RAINFALL TO SNOWMELT AND CONVERT TOTAL TO MM OF WATER

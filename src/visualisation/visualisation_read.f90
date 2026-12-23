@@ -80,6 +80,7 @@ MODULE visualisation_read
    USE visualisation_read_parser, ONLY: visualisation_token_reader, transform_visualisation_record, &
                                         visualisation_title_matches, VIS_READ_OK, VIS_READ_END, &
                                         VIS_MAX_RECORD_LENGTH, VIS_RECORD_BUFFER_LENGTH
+   USE SGLOBAL, ONLY: UZNOW
    USE mod_error, ONLY: errstat_fileclose
 
    IMPLICIT NONE
@@ -521,7 +522,7 @@ CONTAINS
       IF (opened) THEN
          iomsg = ''
          CLOSE (UNIT=u, STATUS='keep', IOSTAT=ios, IOMSG=iomsg)
-         CALL errstat_fileclose(ios, fid=u, iomsg=iomsg)
+         CALL errstat_fileclose(ios, fid=u, iomsg=iomsg, sim_time=UZNOW)
       END IF
 
       iomsg = ''
@@ -599,11 +600,11 @@ CONTAINS
 
       iomsg = ''
       CLOSE (source_unit, IOSTAT=ios, IOMSG=iomsg)
-      CALL errstat_fileclose(ios, TRIM(file), source_unit, iomsg)
+      CALL errstat_fileclose(ios, TRIM(file), source_unit, iomsg, sim_time=UZNOW)
 
       iomsg = ''
       CLOSE (output_unit, IOSTAT=ios, IOMSG=iomsg)
-      CALL errstat_fileclose(ios, TRIM(tempfile), output_unit, iomsg)
+      CALL errstat_fileclose(ios, TRIM(tempfile), output_unit, iomsg, sim_time=UZNOW)
 
       iomsg = ''
       OPEN (UNIT=u, FILE=TRIM(tempfile), STATUS='old', ACTION='readwrite', IOSTAT=ios, IOMSG=iomsg)

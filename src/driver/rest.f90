@@ -395,7 +395,7 @@ CONTAINS
       IF (.NOT. ALLOCATED(MET_RECORD)) THEN
          ! start from the reserved capacity; the first data line sets the real size
          ALLOCATE (CHARACTER(LEN=LENGTH_LINEVERYLONG) :: MET_RECORD, STAT=status, ERRMSG=emsg)
-         CALL errstat_alloc(status, "MET_RECORD", "rest:READ_DATED_RECORD", emsg)
+         CALL errstat_alloc(status, "MET_RECORD", "rest:READ_DATED_RECORD", emsg, sim_time=UZNOW)
          MET_RECORD_SIZED = .FALSE.
       ELSE IF (MET_RECORD_SIZED .AND. LEN(MET_RECORD) < NEEDED) THEN
          ! a wider file than the one that sized the buffer
@@ -474,7 +474,7 @@ CONTAINS
       IF (ALLOCATED(MET_RECORD)) THEN
          IF (LEN(MET_RECORD) == CAPACITY) RETURN
          DEALLOCATE (MET_RECORD, STAT=ios, ERRMSG=emsg)
-         CALL errstat_dealloc(ios, "MET_RECORD", "rest:RESIZE_MET_RECORD", emsg)
+         CALL errstat_dealloc(ios, "MET_RECORD", "rest:RESIZE_MET_RECORD", emsg, sim_time=UZNOW)
       END IF
 
       ALLOCATE (CHARACTER(LEN=CAPACITY) :: MET_RECORD)
@@ -521,7 +521,7 @@ CONTAINS
          'The ', description, ' file "', base_name(TRIM(filename)), '" ends at ', record_start, ' h (', &
          NINT(record_start/interval), ' records of ', interval, ' h), but the run ends at ', run_end, ' h. ', &
          'Extend the file. A rounded interval in ET3 adds up, e.g. 0.0833 h for 5 minutes: give more digits.'
-      CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+      CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
 
    END SUBROUTINE check_met_file_end
 
@@ -543,7 +543,7 @@ CONTAINS
 
       !----------------------------------------------------------------------*
 
-      IF (ios > 0) CALL errstat_read(ios, 'rest:METIN (full meteorological file MED)', emsg)
+      IF (ios > 0) CALL errstat_read(ios, 'rest:METIN (full meteorological file MED)', emsg, sim_time=UZNOW)
       IF (ios < 0) CALL check_met_file_end(MED, 'full meteorological data', MELAST, DTMET, has_med_ended)
 
    END SUBROUTINE check_med_read
@@ -622,7 +622,7 @@ CONTAINS
          END IF
       ELSE
          READ (fid, *, IOSTAT=ios, IOMSG=emsg) record(1:NM)
-         IF (ios > 0) CALL errstat_read(ios, 'rest:METIN ('//description//' file)', emsg)
+         IF (ios > 0) CALL errstat_read(ios, 'rest:METIN ('//description//' file)', emsg, sim_time=UZNOW)
       END IF
 
       IF (ios < 0) THEN
@@ -1327,7 +1327,7 @@ CONTAINS
             "/'METIME = ',G14.6 /, 'PREC.STN.   PINP        PTOT'/)") &
             UZNEXT, TSOFT, MELAST, METIME
          WRITE (FID_logfile, "(4X,I4,2G14.6)") (I, PINP(I), PTOT(I), I=1, NRAIN)
-         CALL RAISE_ERROR(ERRLVL_fatal, 1025, FID_logfile, 0, 0, 'INVALID TIMESTEP')
+         CALL RAISE_ERROR(ERRLVL_fatal, 1025, FID_logfile, 0, 0, 'INVALID TIMESTEP', UZNOW)
       END IF
 
       ! calculate average value over timestep (& convert mm/h to m/s)

@@ -1366,7 +1366,7 @@ CONTAINS
          IF (BEXCM .AND. ISMN) message = TRIM(message)//', nitrate'
          IF (LEN_TRIM(message) > 0) CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
             'Hotstart is not possible with these components, because their state is not in the hotstart file: '// &
-            TRIM(ADJUSTL(message))//'.')
+            TRIM(ADJUSTL(message))//'.', UZNOW)
 
          n_records = 0
          last_time = zero
@@ -1391,7 +1391,7 @@ CONTAINS
                WRITE (message, '(A,F0.2,A,I0,A)') 'The hotstart file has no complete record at or after the start time ', &
                   BHOTTI, ' h (FR26). Records read: ', n_records, '.'
                IF (n_records > 0) WRITE (message(LEN_TRIM(message) + 1:), '(A,F0.2,A)') ' Time of the last one: ', last_time, ' h.'
-               CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message))
+               CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)
             END IF
 
             ! a positive status is a genuine read error, not an expected end of file
@@ -2419,29 +2419,29 @@ CONTAINS
 
          IF (ALLOCATED(disextraelement)) THEN
             DEALLOCATE (disextraelement, STAT=ios, ERRMSG=emsg)
-            CALL errstat_dealloc(ios, "disextraelement", location, emsg)
+            CALL errstat_dealloc(ios, "disextraelement", location, emsg, sim_time=UZNOW)
          END IF
          IF (ALLOCATED(disextraface)) THEN
             DEALLOCATE (disextraface, STAT=ios, ERRMSG=emsg)
-            CALL errstat_dealloc(ios, "disextraface", location, emsg)
+            CALL errstat_dealloc(ios, "disextraface", location, emsg, sim_time=UZNOW)
          END IF
          IF (ALLOCATED(qocavextra)) THEN
             DEALLOCATE (qocavextra, STAT=ios, ERRMSG=emsg)
-            CALL errstat_dealloc(ios, "qocavextra", location, emsg)
+            CALL errstat_dealloc(ios, "qocavextra", location, emsg, sim_time=UZNOW)
          END IF
          IF (ALLOCATED(qoctotextra)) THEN
             DEALLOCATE (qoctotextra, STAT=ios, ERRMSG=emsg)
-            CALL errstat_dealloc(ios, "qoctotextra", location, emsg)
+            CALL errstat_dealloc(ios, "qoctotextra", location, emsg, sim_time=UZNOW)
          END IF
 
          ALLOCATE (disextraelement(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "disextraelement", location, emsg)
+         CALL errstat_alloc(ios, "disextraelement", location, emsg, sim_time=UZNOW)
          ALLOCATE (disextraface(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "disextraface", location, emsg)
+         CALL errstat_alloc(ios, "disextraface", location, emsg, sim_time=UZNOW)
          ALLOCATE (qocavextra(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "qocavextra", location, emsg)
+         CALL errstat_alloc(ios, "qocavextra", location, emsg, sim_time=UZNOW)
          ALLOCATE (qoctotextra(n), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "qoctotextra", location, emsg)
+         CALL errstat_alloc(ios, "qoctotextra", location, emsg, sim_time=UZNOW)
 
          disextraelement = 0
          disextraface = 0
@@ -2483,10 +2483,10 @@ CONTAINS
 
          IF (ALLOCATED(pslextraelement)) THEN
             DEALLOCATE (pslextraelement, STAT=ios, ERRMSG=emsg)
-            CALL errstat_dealloc(ios, "pslextraelement", location, emsg)
+            CALL errstat_dealloc(ios, "pslextraelement", location, emsg, sim_time=UZNOW)
          END IF
          ALLOCATE (pslextraelement(pslextrapoints), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "pslextraelement", location, emsg)
+         CALL errstat_alloc(ios, "pslextraelement", location, emsg, sim_time=UZNOW)
          pslextraelement = 0
 
          j = 0
@@ -2880,10 +2880,10 @@ CONTAINS
 
          IF (ALLOCATED(buf)) THEN
             DEALLOCATE (buf, STAT=ios, ERRMSG=emsg)
-            CALL errstat_dealloc(ios, "buf", location, emsg)
+            CALL errstat_dealloc(ios, "buf", location, emsg, sim_time=UZNOW)
          END IF
          ALLOCATE (buf(disextrapoints), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "buf", location, emsg)
+         CALL errstat_alloc(ios, "buf", location, emsg, sim_time=UZNOW)
          buf = ''
 
          elapsed = output_hour*TOUTPUT
@@ -3070,7 +3070,7 @@ CONTAINS
          INTEGER, INTENT(IN) :: error_code
          CHARACTER(LEN=*), INTENT(IN) :: message
 
-         IF (io_status /= 0) CALL RAISE_ERROR(ERRLVL_fatal, error_code, FID_logfile, 0, 0, message)
+         IF (io_status /= 0) CALL RAISE_ERROR(ERRLVL_fatal, error_code, FID_logfile, 0, 0, message, UZNOW)
       END SUBROUTINE fatal_on_io_error
 
    END SUBROUTINE FROUTPUT
@@ -3145,7 +3145,7 @@ CONTAINS
       INTEGER(KIND=I_P), INTENT(IN) :: status !! `IOSTAT=` value from the restart/result-file `WRITE`.
       CHARACTER(LEN=*), INTENT(IN)  :: iomsg  !! `IOMSG=` text from the restart/result-file `WRITE`.
 
-      CALL errstat_write(status, 'FRRESC/FRRESP unformatted result file', iomsg, TRIM(RESFIL))
+      CALL errstat_write(status, 'FRRESC/FRRESP unformatted result file', iomsg, TRIM(RESFIL), sim_time=UZNOW)
    END SUBROUTINE res_write_check
 
 !> @brief Writes result-file control headers and opens unformatted result datasets.
@@ -4137,7 +4137,7 @@ CONTAINS
             ! +++++++++++++++++++++++++++++++++++++++++
          ELSE IF (INTYPE == 3) THEN
             ! :BK7-8
-            CALL RAISE_ERROR(ERRLVL_fatal, 1061, FID_logfile, 0, 0, 'BKD input type 3 (data class, value) not supported')
+            CALL RAISE_ERROR(ERRLVL_fatal, 1061, FID_logfile, 0, 0, 'BKD input type 3 (data class, value) not supported', UZNOW)
 
             ! TYPE 4: READ PAIRS OF (BANK ELEMENT NUMBER, VALUE)
             ! ++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -4417,15 +4417,15 @@ CONTAINS
       MAX_NUM_DATA_PAIRS = NOCTAB
 
       ALLOCATE (KSPDUM(total_no_elements, top_cell_no + 1), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "KSPDUM", location, emsg)
+      CALL errstat_alloc(ios, "KSPDUM", location, emsg, sim_time=UZNOW)
       ALLOCATE (DUMMYCONC(total_no_elements, top_cell_no), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "DUMMYCONC", location, emsg)
+      CALL errstat_alloc(ios, "DUMMYCONC", location, emsg, sim_time=UZNOW)
       ALLOCATE (NCATTY(NELEE, NCONEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "NCATTY", location, emsg)
+      CALL errstat_alloc(ios, "NCATTY", location, emsg, sim_time=UZNOW)
       ALLOCATE (TABLE_CONCENTRATION(NOCTAB, NOCTAB, NCONEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "TABLE_CONCENTRATION", location, emsg)
+      CALL errstat_alloc(ios, "TABLE_CONCENTRATION", location, emsg, sim_time=UZNOW)
       ALLOCATE (TABLE_WATER_DEPTH(NOCTAB, NOCTAB, NCONEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "TABLE_WATER_DEPTH", location, emsg)
+      CALL errstat_alloc(ios, "TABLE_WATER_DEPTH", location, emsg, sim_time=UZNOW)
 
       ! Read main CM input data file
       ! Modified by SB
@@ -5067,13 +5067,13 @@ CONTAINS
       CALL errstat_read(ios, location, emsg)
 
       IF (BMETDATES .AND. .NOT. BMETAL) CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, &
-         'Dated met files (ET1, BMETDATES) need separate files for rain and PE (ET1, BMETAL).')
+         'Dated met files (ET1, BMETDATES) need separate files for rain and PE (ET1, BMETAL).', UZNOW)
       IF (BMETAL) THEN
          check_station_loop: DO IIMEAS = 1, NM
             IF (MEASPE(IIMEAS) == 0) THEN
                WRITE (message, '(A,I0,A)') 'Met station ', IIMEAS, &
                   ': separate files for rain and PE (ET1, BMETAL) need measured PE (ET5, MEASPE = 1).'
-               CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+               CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
             END IF
          END DO check_station_loop
       END IF
@@ -5097,7 +5097,7 @@ CONTAINS
          IF (BMETAL .AND. MODE(I) /= 3) THEN
             WRITE (message, '(2(A,I0),A)') 'Vegetation type ', I, ': separate files for rain and PE (ET1, BMETAL)'// &
                ' need ET mode 3 (ET7), but the mode is ', MODE(I), '.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
 
          IF (BINETP) WRITE (FID_logfile, "('0', 1X, 'ET COMPONENT WITH MODE', I6, 2X, 'OPERATION')") MODE(I)
@@ -5186,7 +5186,7 @@ CONTAINS
             IF (N1 > NUZTAB) THEN
                WRITE (message, '(3(A,I0),A)') 'PSI/RCF/FET table (ET15) of vegetation type ', I, ' has ', N1, &
                   ' rows (ET7); the limit is ', NUZTAB, '.'
-               CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message))
+               CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message), UZNOW)
             END IF
             READ (ETD, '(3F7.2)', IOSTAT=ios, IOMSG=emsg) (PS1(I, J), RCF(I, J), FET(I, J), J=1, N1)
             CALL errstat_read(ios, location, emsg)
@@ -5228,21 +5228,21 @@ CONTAINS
       !    READ IN METEOROLOGICAL DATA
       IF (BMETAL) THEN
          READ (PRD, *, IOSTAT=ios)
-         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1063, FID_logfile, 0, 0, 'no data in prd file')
+         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1063, FID_logfile, 0, 0, 'no data in prd file', UZNOW)
 
          READ (EPD, *, IOSTAT=ios)
-         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1064, FID_logfile, 0, 0, 'no data in epd file')
+         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1064, FID_logfile, 0, 0, 'no data in epd file', UZNOW)
       ELSE
          READ (MED, *, IOSTAT=ios)
-         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1065, FID_logfile, 0, 0, 'no data in med file')
+         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1065, FID_logfile, 0, 0, 'no data in med file', UZNOW)
       END IF
 
       IF (ISTA) THEN
          READ (TAH, *, IOSTAT=ios)
-         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1066, FID_logfile, 0, 0, 'no data in air temp - high file')
+         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1066, FID_logfile, 0, 0, 'no data in air temp - high file', UZNOW)
 
          READ (TAL, *, IOSTAT=ios)
-         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1067, FID_logfile, 0, 0, 'no data in air temp - low file')
+         IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1067, FID_logfile, 0, 0, 'no data in air temp - low file', UZNOW)
       END IF
 
    END SUBROUTINE INET
@@ -5296,10 +5296,10 @@ CONTAINS
       CALL errstat_read(ios, location, emsg)
       IF (BINETP) WRITE (FID_logfile, "('0'//1X, A)") TRIM(heading)
 
-      IF (n_rows < 1) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(table_name)//' has no rows.')
+      IF (n_rows < 1) CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(table_name)//' has no rows.', UZNOW)
       IF (n_rows > SIZE(times, 2)) THEN
          WRITE (message, '(2(A,I0),A)') TRIM(table_name)//' has ', n_rows, ' rows; the limit is ', SIZE(times, 2), '.'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1076, FID_logfile, 0, 0, TRIM(message), UZNOW)
       END IF
 
       DO i = 1, n_rows
@@ -5313,7 +5313,7 @@ CONTAINS
          IF (times(veg_type, i) <= times(veg_type, i - 1)) THEN
             WRITE (message, '(2A,I0,A,F0.3,A,F0.3,A)') TRIM(table_name), ': the times must increase, but row ', i, &
                ' is at ', times(veg_type, i), ' d, after a row at ', times(veg_type, i - 1), ' d.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
       END DO
 
@@ -5322,7 +5322,7 @@ CONTAINS
       IF (times(veg_type, 1) > tolerance .OR. times(veg_type, n_rows) < run_length - tolerance) THEN
          WRITE (message, '(2A,F0.3,A,F0.3,A,F0.3,A)') TRIM(table_name), ' covers day ', times(veg_type, 1), &
             ' to ', times(veg_type, n_rows), ', but the run needs day 0 to ', run_length, '.'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
       END IF
 
    END SUBROUTINE read_vegetation_table
@@ -5898,22 +5898,22 @@ CONTAINS
 
       IF (MSM /= 1 .AND. MSM /= 2) THEN
          WRITE (message, '(A,I0,A)') 'Snow model MSM = ', MSM, ' is not valid; it must be 1 (degree-day) or 2 (energy budget).'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
       END IF
       IF (NSD /= 0 .AND. NSD /= 1) THEN
          WRITE (message, '(A,I0,A)') 'Initial snow depth option NSD = ', NSD, ' is not valid; it must be 0 (uniform) or 1 (spatial).'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
       END IF
       IF (MSM == 2 .AND. TSIN > ZERO) THEN
          WRITE (message, '(A,F0.2,A)') 'Initial snow temperature TSIN = ', TSIN, ' degC is not valid; it must not be above 0.'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
       END IF
       IF (BMETAL .AND. MSM == 2) CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, &
          'The energy budget (MSM = 2) needs wind, radiation and vapour pressure from the MED file,'// &
-         ' but separate files are used for rain and PE (ET1, BMETAL).')
+         ' but separate files are used for rain and PE (ET1, BMETAL).', UZNOW)
       IF (BMETAL .AND. .NOT. ISTA) CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, &
          'The snow component needs files for maximum and minimum air temperature (rundata entries 45 and 46),'// &
-         ' because separate files are used for rain and PE (ET1, BMETAL).')
+         ' because separate files are used for rain and PE (ET1, BMETAL).', UZNOW)
 
       ! Added by spa, 05/11/92.  Snowpack temp no longer needed
       ! for degree day method.  Therefore if msm=1, tsin=0.
@@ -5973,7 +5973,7 @@ CONTAINS
          IF (I > 0) THEN
             WRITE (message, '(A,I0,A,F0.3,A)') 'The snow density is 0 for ', I, ' elements. The default ', RHODEF, &
                ' is used there for melt, but not in the water balance.'
-            CALL RAISE_ERROR(ERRLVL_warn, 1077, FID_logfile, 0, 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_warn, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
       END IF
 
@@ -6180,7 +6180,7 @@ CONTAINS
 
       ! 2. Epilogue
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(ERRLVL_fatal, 2107, CPR, 0, 0, 'Error(s) detected while checking static/initial interface')
+         CALL RAISE_ERROR(ERRLVL_fatal, 2107, CPR, 0, 0, 'Error(s) detected while checking static/initial interface', UZNOW)
       END IF
 
    END SUBROUTINE MUERR2

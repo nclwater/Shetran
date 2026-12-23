@@ -14,9 +14,8 @@
 !> avoids a circular dependency between this module and `sglobal`.
 !>
 !> @note
-!> The `ERROR` interface is unchanged from its former `sglobal` form so that
-!> the existing call sites continue to work; only the names of the severity
-!> selectors and the print unit have changed.
+!> The simulation time is passed by the caller, so this module does not depend
+!> on the module that holds the clock.
 !> @endnote
 !>
 !> @todo Figure a way to do `flag_runtime_reduction_errors` and
@@ -31,11 +30,12 @@
 !> | 2026-08-31 | SvB | - | Initial version, extracted from [[sglobal]] with the selectors, counters, and print unit renamed. |
 !> | 2026-08-31 | SvB | - | Split fatal from ordinary termination in `ALSTOP`, added `err_set_wait_on_exit`, and widened the help-line buffer to `LENGTH_LINE`. |
 !> | 2026-10-08 | SvB | - | Replaced the suppressing `error_mode` with the opt-in `err_set_wait_on_error` for `-wait-on-error`. |
+!> | 2026-12-23 | SvB | - | The simulation time is an argument of the reporting routines; the module no longer reads `UZNOW`. |
 !> @endhistory
 MODULE mod_error
 
-   USE MOD_PARAMETERS, ONLY: I_P, LENGTH_FILEPATH, LENGTH_LINE
-   USE SGLOBAL, ONLY: UZNOW, EARRAY, rootdir, &
+   USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_FILEPATH, LENGTH_LINE
+   USE SGLOBAL, ONLY: EARRAY, rootdir, &
                       flag_runtime_reduction_errors, flag_runtime_reduction_e1060
    USE stdlib_strings, ONLY: to_string
 
@@ -161,7 +161,7 @@ CONTAINS
          IF (PRESENT(iomsg)) THEN
             IF (LEN_TRIM(iomsg) > 0) msg = TRIM(msg)//': '//TRIM(iomsg)
          END IF
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_fileopen, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_fileopen, FID_logfile, 0, 0, TRIM(msg))
       END IF
    END SUBROUTINE errstat_fileopen
 
@@ -186,12 +186,14 @@ CONTAINS
    !> | 2026-08-31 | SvB | Initial version. |
    !> | 2026-09-06 | SvB | Report the `status` value and the optional `IOMSG=` text. |
    !> | 2026-09-06 | SvB | Added `fid` and derive the filename from it via `INQUIRE`. |
+   !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_fileclose(status, filename, fid, iomsg)
+   SUBROUTINE errstat_fileclose(status, filename, fid, iomsg, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from file closing.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: filename !! Name of the file being closed.
       INTEGER(KIND=I_P), INTENT(IN), OPTIONAL :: fid !! Unit ID of the file being closed.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: iomsg !! Text from the `IOMSG=` specifier of the failing `CLOSE`.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h); pass it in calls from the main loop.
 
       CHARACTER(LEN=LENGTH_LINE) :: msg !! Constructed message for the error report.
       CHARACTER(LEN=LENGTH_FILEPATH) :: name !! Name of the file, either given or inquired from `fid`.
@@ -220,7 +222,7 @@ CONTAINS
          IF (PRESENT(iomsg)) THEN
             IF (LEN_TRIM(iomsg) > 0) msg = TRIM(msg)//': '//TRIM(iomsg)
          END IF
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_fileclose, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_fileclose, FID_logfile, 0, 0, TRIM(msg), sim_time)
       END IF
    END SUBROUTINE errstat_fileclose
 
@@ -238,12 +240,14 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-08-31 | SvB | Initial version. |
    !> | 2026-09-06 | SvB | Report the `status` value and the optional `ERRMSG=` text. |
+   !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_alloc(status, variable, location, errmsg)
+   SUBROUTINE errstat_alloc(status, variable, location, errmsg, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from allocate memory.
       CHARACTER(LEN=*), INTENT(IN) :: variable !! Name of the variable being allocated.
       CHARACTER(LEN=*), INTENT(IN) :: location !! Location where the memory was allocated.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: errmsg !! Text from the `ERRMSG=` specifier of the failing `ALLOCATE`.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h); pass it in calls from the main loop.
 
       CHARACTER(LEN=LENGTH_LINE) :: msg !! Constructed message for the error report.
 
@@ -251,7 +255,7 @@ CONTAINS
          msg = 'Error allocating memory for '//TRIM(variable)//' at '//TRIM(location)// &
                ' (status '//to_string(status)//')'
          IF (PRESENT(errmsg)) msg = TRIM(msg)//': '//TRIM(errmsg)
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_allocate, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_allocate, FID_logfile, 0, 0, TRIM(msg), sim_time)
       END IF
    END SUBROUTINE errstat_alloc
 
@@ -269,12 +273,14 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-08-31 | SvB | Initial version. |
    !> | 2026-09-06 | SvB | Report the `status` value and the optional `ERRMSG=` text. |
+   !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_dealloc(status, variable, location, errmsg)
+   SUBROUTINE errstat_dealloc(status, variable, location, errmsg, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from deallocate memory.
       CHARACTER(LEN=*), INTENT(IN) :: variable !! Name of the variable being deallocated.
       CHARACTER(LEN=*), INTENT(IN) :: location !! Location where the memory was deallocated.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: errmsg !! Text from the `ERRMSG=` specifier of the failing `DEALLOCATE`.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h); pass it in calls from the main loop.
 
       CHARACTER(LEN=LENGTH_LINE) :: msg !! Constructed message for the error report.
 
@@ -282,7 +288,7 @@ CONTAINS
          msg = 'Error deallocating memory for '//TRIM(variable)//' at '//TRIM(location)// &
                ' (status '//to_string(status)//')'
          IF (PRESENT(errmsg)) msg = TRIM(msg)//': '//TRIM(errmsg)
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_deallocate, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_deallocate, FID_logfile, 0, 0, TRIM(msg), sim_time)
       END IF
    END SUBROUTINE errstat_dealloc
 
@@ -302,13 +308,15 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-08-31 | SvB | Initial version. |
    !> | 2026-09-06 | SvB | Report the `status` value and the `IOMSG=` text. |
+   !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_read(status, location, iomsg, filename, linenumber)
+   SUBROUTINE errstat_read(status, location, iomsg, filename, linenumber, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from file opening.
       CHARACTER(LEN=*), INTENT(IN) :: location !! Location where the data was read.
       CHARACTER(LEN=*), INTENT(IN) :: iomsg !! Text from the `IOMSG=` specifier of the failing `READ`.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: filename !! Name from which file this data was read.
       INTEGER(KIND=I_P), INTENT(IN), OPTIONAL :: linenumber !! Line number in the file being read.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h); pass it in calls from the main loop.
 
       CHARACTER(LEN=LENGTH_LINE) :: msg !! Constructed message for the error report.
 
@@ -318,7 +326,7 @@ CONTAINS
          IF (PRESENT(linenumber)) msg = TRIM(msg)//' at line '//to_string(linenumber)
          msg = TRIM(msg)//' (status '//to_string(status)//')'
          IF (LEN_TRIM(iomsg) > 0) msg = TRIM(msg)//': '//TRIM(iomsg)
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_read, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_read, FID_logfile, 0, 0, TRIM(msg), sim_time)
       END IF
    END SUBROUTINE errstat_read
 
@@ -336,12 +344,14 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-08-31 | SvB | Initial version. |
    !> | 2026-09-06 | SvB | Report the `status` value and the `IOMSG=` text. |
+   !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_write(status, location, iomsg, filename)
+   SUBROUTINE errstat_write(status, location, iomsg, filename, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from file opening.
       CHARACTER(LEN=*), INTENT(IN) :: location !! Location where the data is supposed to be written to.
       CHARACTER(LEN=*), INTENT(IN) :: iomsg !! Text from the `IOMSG=` specifier of the failing `WRITE`.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: filename !! Name of the file being written to.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h); pass it in calls from the main loop.
 
       CHARACTER(LEN=LENGTH_LINE) :: msg !! Constructed message for the error report.
 
@@ -350,7 +360,7 @@ CONTAINS
          IF (PRESENT(filename)) msg = TRIM(msg)//' to file '//TRIM(filename)
          msg = TRIM(msg)//' (status '//to_string(status)//')'
          IF (LEN_TRIM(iomsg) > 0) msg = TRIM(msg)//': '//TRIM(iomsg)
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_write, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_write, FID_logfile, 0, 0, TRIM(msg), sim_time)
       END IF
    END SUBROUTINE errstat_write
 
@@ -373,12 +383,14 @@ CONTAINS
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-09-07 | SvB | Initial version. |
+   !> | 2026-12-23 | SvB | Added `sim_time`. |
    !> @endhistory
-   SUBROUTINE errstat_rewind(status, filename, fid, iomsg)
+   SUBROUTINE errstat_rewind(status, filename, fid, iomsg, sim_time)
       INTEGER(KIND=I_P), INTENT(IN) :: status !! Return status from file rewinding.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: filename !! Name of the file being rewound.
       INTEGER(KIND=I_P), INTENT(IN), OPTIONAL :: fid !! Unit ID of the file being rewound.
       CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: iomsg !! Text from the `IOMSG=` specifier of the failing `REWIND`.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h); pass it in calls from the main loop.
 
       CHARACTER(LEN=LENGTH_LINE) :: msg !! Constructed message for the error report.
       CHARACTER(LEN=LENGTH_FILEPATH) :: name !! Name of the file, either given or inquired from `fid`.
@@ -407,7 +419,7 @@ CONTAINS
          IF (PRESENT(iomsg)) THEN
             IF (LEN_TRIM(iomsg) > 0) msg = TRIM(msg)//': '//TRIM(iomsg)
          END IF
-         CALL RAISE_ERROR(ERRLVL_fatal, ERRCODE_rewind, FID_logfile, 0, 0, TRIM(msg))
+         CALL report_diagnostic(ERRLVL_fatal, ERRCODE_rewind, FID_logfile, 0, 0, TRIM(msg), sim_time)
       END IF
    END SUBROUTINE errstat_rewind
 
@@ -420,7 +432,7 @@ CONTAINS
    !> interface. In agreement with User Manual section 1.6.6, ordinary calls
    !> write a numbered diagnostic to a component print unit such as PRI, SPR,
    !> CPR, or MNPR. `IEL` and `CELL` add spatial context when their zero sentinel
-   !> is not used, and the module time `UZNOW` supplies the reported time [h].
+   !> is not used, and `sim_time` supplies the reported time [h].
    !>
    !> Message selectors have the following current behavior:
    !>
@@ -506,8 +518,33 @@ CONTAINS
    !> | 2026-05-08 | SB | Reworked summary output to name the selected print file and write the summary heading to both standard output and `OUT`. |
    !> | 2026-05-10 | SvB | Removed the interactive wait before help-file lookup for noninteractive scripted use. |
    !> | 2026-08-31 | SvB | Moved from [[sglobal]] to [[mod_error]] and renamed the selectors and counters. |
+   !> | 2026-12-23 | SvB | Added the argument `sim_time`, which replaces `UZNOW` from [[sglobal]]. The body is now in [[report_diagnostic]]. |
    !> @endhistory
-   SUBROUTINE RAISE_ERROR(ETYPE, ERRNUM, OUT, IEL, CELL, TEXT)
+   SUBROUTINE RAISE_ERROR(ETYPE, ERRNUM, OUT, IEL, CELL, TEXT, sim_time)
+
+      INTEGER(KIND=I_P), INTENT(IN) :: ETYPE  !! Severity selector: 0--3.
+      INTEGER(KIND=I_P), INTENT(IN) :: ERRNUM !! Diagnostic code; zero requests a summary.
+      INTEGER(KIND=I_P), INTENT(IN) :: OUT    !! Connected formatted unit receiving the immediate diagnostic.
+      INTEGER(KIND=I_P), INTENT(IN) :: IEL    !! Element identifier; zero omits both element and cell fields.
+      INTEGER(KIND=I_P), INTENT(IN) :: CELL   !! VSS cell identifier; zero omits the cell field.
+      CHARACTER(LEN=*), INTENT(IN) :: TEXT    !! Immediate diagnostic or continuation text.
+      REAL(KIND=R8P), INTENT(IN) :: sim_time  !! Simulation time for the header (h).
+
+      CALL report_diagnostic(ETYPE, ERRNUM, OUT, IEL, CELL, TEXT, sim_time)
+
+   END SUBROUTINE RAISE_ERROR
+
+   !> summary: Does the work of [[raise_error]] and of the status checks.
+   !>
+   !> The status checks are also called during the set-up, where no simulation time
+   !> exists. Without `sim_time`, the header has no time.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from the body of [[raise_error]]. |
+   !> @endhistory
+   SUBROUTINE report_diagnostic(ETYPE, ERRNUM, OUT, IEL, CELL, TEXT, sim_time)
 
       IMPLICIT NONE
 
@@ -518,6 +555,7 @@ CONTAINS
       INTEGER(KIND=I_P), INTENT(IN) :: IEL    !! Element identifier; zero omits both element and cell fields.
       INTEGER(KIND=I_P), INTENT(IN) :: CELL   !! VSS cell identifier; zero omits the cell field.
       CHARACTER(LEN=*), INTENT(IN) :: TEXT   !! Immediate diagnostic or continuation text.
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: sim_time !! Simulation time for the header (h).
 
       INTEGER(KIND=I_P), PARAMETER :: NONE = 0 !! No-severity selector.
       INTEGER(KIND=I_P), PARAMETER :: HLP = 8 !! Fixed unit used for an available help file.
@@ -547,12 +585,14 @@ CONTAINS
       IF (ETYPE >= 1 .AND. ETYPE <= 3) THEN
          IF (ETYPE == ERRLVL_fatal) WRITE (OUT, '(//)')
 
-         IF (IEL == 0) THEN
-            WRITE (OUT, 9100) CTYPE(ETYPE), ERRNUM, UZNOW
+         IF (.NOT. PRESENT(sim_time)) THEN
+            WRITE (OUT, 9110) CTYPE(ETYPE), ERRNUM
+         ELSE IF (IEL == 0) THEN
+            WRITE (OUT, 9100) CTYPE(ETYPE), ERRNUM, sim_time
          ELSE IF (CELL == 0) THEN
-            WRITE (OUT, 9100) CTYPE(ETYPE), ERRNUM, UZNOW, IEL
+            WRITE (OUT, 9100) CTYPE(ETYPE), ERRNUM, sim_time, IEL
          ELSE
-            WRITE (OUT, 9100) CTYPE(ETYPE), ERRNUM, UZNOW, IEL, CELL
+            WRITE (OUT, 9100) CTYPE(ETYPE), ERRNUM, sim_time, IEL, CELL
          END IF
       END IF
 
@@ -642,6 +682,7 @@ CONTAINS
       ! ------------------------
 9100  FORMAT(/' !!!', A, I5.4, ' at time =', F12.2, ' hours': &
            &        ', iel =', I5:', cell =', I5)
+9110  FORMAT(/' !!!', A, I5.4)
 9200  FORMAT(A, I1, I3.3, A)
 
 9500  FORMAT(' No. of occurrences of error number', I5.4, ' is', I6)
@@ -650,7 +691,7 @@ CONTAINS
 ! 970804
 91024 FORMAT(' DEPTH OF SURFACE WATER BELOW GROUND = ', G12.6, ' METRES')
 !
-   END SUBROUTINE RAISE_ERROR
+   END SUBROUTINE report_diagnostic
 
    !> summary: Terminates the run, distinguishing fatal from ordinary exits.
    !>

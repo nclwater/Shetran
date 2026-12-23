@@ -224,7 +224,7 @@ CONTAINS
          END IF
 
          ! a positive status is a genuine read error, not an expected end of file
-         CALL errstat_read(read_stat, location, emsg)
+         CALL errstat_read(read_stat, location, emsg, sim_time=UZNOW)
 
          FNEXT(1:NINP) = record(1:NINP)
          INLAST = INTIME
@@ -375,7 +375,7 @@ CONTAINS
             END IF
 
             ! a positive status is a genuine read error, not an expected end of file
-            CALL errstat_read(ios, location, emsg)
+            CALL errstat_read(ios, location, emsg, sim_time=UZNOW)
 
             HNEXT(1:NINP) = record(1:NINP)
             INLAST = INTIME
@@ -541,7 +541,7 @@ CONTAINS
 
       IF (m < 1) THEN
     WRITE (MSG, *) 'Date problem, probably with rainfall or evaporation - are their start dates specified correctly in their files?'
-         CALL RAISE_ERROR(ERRLVL_fatal, 4820, FID_logfile, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_fatal, 4820, FID_logfile, 0, 0, MSG, UZNOW)
       END IF
 
       r = sd(m)

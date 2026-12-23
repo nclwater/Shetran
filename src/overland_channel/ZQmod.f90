@@ -186,7 +186,7 @@ CONTAINS
          IF (LEN_TRIM(headerRaw) == LEN(headerRaw)) THEN
             WRITE (message, '(A,I0,A,I0,A)') 'Header line of ZQ table ', i, ' is too long: the limit is ', &
                LEN(headerRaw) - 1, ' characters.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, 0, 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
 
          nZQcols(i) = 0                                                              ! initialise nZQcols counter
@@ -263,7 +263,7 @@ CONTAINS
             IF (pos - 1 > LENGTH_HEADER) THEN
                WRITE (message, '(A,I0,3A,I0,A)') 'Column header of ZQ table ', i, ' is too long: "', &
                   headerRaw(1:MIN(pos - 1, 80)), '"; the limit is ', LENGTH_HEADER, ' characters.'
-               CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(i), 0, TRIM(message))
+               CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(i), 0, TRIM(message), UZNOW)
             END IF
             headerRawArray(j, i) = headerRaw(1:pos - 1)
             IF (pos <= LEN(headerRaw)) THEN
@@ -346,14 +346,14 @@ CONTAINS
 
       IF (nZQrows(ZQref) < 1 .OR. nZQcols(ZQref) < 2) THEN
          WRITE (message, '(A,I0,A)') 'ZQ table ', ZQref, ' needs at least one row and one column with a threshold.'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message), UZNOW)
       END IF
 
       DO i = 2, nZQrows(ZQref)
          IF (ZQ(i, 1, ZQref) <= ZQ(i - 1, 1, ZQref)) THEN
             WRITE (message, '(A,I0,A,I0,2(A,F0.3),A)') 'ZQ table ', ZQref, ': the levels must increase, but row ', i, &
                ' is at ', ZQ(i, 1, ZQref), ' m, after a row at ', ZQ(i - 1, 1, ZQref), ' m.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message), UZNOW)
          END IF
       END DO
 
@@ -361,7 +361,7 @@ CONTAINS
          IF (headerRealArray(i, ZQref) <= headerRealArray(i - 1, ZQref)) THEN
             WRITE (message, '(A,I0,A,I0,2(A,F0.3),A)') 'ZQ table ', ZQref, ': the thresholds must increase, but column ', i, &
                ' has ', headerRealArray(i, ZQref), ' m, after a column with ', headerRealArray(i - 1, ZQref), ' m.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message), UZNOW)
          END IF
       END DO
 
@@ -416,7 +416,7 @@ CONTAINS
       IF (Zu > ZQ(nZQrows(ZQref), 1, ZQref)) THEN
          WRITE (message, '(A,I0,2(A,F0.3),A)') 'Water level above ZQ table ', ZQref, ': level ', Zu, &
             ' m, last table row ', ZQ(nZQrows(ZQref), 1, ZQref), ' m'
-         CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+         CALL RAISE_ERROR(ERRLVL_fatal, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message), UZNOW)
       END IF
 
       ! start sluice operation loop
@@ -433,7 +433,7 @@ CONTAINS
             ELSE                                                            ! else Zu is below threshold, raise warning and exit loop
                WRITE (message, '(A,I0,2(A,F0.3),A)') 'Water level not above the lowest threshold of ZQ table ', ZQref, &
                   ': level ', Zu, ' m, threshold ', headerRealArray(2, ZQref), ' m'
-               CALL RAISE_ERROR(ERRLVL_warn, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message))
+               CALL RAISE_ERROR(ERRLVL_warn, 1074, FID_logfile, ZQTableLink(ZQref), 0, TRIM(message), UZNOW)
                EXIT
             END IF
          END DO

@@ -86,6 +86,7 @@ MODULE visualisation_interface_centre
       hdf5filename, planfile, checkfile
 
    USE MOD_PARAMETERS, ONLY : LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY : errstat_alloc
 
    IMPLICIT NONE
@@ -371,11 +372,11 @@ CONTAINS
       SELECT CASE(text)
        CASE('static')
          ALLOCATE(r(first_type:0), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "r", location, emsg)
+         CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
          r = outtype(first_type:0)
        CASE('dynamic')
          ALLOCATE(r(1:last_type), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "r", location, emsg)
+         CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
          r = outtype(1:last_type)
       END SELECT
    END FUNCTION get_output_type

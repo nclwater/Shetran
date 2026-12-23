@@ -112,6 +112,7 @@ MODULE SYmod
 
    USE tolerance_testing, ONLY: idimje, dimje, iszero, gezero, gtzero, notzero, isone, notone, eqmarker
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: sim_time => UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile
 
    USE UTILSMOD, ONLY: DCOPY
@@ -238,48 +239,48 @@ CONTAINS
 
       IF (.NOT. ALLOCATED(BARM)) THEN
          ALLOCATE (BARM(NLFEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "BARM", location, emsg)
+         CALL errstat_alloc(ios, "BARM", location, emsg, sim_time=sim_time)
          ALLOCATE (CONCI(NLFEE, NSEDEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "CONCI", location, emsg)
+         CALL errstat_alloc(ios, "CONCI", location, emsg, sim_time=sim_time)
          ALLOCATE (DCIPRM(NLFEE, NSEDEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DCIPRM", location, emsg)
+         CALL errstat_alloc(ios, "DCIPRM", location, emsg, sim_time=sim_time)
          ALLOCATE (DDIPRM(NLFEE, NSEDEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DDIPRM", location, emsg)
+         CALL errstat_alloc(ios, "DDIPRM", location, emsg, sim_time=sim_time)
          ALLOCATE (DRDROP(NELEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DRDROP", location, emsg)
+         CALL errstat_alloc(ios, "DRDROP", location, emsg, sim_time=sim_time)
          ALLOCATE (DUMSED(NLFEE*NSEDEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DUMSED", location, emsg)
+         CALL errstat_alloc(ios, "DUMSED", location, emsg, sim_time=sim_time)
          ALLOCATE (DWAT1(NELEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "DWAT1", location, emsg)
+         CALL errstat_alloc(ios, "DWAT1", location, emsg, sim_time=sim_time)
          ALLOCATE (EPSB(NLFEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "EPSB", location, emsg)
+         CALL errstat_alloc(ios, "EPSB", location, emsg, sim_time=sim_time)
          ALLOCATE (FQCONF(NLFEE, 3), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "FQCONF", location, emsg)
+         CALL errstat_alloc(ios, "FQCONF", location, emsg, sim_time=sim_time)
          ALLOCATE (IDUM1A(NELEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IDUM1A", location, emsg)
+         CALL errstat_alloc(ios, "IDUM1A", location, emsg, sim_time=sim_time)
          ALLOCATE (IDUM1X(NELEE + 3), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "IDUM1X", location, emsg)
+         CALL errstat_alloc(ios, "IDUM1X", location, emsg, sim_time=sim_time)
          ALLOCATE (LDUM(NELEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "LDUM", location, emsg)
+         CALL errstat_alloc(ios, "LDUM", location, emsg, sim_time=sim_time)
          ALLOCATE (LRAIN(NELEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "LRAIN", location, emsg)
+         CALL errstat_alloc(ios, "LRAIN", location, emsg, sim_time=sim_time)
          ALLOCATE (QSDWAT(NLFEE, NSEDEE, 4), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "QSDWAT", location, emsg)
+         CALL errstat_alloc(ios, "QSDWAT", location, emsg, sim_time=sim_time)
          ALLOCATE (QSEDB(NSEDEE, NSYBEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "QSEDB", location, emsg)
+         CALL errstat_alloc(ios, "QSEDB", location, emsg, sim_time=sim_time)
          QSEDB = 0.0D0
          ALLOCATE (QWATB(NSYBEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "QWATB", location, emsg)
+         CALL errstat_alloc(ios, "QWATB", location, emsg, sim_time=sim_time)
          ALLOCATE (SLOPEJ(NELEE, 4), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "SLOPEJ", location, emsg)
+         CALL errstat_alloc(ios, "SLOPEJ", location, emsg, sim_time=sim_time)
          ALLOCATE (TAUJ(NELEE, 4), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "TAUJ", location, emsg)
+         CALL errstat_alloc(ios, "TAUJ", location, emsg, sim_time=sim_time)
          ALLOCATE (TAUK(NELEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "TAUK", location, emsg)
+         CALL errstat_alloc(ios, "TAUK", location, emsg, sim_time=sim_time)
          ALLOCATE (VCFMAX(NLFEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "VCFMAX", location, emsg)
+         CALL errstat_alloc(ios, "VCFMAX", location, emsg, sim_time=sim_time)
          ALLOCATE (VINFMX(NLFEE), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "VINFMX", location, emsg)
+         CALL errstat_alloc(ios, "VINFMX", location, emsg, sim_time=sim_time)
       END IF
 
    END SUBROUTINE INITIALISE_SYMAIN_WORKSPACE
@@ -1745,7 +1746,7 @@ CONTAINS
       ! -----------
 
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(ERRLVL_fatal, 2000, SPR, 0, 0, 'Error(s) detected while checking WAT-SY interface variables')
+         CALL RAISE_ERROR(ERRLVL_fatal, 2000, SPR, 0, 0, 'Error(s) detected while checking WAT-SY interface variables', sim_time)
       END IF
 
    END SUBROUTINE SYERR0
@@ -2065,7 +2066,8 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       ! 6. Epilogue
       ! -----------
       IF (NERR > 0) THEN
-         CALL RAISE_ERROR(ERRLVL_fatal, 2001, SPR, 0, 0, 'Error(s) detected while checking static/initial WAT-SY interface')
+         CALL RAISE_ERROR(ERRLVL_fatal, 2001, SPR, 0, 0, 'Error(s) detected while checking static/initial WAT-SY interface', &
+            sim_time)
       END IF
 
    END SUBROUTINE SYERR1
@@ -2195,7 +2197,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       ! ----------------
       !     * Local counter
       ALLOCATE (RDUM(NXEE*NYEE), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "RDUM", "SYmod:SYERR2", emsg)
+      CALL errstat_alloc(ios, "RDUM", "SYmod:SYERR2", emsg, sim_time=sim_time)
 
       NERR = 0
 
@@ -2431,7 +2433,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       ! 7. Epilogue
       ! -----------
       !
-      IF (NERR > 0) CALL RAISE_ERROR(ERRLVL_fatal, 2000, SPR, 0, 0, 'Error(s) detected while checking SY input data')
+      IF (NERR > 0) CALL RAISE_ERROR(ERRLVL_fatal, 2000, SPR, 0, 0, 'Error(s) detected while checking SY input data', sim_time)
 
       ! the boundary flux is not implemented (see SYBC)
       DO BB = 1, NSYB
@@ -2441,7 +2443,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
             WRITE (message, '(2(A,I0),A)') 'Sediment boundary ', BB, ' (SY62, type ', NSYBCD(BB, 2), &
                ') would be ignored: sediment fluxes at boundaries are not implemented. Use type 1 with zero fluxes.'// &
                ' Found at the start of the sediment component.'
-            CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, NSYBCD(BB, 1), 0, TRIM(message))
+            CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, NSYBCD(BB, 1), 0, TRIM(message), sim_time)
          END IF
       END DO
 
@@ -2678,7 +2680,8 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
             WRITE (SPR, 9150) 'QOC[iel=1,...,NEL][face=', FACE, ']', (QOC(IEL, FACE), IEL=1, NEL)
          END DO
          !
-         CALL RAISE_ERROR(ERRLVL_error, 2003, SPR, 0, 0, 'Error(s) detected while checking time-dependent WAT-SY interface')
+         CALL RAISE_ERROR(ERRLVL_error, 2003, SPR, 0, 0, 'Error(s) detected while checking time-dependent WAT-SY interface', &
+            sim_time)
          !
       END IF
 
@@ -4122,7 +4125,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       !     * [miss off last character to allow eg '3.4.1' is ok in '3.4.1a' ]
       IF (INDEX(SYDVER, SYVER(:LEN(SYVER) - 1)) == 0) THEN
          WRITE (MSG, 9011) SYVER, SYDVER
-         CALL RAISE_ERROR(ERRLVL_warn, 2011, SPR, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_warn, 2011, SPR, 0, 0, MSG, sim_time)
       ELSE
          WRITE (SPR, '(4X,2A/)') 'SY Module Version ', SYVER
       END IF
@@ -4134,7 +4137,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       NREQ = 8
       IF (NELEE < NREQ) THEN
          WRITE (MSG, 9005) NELEE, NREQ
-         CALL RAISE_ERROR(ERRLVL_fatal, 2005, SPR, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_fatal, 2005, SPR, 0, 0, MSG, sim_time)
       END IF
 
       !     * Integer
@@ -4155,7 +4158,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
 
       IF (NSED < 1 .OR. NSED > NSEDEE) THEN
          WRITE (MSG, 9006) NSED, NSEDEE
-         CALL RAISE_ERROR(ERRLVL_fatal, 2006, SPR, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_fatal, 2006, SPR, 0, 0, MSG, sim_time)
       END IF
 
       !     * Floating-point
@@ -4180,7 +4183,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       NREQ = MAX(MAX(5, NSED)*NS, 3*NV)
       IF (NELEE < NREQ) THEN
          WRITE (MSG, 9005) NELEE, NREQ
-         CALL RAISE_ERROR(ERRLVL_fatal, 2005, SPR, 0, 0, MSG)
+         CALL RAISE_ERROR(ERRLVL_fatal, 2005, SPR, 0, 0, MSG, sim_time)
       END IF
 
       !     * Sediment
@@ -4274,14 +4277,14 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
       IF (NSYB > 0) THEN
          IF (NSYB > NSYBEE) THEN
             WRITE (MSG, 9007) NSYB, NSYBEE
-            CALL RAISE_ERROR(ERRLVL_fatal, 2007, SPR, 0, 0, MSG)
+            CALL RAISE_ERROR(ERRLVL_fatal, 2007, SPR, 0, 0, MSG, sim_time)
          END IF
 
          ! * Check workspace array size: part 3
          NREQ = MAX(3*NSYB, NSED*NSYC(1), NSED*2*NSYC(3))
          IF (NELEE < NREQ) THEN
             WRITE (MSG, 9005) NELEE, NREQ
-            CALL RAISE_ERROR(ERRLVL_fatal, 2005, SPR, 0, 0, MSG)
+            CALL RAISE_ERROR(ERRLVL_fatal, 2005, SPR, 0, 0, MSG, sim_time)
          END IF
 
          ! * Integer boundary data
@@ -4295,7 +4298,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
 
             IF (ITYPE < 1 .OR. ITYPE > 4) THEN
                WRITE (MSG, 9008) BB, ITYPE
-               CALL RAISE_ERROR(ERRLVL_fatal, 2008, SPR, 0, 0, MSG)
+               CALL RAISE_ERROR(ERRLVL_fatal, 2008, SPR, 0, 0, MSG, sim_time)
             END IF
 
             ! * condense 4 into 2 by adding cats 2 & 4 to lists for 1 & 3
@@ -4311,7 +4314,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
          IF (NC > 0) THEN
             IF (NC > NSYCEE) THEN
                WRITE (MSG, 9009) NSYC(1), NSYCEE
-               CALL RAISE_ERROR(ERRLVL_fatal, 2009, SPR, 0, 0, MSG)
+               CALL RAISE_ERROR(ERRLVL_fatal, 2009, SPR, 0, 0, MSG, sim_time)
             END IF
 
             CALL ALREAD(3, SYD, SPR, ':SY63', NSED, NC, IDUM0, CDUM, IDUM, DUMMY)
@@ -4325,7 +4328,7 @@ CALL ALCHKI(ERRLVL_error, 2071, SPR, ICOL1, NEL, IUNDEF, IUNDEF, 'NTSOIL[iel,NLY
          IF (NC > 0) THEN
             IF (NC > NSYCEE) THEN
                WRITE (MSG, 9010) NSYC(3), NSYCEE
-               CALL RAISE_ERROR(ERRLVL_fatal, 2010, SPR, 0, 0, MSG)
+               CALL RAISE_ERROR(ERRLVL_fatal, 2010, SPR, 0, 0, MSG, sim_time)
             END IF
 
             CALL ALREAD(3, SYD, SPR, ':SY64', NSED*2, NC, IDUM0, CDUM, IDUM, DUMMY)

@@ -499,7 +499,7 @@ CONTAINS
          IF (ios /= 0) THEN
             mess = 'failed to find line :CM3 in contaminant data file'
             mess = 'GET_NCON_EARLY '//TRIM(mess)
-            CALL RAISE_ERROR(ERRLVL_fatal, 1, FID_logfile, 0, 0, mess)
+            CALL RAISE_ERROR(ERRLVL_fatal, 1, FID_logfile, 0, 0, mess, UZNOW)
             RETURN
          END IF
 
@@ -549,7 +549,7 @@ CONTAINS
          IF (ios /= 0) THEN
             mess = 'failed to find line :SY11 in sediment data file'
             mess = 'GET_NSED_EARLY '//TRIM(mess)
-            CALL RAISE_ERROR(ERRLVL_fatal, 1, FID_logfile, 0, 0, mess)
+            CALL RAISE_ERROR(ERRLVL_fatal, 1, FID_logfile, 0, 0, mess, UZNOW)
             RETURN
          END IF
 

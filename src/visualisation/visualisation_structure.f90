@@ -94,6 +94,7 @@ MODULE visualisation_structure
    USE ISO_C_BINDING, ONLY: C_PTR, C_NULL_PTR, C_LOC, C_F_POINTER, C_ASSOCIATED
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE SGLOBAL, ONLY: UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_dealloc
 
    IMPLICIT NONE
@@ -437,7 +438,7 @@ CONTAINS
       IF (initial) THEN
          initial = F
          ALLOCATE (d(6), STAT=ios, ERRMSG=emsg)
-         call errstat_alloc(ios, "d", location, emsg)
+         call errstat_alloc(ios, "d", location, emsg, sim_time=UZNOW)
       END IF
 
       szii = sz(szo(1)); d(szo(1))%a => dii
@@ -622,10 +623,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pb"
 
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pb
 
 !> @brief Deallocates one consumed integer bank-edge node and its payload.
@@ -651,10 +652,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pe"
 
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pe
 
 !> @brief Deallocates one consumed integer river-edge node and its payload.
@@ -681,10 +682,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pf"
 
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pf
 
 !> @brief Deallocates one consumed real compound node and its payload.
@@ -708,10 +709,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pg"
       TYPE(GS), POINTER :: p !! Consumed node to destroy.
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pg
 
 !> @brief Deallocates one consumed integer middle node and its payload.
@@ -737,10 +738,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pi"
 
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pi
 
 !> @brief Deallocates one consumed real river-edge node and its payload.
@@ -764,10 +765,10 @@ CONTAINS
       CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG= text from the failed (de)allocation.
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pl"
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pl
 
 !> @brief Deallocates one consumed real middle node and its payload.
@@ -791,10 +792,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pm"
       TYPE(MS), POINTER :: p !! Consumed node to destroy.
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pm
 
 !> @brief Deallocates one consumed integer compound node and its payload.
@@ -818,10 +819,10 @@ CONTAINS
       CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG= text from the failed (de)allocation.
       CHARACTER(LEN=*), PARAMETER :: location = "visualisation_structure:deall_pn"
       DEALLOCATE (p%s, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p%s", location, emsg)
+      CALL errstat_dealloc(ios, "p%s", location, emsg, sim_time=UZNOW)
       NULLIFY (p%previous, p%next)
       DEALLOCATE (p, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "p", location, emsg)
+      CALL errstat_dealloc(ios, "p", location, emsg, sim_time=UZNOW)
    END SUBROUTINE deall_pn
 
 !> @brief Allocates the element-member labels for one storage family.
@@ -857,7 +858,7 @@ CONTAINS
       n = MBR_COUNT(typ)
 
       ALLOCATE (r(n), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
 
       SELECT CASE (typ)
        CASE ('BS'); r = bk
@@ -1353,11 +1354,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_BS'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
 
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_real_edges
       IF (.NOT. C_ASSOCIATED(first)) THEN
          first = C_LOC(r)
@@ -1405,10 +1406,10 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_ES'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_integer_edges
       IF (.NOT. C_ASSOCIATED(first)) THEN
          first = C_LOC(r)
@@ -1457,11 +1458,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_GS'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
 
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_real_middle_and_edges
 
       IF (.NOT. C_ASSOCIATED(first)) THEN
@@ -1510,11 +1511,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_IS'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
 
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_integer_middle
 
       IF (.NOT. C_ASSOCIATED(first)) THEN
@@ -1564,11 +1565,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_LS'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
 
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_real_edges
 
       IF (.NOT. C_ASSOCIATED(first)) THEN
@@ -1617,11 +1618,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_MS'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
 
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_real_middle
 
       IF (.NOT. C_ASSOCIATED(first)) THEN
@@ -1671,11 +1672,11 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = 'FOR_NEW_TIME_NS'
 
       ALLOCATE (r, STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r", location, emsg)
+      CALL errstat_alloc(ios, "r", location, emsg, sim_time=UZNOW)
       r%time = time
 
       ALLOCATE (r%s(ilow:ihigh, jlow:jhigh, klow:khigh, ext), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "r%s", location, emsg)
+      CALL errstat_alloc(ios, "r%s", location, emsg, sim_time=UZNOW)
       r%s = default_integer_middle_and_edges
 
       IF (.NOT. C_ASSOCIATED(first)) THEN

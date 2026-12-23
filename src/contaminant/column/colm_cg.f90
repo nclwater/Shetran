@@ -51,7 +51,7 @@
 !> @endhistory
 MODULE COLM_CG
 
-   USE SGLOBAL, ONLY: NELEE, LLEE, NVEE, NOLEE, total_no_elements, top_cell_no
+   USE SGLOBAL, ONLY: NELEE, LLEE, NVEE, NOLEE, total_no_elements, top_cell_no, UZNOW
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc
@@ -163,13 +163,13 @@ CONTAINS
       CHARACTER(LEN=*), PARAMETER :: location = "COLM_CG:deallocate_colm_cg"
 
       deallocate (JKZCOL, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "JKZCOL", location, emsg)
+      CALL errstat_dealloc(ios, "JKZCOL", location, emsg, sim_time=UZNOW)
       deallocate (JOLFN, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "JOLFN", location, emsg)
+      CALL errstat_dealloc(ios, "JOLFN", location, emsg, sim_time=UZNOW)
       deallocate (NOL, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "NOL", location, emsg)
+      CALL errstat_dealloc(ios, "NOL", location, emsg, sim_time=UZNOW)
       deallocate (NOLCE, STAT=ios, ERRMSG=emsg)
-      CALL errstat_dealloc(ios, "NOLCE", location, emsg)
+      CALL errstat_dealloc(ios, "NOLCE", location, emsg, sim_time=UZNOW)
 
    END SUBROUTINE deallocate_colm_cg
 
