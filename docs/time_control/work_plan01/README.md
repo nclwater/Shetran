@@ -98,7 +98,7 @@ Tick when the commit is done.
 | [x] | [2.2](2.02_mod_time_control.md) | New module `mod_time_control` |
 | [x] | [2.3](2.03_cut_after_1060.md) | Step cut after error 1060 |
 | [x] | [2.4](2.04_fr20_checks.md) | Checks of the step settings (FR20) and the run window |
-| [ ] | [2.5](2.05_remove_earray.md) | Remove `EARRAY` |
+| [x] | [2.5](2.05_remove_earray.md) | Remove `EARRAY` |
 | [ ] | [2.6](2.06_clean_up_and_docs.md) | Dead variables and documentation |
 | [ ] | [3.1](3.01_mn_temperature.md) | Nitrate must not write the global `TA` |
 | [ ] | [3.2](3.02_reader.md) | Reader for met series |

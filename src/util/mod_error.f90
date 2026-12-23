@@ -25,11 +25,12 @@
 !> | 2026-10-08 | SvB | - | Replaced the suppressing `error_mode` with the opt-in `err_set_wait_on_error` for `-wait-on-error`. |
 !> | 2026-12-23 | SvB | - | The simulation time is an argument of the reporting routines; the module no longer reads `UZNOW`. |
 !> | 2026-12-23 | SvB | - | Messages no longer request or cancel a cut of the time step, see [[mod_time_control:time_request_reduction]]. |
+!> | 2026-12-23 | SvB | - | Removed the lines after 1003 and 1024, which printed the undefined `EARRAY(1)`. |
 !> @endhistory
 MODULE mod_error
 
    USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_FILEPATH, LENGTH_LINE
-   USE SGLOBAL, ONLY: EARRAY, rootdir
+   USE SGLOBAL, ONLY: rootdir
    USE stdlib_strings, ONLY: to_string
 
    IMPLICIT NONE
@@ -440,8 +441,7 @@ CONTAINS
    !> through three. Only selectors one through three receive a formatted
    !> severity line, and only `ERRLVL_fatal` terminates. A zero `IEL`
    !> suppresses both spatial fields; otherwise a zero `CELL` suppresses only
-   !> the cell field. Codes 1003 and 1024 append a numeric line read from
-   !> `EARRAY(1)`.
+   !> the cell field.
    !>
    !> The per-code summary decomposes `ERRNUM` into `AMODL=ERRNUM/1000` and
    !> `ERRN=MOD(ERRNUM,1000)`. `error_counter(0:ERR_limit_error_codes,0:3)`,
@@ -462,12 +462,6 @@ CONTAINS
    !> filename for `OUT`, and tells the user to inspect it. Per-code counts,
    !> constructed help paths, help text, and the final total are then written
    !> only to standard output.
-   !>
-   !> @warning
-   !> No current source assignment initializes `EARRAY(1)`, although codes 1003
-   !> and 1024 print it as maximum head difference and surface-water depth.
-   !> Those appended numeric diagnostics are therefore undefined.
-   !> @endwarning
    !>
    !> @warning
    !> Current calls with codes 4820, 4998, 4999, and 2107 lie outside the
@@ -585,16 +579,6 @@ CONTAINS
          IF (VALID) error_counter(ERRN, AMODL) = error_counter(ERRN, AMODL) + 1
       END IF
 
-      ! Write specific error messages
-      ! -----------------------------
-      IF (ERRNUM == 1003) THEN
-         WRITE (OUT, 91003) EARRAY(1)
-         ! 970804
-      ELSE IF (ERRNUM == 1024) THEN
-         WRITE (OUT, 91024) EARRAY(1)
-         !
-      END IF
-
       ! Write summary
       ! -------------
       IF (ETYPE == ERRLVL_fatal .OR. ERRNUM == 0) THEN
@@ -638,8 +622,6 @@ CONTAINS
                END IF
             END DO error_loop
          END DO module_loop
-
-         !WRITE (*, 9600) error_counter_total
       END IF
 
       ! Stop?
@@ -654,11 +636,6 @@ CONTAINS
 9200  FORMAT(A, I1, I3.3, A)
 
 9500  FORMAT(' No. of occurrences of error number', I5.4, ' is', I6)
-9600  FORMAT(/' ### End of summary: recorded error count is', I7, ' ###'/)
-91003 FORMAT(' MAXIMUM DIFFERENCE (DHMAX) = ', G12.6, ' METRES')
-! 970804
-91024 FORMAT(' DEPTH OF SURFACE WATER BELOW GROUND = ', G12.6, ' METRES')
-!
    END SUBROUTINE report_diagnostic
 
    !> summary: Terminates the run, distinguishing fatal from ordinary exits.

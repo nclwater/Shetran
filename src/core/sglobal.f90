@@ -46,13 +46,6 @@
 !> read the argument.
 !> @endnote
 !>
-!> @warning
-!> `EARRAY(1)` is printed for errors 1003 and 1024, but no current assignment to
-!> `EARRAY` exists in the source tree. Those numeric diagnostic values are
-!> therefore undefined. These current behaviours are documented here rather than
-!> changed.
-!> @endwarning
-!>
 !> The retained Monte Carlo names (`szmonte`, `ran2monte1`, `ran2monte2`,
 !> `pcmonte`, and `montec`) and `text32` have no current consumers. Their more
 !> specific historical meanings cannot be established from the active code.
@@ -78,7 +71,7 @@
 !> | 2026-08-22 | SvB | 4.6.4 | Removed `NXOCEE`; the OC row solver is sized from the active maximum row width established by [[ocmod:ocind]]. |
 !> | 2026-08-31 | SvB | - | Moved `ERROR`, `ALSTOP`, and the error-accounting state to [[mod_error]]; renamed the retained timestep-reduction flags. |
 !> | 2026-10-08 | SvB | - | Removed `error_mode`; the `-wait-on-error` request now lives in [[mod_error]]. |
-!> | 2026-12-23 | SvB | - | Moved `UZNOW` to [[mod_time_control]]; removed the two timestep-reduction flags. |
+!> | 2026-12-23 | SvB | - | Moved `UZNOW` to [[mod_time_control]]; removed the two timestep-reduction flags and `EARRAY`. |
 !> @endhistory
 MODULE sglobal
 
@@ -94,7 +87,7 @@ MODULE sglobal
    PUBLIC :: DIRQQ, filnam, cnam, rootdir, hdf5filename, visualisation_plan_filename, visualisation_check_filename
    PUBLIC :: cellarea, DXQQ, DYQQ, ZGRUND
    PUBLIC :: marker999, imarker, izero, ione, izero1, ione1, zero, half, one, two, three, five, vsmall, zero1, one1
-   PUBLIC :: EARRAY, text32
+   PUBLIC :: text32
 
    ! --------------------------------------------------------------------
    ! System Version and Banners
@@ -174,7 +167,6 @@ MODULE sglobal
    ! --------------------------------------------------------------------
    ! Miscellaneous Global Variables
    ! --------------------------------------------------------------------
-   REAL(KIND=R8P) :: EARRAY(1) !! Numeric context read for errors 1003/1024; no current producer initializes it.
    CHARACTER(32) :: text32 !! Inactive retained shared text workspace; no current consumer.
 
 END MODULE sglobal
