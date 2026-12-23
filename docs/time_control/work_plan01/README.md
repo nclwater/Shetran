@@ -95,7 +95,7 @@ Tick when the commit is done.
 | [x] | [1.6](1.06_snow_state.md) | Snow state |
 | [x] | [1.7](1.07_hotstart_interim.md) | Hotstart, interim checks |
 | [x] | [2.1](2.01_time_as_argument.md) | Simulation time as an argument of the error routines |
-| [ ] | [2.2](2.02_mod_time_control.md) | New module `mod_time_control` |
+| [x] | [2.2](2.02_mod_time_control.md) | New module `mod_time_control` |
 | [ ] | [2.3](2.03_cut_after_1060.md) | Step cut after error 1060 |
 | [ ] | [2.4](2.04_fr20_checks.md) | Checks of the step settings (FR20) and the run window |
 | [ ] | [2.5](2.05_remove_earray.md) | Remove `EARRAY` |

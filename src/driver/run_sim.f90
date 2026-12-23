@@ -14,8 +14,8 @@
 !> |:------|:-------------------------|
 !> | Timestep selection | [[rest:tmstep]], increment `NSTEP`, copy `UZNEXT` to `OCNEXT`. |
 !> | Land hydrology | [[etmod:etsim]], then [[vsmod:vssim]]. |
-!> | Time advance | `UZNOW = UZNOW + UZNEXT`; channel rainfall, evaporation, and well-transfer terms are updated for links. |
-!> | Surface routing | [[ocmod:ocsim]], then `OCNOW = UZNOW`. |
+!> | Time advance | [[mod_time_control:time_advance]]; channel rainfall, evaporation, and well-transfer terms are updated for links. |
+!> | Surface routing | [[ocmod:ocsim]], then [[mod_time_control:time_finish_oc]]. |
 !> | Optional sediment | [[symod:symain]] when `BEXSY` and `UZNOW >= TSH-TIH`. |
 !> | Optional contaminants | [[frmod:incm]] on the first active contaminant step, then [[cmmod:cmsim]] on later active steps. |
 !> | Output and balances | [[rest:balwat]], [[frmod:frmb]], optional [[symod:balsed]], result/hotstart/time-counter output, visualisation, and [[frmod:froutput]]. |
@@ -50,6 +50,7 @@
 MODULE run_sim
 
    USE SGLOBAL
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, UZNOW, TIH, TTH, time_advance, time_finish_oc, time_run_is_complete
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, ERRLVL_fatal
@@ -59,15 +60,15 @@ MODULE run_sim
 !USE SGLOBAL, ONLY : nxee, nyee, nlfee, nvee, nelee, &
 !                 llee, NVSEE, NLYREE, NOCTAB, NXSCEE !NEEDED ONLY FOR AD
    USE AL_G, ONLY: nx, ny, icmref, icmxy, ngdbgn
-   USE AL_C, ONLY: uznext, pnetto, arxl, dtuz, eevap, icmbk, &
-      nvswlt, qvswel, tih, ns, nv, sfb, spr, srb, syd, icmrf2, nbface, &
+   USE AL_C, ONLY: pnetto, arxl, eevap, icmbk, &
+      nvswlt, qvswel, ns, nv, sfb, spr, srb, syd, icmrf2, nbface, &
       nlyr, ntsoil, nvc, clenth, cwidth, &
       dhf, vspor, zbfull, bexbk, linkns, isort, clai, draina, plai, qoc, idum, dummy, cmp
 
-   USE AL_D, ONLY: eswa, nstep, ocnext, epot, nmc, obspe, &
-      ocnow, bexsy, bexcm, precip_m_per_s, &
+   USE AL_D, ONLY: eswa, epot, nmc, obspe, &
+      bexsy, bexcm, precip_m_per_s, &
       mbflag, bhotpr, hotime, hot, cstore, dq0st, &
-      dqist, dqist2, sd, ts, nsmc, bhotst, tim, tth, bhotrd, tmax
+      dqist, dqist2, sd, ts, nsmc, bhotst, tim
    USE FRmod, ONLY: tsh, tch, bstore, btime
    USE VSmod, ONLY: VSSIM, &
       RLFTIM, icsoilsv !THESE NEEDED ONLY FOR AD
@@ -88,7 +89,7 @@ MODULE run_sim
    USE VISUALISATION_INTERFACE_LEFT, ONLY: GET_NSED_EARLY, GET_NCON_EARLY    !VISVISVIS
 !NEEDED ONLY FOR AD
    USE AL_C, ONLY: eruz
-   USE AL_D, ONLY: mblink, mbface, ae, s, erz, esoil, eint, pnet, timeuz, drain, sf, pe, u, vht, rn, vpd, ta
+   USE AL_D, ONLY: mblink, mbface, ae, s, erz, esoil, eint, pnet, drain, sf, pe, u, vht, rn, vpd, ta
    USE colm_c1, ONLY: z2sq   !"JE"
    USE ocmod, ONLY: qfnext, hoclst, hocprv, qocfin, hocnxt, hocnxv
    USE OCQDQMOD, ONLY: hocnow, qocf, xafull !, firstocqdq
@@ -131,10 +132,10 @@ CONTAINS
 !>
 !> | Step | Action |
 !> |:-----|:-------|
-!> | Select timestep | `TMSTEP` sets `UZNEXT`; `NSTEP` increments and `OCNEXT=UZNEXT`. |
+!> | Select timestep | `TMSTEP` sets `UZNEXT`, `DTUZ`, `OCNEXT` and `NSTEP` through [[mod_time_control]]. |
 !> | Land hydrology | `ETSIM` runs first, then `VSSIM`; only after both does `UZNOW` advance. |
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
-!> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW=UZNOW`. |
+!> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
 !> | Sediment and contaminants | `FRSORT` refreshes ordering; `SYMAIN` runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
 !> | Output | Water balance, monthly balance, optional sediment balance, result output, hot-start output, visualisation, progress, and `FROUTPUT('main ')` are written. |
 !>
@@ -220,7 +221,6 @@ CONTAINS
       CALL FRINIT
       CALL RECORD_VISUALISATION_DATA(rzero) ! Visualisation data record
       CALL FRSORT
-      IF (.NOT. BHOTRD) UZNEXT = TMAX
       CALL FROUTPUT('start')  ! Initialization output (sb 08/03/06)
 
       ! Format and print the simulation start date
@@ -263,9 +263,6 @@ CONTAINS
 
       DO
          CALL TMSTEP   !set timestep
-         !print'(F14.2)', uznow
-         NSTEP = NSTEP + 1
-         OCNEXT = UZNEXT
          !-----------------------------------
          !         ET COMPONENT
          !-----------------------------------
@@ -274,7 +271,7 @@ CONTAINS
          !         VSS COMPONENT
          !-----------------------------------
          CALL VSSIM
-         UZNOW = UZNOW + UZNEXT
+         CALL time_advance()
          ! post-processing
          ! CALCULATE RAINFALL INTO THE CHANNEL, INCLUDING ANY CONJUNCTIVE USE
          ! TRANSFER OF WATER FROM WELLS
@@ -293,7 +290,7 @@ CONTAINS
          !         OC COMPONENT
          !-----------------------------------
          CALL OCSIM
-         OCNOW = UZNOW
+         CALL time_finish_oc()
          !-----------------------------------
          !         SY/CM COMPONENTS
          !-----------------------------------
@@ -400,7 +397,7 @@ CONTAINS
             call flush (OUTPUT_UNIT)
             icounter3 = icounter3 + 24
          end if
-         IF (UZNOW >= (TTH - TIH)) EXIT
+         IF (time_run_is_complete()) EXIT
       END DO
 
       ! this line is to clear the progress line after the simulation has finished

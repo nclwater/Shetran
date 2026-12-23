@@ -63,13 +63,14 @@
 MODULE ETmod
 
    USE SGLOBAL
+   USE mod_time_control, ONLY: DTUZ, UZNOW, time_advance_et
    USE AL_G, ONLY: ICMREF, NGDBGN, ICMREF
-   USE AL_C, ONLY: NVC, DTUZ, NRD, RDF, ERUZ, DELTAZ, CLAI, PNETTO, DRAINA, ESOILA, &
-                   NHBED, PLAI, NVSWLT, QVSWEL, eevap, UZNEXT, CWIDTH, &
+   USE AL_C, ONLY: NVC, NRD, RDF, ERUZ, DELTAZ, CLAI, PNETTO, DRAINA, ESOILA, &
+                   NHBED, PLAI, NVSWLT, QVSWEL, eevap, CWIDTH, &
                    FHBED, NLYRBT, vspsi, NV
    USE AL_D, ONLY: NMC, NRAINC, NM, NRAIN, U, PE, OBSPE, RN, VPD, PNET, precip_m_per_s, CPLAI, EINT, CSTOLD, CSTORE, &
                    EPOT, EINTA, ERZA, ESWA, BEXSM, DRAIN, ERZ, AE, HRUZ, ESOIL, &
-                   NSMT, S, TIMEUZ, BWIDTH, &
+                   NSMT, S, BWIDTH, &
                    sf, sd, ts, nsmc !THESE NEEDED ONLY FOR AD
    USE mod_load_filedata, ONLY: ALCHK
 
@@ -888,7 +889,7 @@ CONTAINS
 !> clock:
 !>
 !> \[
-!> DTUZ=3600\,UZNEXT,\qquad TIMEUZ\leftarrow TIMEUZ+UZNEXT.
+!> TIMEUZ\leftarrow TIMEUZ+UZNEXT.
 !> \]
 !>
 !> The loop covers land elements `NGDBGN:total_no_elements`; channel-link
@@ -945,9 +946,7 @@ CONTAINS
 
       !----------------------------------------------------------------------*
 
-      DTUZ = UZNEXT*3600.0D0
-
-      TIMEUZ = TIMEUZ + UZNEXT
+      CALL time_advance_et()
 
       ! Loop over land-elements
       DO IEL = NGDBGN, total_no_elements

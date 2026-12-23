@@ -23,6 +23,7 @@
 !> @endhistory
 MODULE utilsmod
    USE SGLOBAL
+   USE mod_time_control, ONLY: UZNOW
    USE tolerance_testing, ONLY: iszero, iszero_a, i_iszero_a2, notzero
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, FID_logfile, ERR_STOP, errstat_read
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, R8P

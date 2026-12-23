@@ -61,16 +61,18 @@ MODULE FRmod
    USE stdlib_system, ONLY: join_path
    USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: ERROR_UNIT, IOSTAT_END
    USE SGLOBAL
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH, TMAX, PALFA, PMAX, &
+                   time_set_window, time_configure, time_restore
    USE CONT_CC, ONLY: CCAPE, CCAPR, CCAPB, GNN, alphbd, alphbs, alpha, fads
    USE AL_G, ONLY: NX, NY, ICMREF, ICMXY, NGDBGN
    USE AL_C, ONLY: ARXL, BEXBK, BFB, BHB, BUG, CWIDTH, CLENTH, CMD, CMP, CMT, CMB, clai, &
-                   DELTAZ, DRAINA, dhf, DUMMY, DTUZ, EEVAP, ESOILA, &
+                   DELTAZ, DRAINA, dhf, DUMMY, EEVAP, ESOILA, &
                    FHBED, ISORT, IDUM, ICMRF2, ICMBK, JVSACN, JVSDEL, LINKNS, LFB, LHB, LGB, &
                    NBFACE, NV, NLYRBT, NRD, NLYR, NHBED, NTSOIL, NVC, NVSSPC, NVSSPT, NVSWLI, NVSWLT, NWELBT, NS, NWELTP, &
                    plai, PNETTO, &
                    QH, QVSH, QVSSPR, QVSWEL, QVSWLI, QVSV, QOC, QBKB, QBKF, &
                    RDL, RDF, SYD, SPR, &
-                   TIH, UZNEXT, VSPSI, VSD, VSTHE, VSI, VSPOR, WLD, WBERR, ZBEFF, ZBFULL, ZLYRBT, ZVSNOD, &
+                   VSPSI, VSD, VSTHE, VSI, VSPOR, WLD, WBERR, ZBEFF, ZBFULL, ZLYRBT, ZVSNOD, &
                    ZVSPSL, MND, MNFC, MNFN, MNPL, MNPR, MNOUT1, MNOUT2, MNOUTPL, INITIALISE_AL_C3
    USE AL_D, ONLY: BALANC, BEXSZ, BEXEX, BEXSY, BEXCM, BEXSM, BEXOC, BEXET, BEXUZ, BKD, BHOTRD, BWIDTH, &
                    BHOTST, BHOTTI, BHOTPR, &
@@ -79,8 +81,8 @@ MODULE FRmod
                    IOCORS, ICLNUM, NCLASS, ICLIST, IODATA, IOELEM, IOSTA, IOSTEP, IOEND, IORES, IOTIME, INGRID, &
                    LCODEY, LCODEX, MBLINK, MBFACE, MBFLAG, MBYEAR, MSM, MAS, MED, MBMON, MBDAY, &
                    NXM1, NYM1, NRAINC, NMC, NM, NSET, NXP1, NYP1, NXE, NYE, NSMC, NGRID, NOCBCC, NOCBCD, NRAIN, NXEP1, NYEP1, &
-                   OCD, OFB, OHB, OCNOW, precip_m_per_s, PSTART, PRD, PPD, PMAX, PALFA, PREST, QMAX, RES, RHOSAR, RESFIL, &
-                   SF, SMD, SD, TIMEUZ, TS, TIM, TMAX, TTH, UZVAL, VHT, VED, VSE, TOUTPUT, zqd
+                   OCD, OFB, OHB, precip_m_per_s, PSTART, PRD, PPD, PREST, QMAX, RES, RHOSAR, RESFIL, &
+                   SF, SMD, SD, TS, TIM, UZVAL, VHT, VED, VSE, TOUTPUT, zqd
    USE OCmod, ONLY: LINKNO, OCLTL
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE UTILSMOD, ONLY: AREADR, AREADI, HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
@@ -125,7 +127,6 @@ MODULE FRmod
    LOGICAL :: BFRTS2 !! Print values exchanged between the frame and components each timestep.
    LOGICAL :: BINFRP !! Echo frame input data to the print file.
    LOGICAL :: BTIME  !! Enable time-series result processing.
-   LOGICAL :: BSOFT  !! Enable the shortened-timestep soft start.
    LOGICAL :: BSTORE !! Enable the legacy result-output method.
    LOGICAL :: BPPNET !! Print net precipitation arrays.
    LOGICAL :: BPEPOT !! Print potential-evaporation arrays.
@@ -162,7 +163,7 @@ MODULE FRmod
    PRIVATE
 
    PUBLIC :: FROPEN, FRINIT, FRSORT, FROUTPUT, FRMB, FRRESP, FRIND, FRLTL, INCM, & !REST NEEDED FOR AD ONLY
-             qoctot, uzold, bsoft, tsh, tch, bstore, btime, next_hour, icounter2, DATE_FROM_HOUR, &
+             qoctot, uzold, tsh, tch, bstore, btime, next_hour, icounter2, DATE_FROM_HOUR, &
              sedtot, sedfinetot, contamtot
 
 CONTAINS
@@ -1283,6 +1284,7 @@ CONTAINS
       CHARACTER(LEN=10) :: atemp
       INTEGER :: n_records !! Number of complete records read from the hotstart file.
       REAL(KIND=R8P) :: last_time !! Time of the last complete record in the hotstart file (hours).
+      REAL(KIND=R8P) :: step_last !! Length of the last step before the hotstart time (hours).
       CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
 
       DATA AIOSTO/'11111111111111111111'/
@@ -1370,9 +1372,10 @@ CONTAINS
 
          n_records = 0
          last_time = zero
+         step_last = zero
 
          hotstart_read: DO
-            READ (HOT, *, IOSTAT=ios, IOMSG=emsg) atemp, HOTIME, UZNEXT, top_cell_no, atemp, &
+            READ (HOT, *, IOSTAT=ios, IOMSG=emsg) atemp, HOTIME, step_last, top_cell_no, atemp, &
                (CSTORE(IEL), IEL=NGDBGN, total_no_elements), atemp, &
                (rdd(IEL), IEL=1, total_no_elements), atemp, &
                ((rddq(IEL, K), IEL=1, total_no_elements), K=1, 4), atemp, &
@@ -1414,10 +1417,8 @@ CONTAINS
          WRITE (FID_logfile, '(// A, F10.2, A /)') ' ^^^ HOTSTART OF SIMULATION AT TIME ', HOTIME, ' ^^^'
 
          ALLOUT = HOTIME + DTAO
-         UZNOW = HOTIME
-         OCNOW = HOTIME
+         CALL time_restore(HOTIME, step_last)
          UZVAL = UZNOW + UZNEXT
-         TIMEUZ = HOTIME
          BHOTTI = HOTIME
 
          ! --- WRITE SET OF DATA TO RES FILES AT HOTSTART TIME
@@ -4915,7 +4916,7 @@ CONTAINS
 !>
 !> | Phase | Main action |
 !> |:------|:------------|
-!> | Reset state | Clear vegetation defaults, reset `precip_m_per_s`, reset `TIMEUZ`, and clear `CSTORE` only when not reading a hot start. |
+!> | Reset state | Clear vegetation defaults, reset `precip_m_per_s`, and clear `CSTORE` only when not reading a hot start. |
 !> | ET control records | Read print flags, `BMETAL`, optional `BMETDATES`, input timesteps, and measured-potential-evaporation flags. |
 !> | Vegetation loop | Read ET8 parameters, optional time-varying parameter tables, optional `PS1`/`RCF`/`FET` tables, and root-density values. |
 !> | Time-series priming | Read and discard the first row from `PRD`/`EPD` when `BMETAL` is true, otherwise from `MED`; also check `TAH`/`TAL` when station temperature output is active. |
@@ -4933,7 +4934,7 @@ CONTAINS
 !>
 !> | Group | Variables |
 !> |:------|:----------|
-!> | ET timing | `DTMET`, `DTMET2`, `DTMET3`, `TIMEUZ` |
+!> | ET timing | `DTMET`, `DTMET2`, `DTMET3` |
 !> | Vegetation/root state | `NRD`, `CLAI`, `RDL`, `PLAI`, `VHT`, `RDF` |
 !> | Rainfall and canopy storage | `precip_m_per_s`, `CSTORE` |
 !> | ET mode/control flags | `MEASPE`, `MODE`, `NF`, `BMETP`, `BINETP`, `BMETAL`, `BMETDATES`, `BAR` |
@@ -5024,7 +5025,6 @@ CONTAINS
       END IF
 
       precip_m_per_s = 0.0D0
-      TIMEUZ = 0.0D0
 
       !-----READ PRINTCONTROL PARAMETERS
       !:ET1
@@ -5337,7 +5337,7 @@ CONTAINS
 !> |:------|:---------------------|
 !> | Run identity and dimensions | Print version/banner, read catchment title, `NX`, `NY`, simulation start/end, and sediment/contaminant start dates. |
 !> | Grid and output timing | Read `DXIN`, `DYIN`, `DTAO`, `IAOUT`, `BINFRP`, `BFRTS1`, `BFRTS2`, `BSTORE`, and `PSTART`. |
-!> | Timestep controls | Read `PMAX`, `PALFA`, `QMAX`, `TMAX`, and `BSOFT`; cap `TMAX` at 2 h and set `PREST=1+PALFA`. |
+!> | Timestep controls | Read `PMAX`, `PALFA`, `QMAX`, `TMAX`, and `BSOFT`, pass them to [[mod_time_control:time_configure]] and set `PREST=1+PALFA`. |
 !> | Optional printed arrays | Read `BPPNET`, `BPEPOT`, `BPQOC`, `BPDEP`, `BPQF`, `BPQH`, `BPQSZ`, `BPHSZ`, `BPBAL`, and `BPSD` only when `IAOUT=2`. |
 !> | Component flags and hot start | Read optional-component flags `BEXSM`, `BEXBK`, `BEXSY`, `BEXCM`, then hot-start controls. |
 !> | Codes and geometry | Read station/type counts, discard obsolete river-lining record, read default codes, grid mask, OC link-code layouts, and call [[frind]]. |
@@ -5392,6 +5392,10 @@ CONTAINS
                  jsyear, jsmth, jsday, jshour, jsmin, jcyear, jcmth, jcday, jchour, jcmin, j, k, &
                  nlyrct, ipr, idmc, idra, idve, idlyr, i1, i2, i, ipflg, iel, ios
       DOUBLE PRECISION :: tthx
+      REAL(KIND=R8P) :: rain_largest !! `PMAX` (mm).
+      REAL(KIND=R8P) :: growth !! `PALFA`.
+      REAL(KIND=R8P) :: step_longest !! `TMAX` (hours).
+      LOGICAL :: use_soft_start !! `BSOFT`.
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER :: location = 'FRmod:INFR' !! Location string for read-error reports.
 
@@ -5519,15 +5523,10 @@ CONTAINS
       ! :FR20
       READ (FRD, '(20A4)', IOSTAT=ios, IOMSG=emsg) TITLE
       CALL errstat_read(ios, location, emsg)
-      READ (FRD, '(4F7.0,L7)', IOSTAT=ios, IOMSG=emsg) PMAX, PALFA, QMAX, TMAX, BSOFT
+      READ (FRD, '(4F7.0,L7)', IOSTAT=ios, IOMSG=emsg) rain_largest, growth, QMAX, step_longest, use_soft_start
       CALL errstat_read(ios, location, emsg)
 
-      ! PMAX = one
-      ! PALFA = 0.15D0
-      IF (TMAX > 2.0D0) THEN
-         WRITE (FID_logfile, *) '^^^ TIMESTEP LIMITED TO 2 HOURS ^^^'
-         TMAX = 2.0D0
-      END IF
+      CALL time_configure(step_longest, growth, rain_largest, use_soft_start)
 
       PREST = (1.0D0 + PALFA)
 
@@ -5570,8 +5569,8 @@ CONTAINS
 200   FORMAT(' ', 80('*'))
 
       ! CONVERT STARTTIME AND ENDTIME TO HOURS.
-      TIH = HOUR_FROM_DATE(ISYEAR, ISMTH, ISDAY, ISHOUR, ISMIN)
-      TTH = HOUR_FROM_DATE(IEYEAR, IEMTH, IEDAY, IEHOUR, IEMIN)
+      CALL time_set_window(HOUR_FROM_DATE(ISYEAR, ISMTH, ISDAY, ISHOUR, ISMIN), &
+                           HOUR_FROM_DATE(IEYEAR, IEMTH, IEDAY, IEHOUR, IEMIN))
       TTHX = TTH - TIH
 
       WRITE (FID_logfile, 210) ISYEAR, ISMTH, ISDAY, ISHOUR, ISMIN, IEYEAR, &

@@ -98,6 +98,7 @@
 !> @endhistory
 MODULE VSmod
    USE SGLOBAL
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH
    USE mod_load_filedata, ONLY: ALSPRD, ALREAD
 
    USE tolerance_testing, ONLY: dimje, ltzero, gtzero, gezero, iszero, notzero, &
@@ -108,13 +109,11 @@ MODULE VSmod
 
 !USE SGLOBAL,  ONLY :
    USE AL_G, ONLY: ICMREF, NX, NY, ICMXY, NGDBGN
-   USE AL_C, ONLY: BHB, BFB, bexbk, DTUZ, deltaz, dummy, DHF, ESOILA, ERUZ, EEVAP, &
+   USE AL_C, ONLY: BHB, BFB, bexbk, deltaz, dummy, DHF, ESOILA, ERUZ, EEVAP, &
                    FHBED, ISORT, jvsacn, JVSDEL, idum, icmbk, LFB, LHB, LINKNS, lgb, &
                    NWELBT, NWELTP, NVSSPC, NVSWLI, NTSOIL, nhbed, NVC, NRD, nlyrbt, NVSWLT, NVSSPT, NBFACE, NS, nlyr, &
                    PNETTO, QVSSPR, QVSBF, QH, QVSWEL, QBKF, QBKB, QVSV, QVSWLI, QVSH, QBKI, &
-                   tih, UZNEXT, &
-                   vsd, VSI, VSPSI, VSTHE, VSPOR, WLD, ZVSPSL, zlyrbt, zvsnod, zbeff, INITIALISE_AL_C, INITIALISE_AL_C2, TIH
-   USE AL_D, ONLY: TTH
+                   vsd, VSI, VSPSI, VSTHE, VSPOR, WLD, ZVSPSL, zlyrbt, zvsnod, zbeff, INITIALISE_AL_C, INITIALISE_AL_C2
 !USE VSINIT_INC
 !USE VSCOM1_INC
 !USE VSSOIL_INC

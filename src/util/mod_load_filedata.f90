@@ -58,6 +58,7 @@
 MODULE mod_load_filedata
 
    USE SGLOBAL
+   USE mod_time_control, ONLY: UZNOW
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, errstat_fileclose
    USE tolerance_testing, ONLY: idimje
    use mod_parameters

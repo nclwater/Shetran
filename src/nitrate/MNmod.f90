@@ -56,7 +56,7 @@ module MNmod
    use sglobal, only: llee, nconee, nelee, nlfee, nlyree, npelee, npltee, nsee, nvee, nxee, nyee
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
-   USE SGLOBAL, ONLY: sim_time => UZNOW
+   USE mod_time_control, ONLY: sim_time => UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
    use mod_load_filedata, only: alallf, alalli, alchk, alchki, alintp, alred2, alredc, alredf, alredi, alredl

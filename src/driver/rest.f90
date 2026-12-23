@@ -29,18 +29,19 @@
 MODULE rest
    USE SGLOBAL
 !USE SGLOBAL,    ONLY : NELEE, NVEE
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, TIMEUZ, UZNOW, TIH, TTH, &
+      time_start_step, time_limit_rain_current, time_limit_rain_record, time_step_is_valid, time_commit_step
    USE AL_G, ONLY: icmref
-   USE AL_C, ONLY: ARXL, CWIDTH, CLAI, DELTAZ, DTUZ, EEVAP, ERUZ, tih, &
+   USE AL_C, ONLY: ARXL, CWIDTH, CLAI, DELTAZ, EEVAP, ERUZ, &
       NLYRBT, NV, &
-      PLAI, PNETTO, QVSBF, QVSWEL, QBKF, QOC, QVSH, UZNEXT, VSTHE, WBERR
-   USE AL_D, ONLY: flerrc, balanc, syerrc, cmerrc, nstep, carea, DTMET2, BHOTRD, &
+      PLAI, PNETTO, QVSBF, QVSWEL, QBKF, QOC, QVSH, VSTHE, WBERR
+   USE AL_D, ONLY: flerrc, balanc, syerrc, cmerrc, carea, DTMET2, BHOTRD, &
       BHOTTI, EPD, NM, PRD, NRAIN, DTMET3, PE, DTMET, MED, RN, OBSPE, &
-      U, TA, VPD, TMAX, VHT, TIMEUZ, SD, PALFA, BEXSM, PMAX, precip_m_per_s, NRAINC, &
-      tah, tal, ista, TTH
+      U, TA, VPD, VHT, SD, BEXSM, precip_m_per_s, NRAINC, &
+      tah, tal, ista
    USE ETmod, ONLY: MODECS, CSTCAP, RELCST, TIMCST, NCTCST, CSTCA1, MODEPL, RELPLA, TIMPLA, NCTPLA, &
       PLAI1, MODECL, RELCLA, TIMCLA, NCTCLA, CLAI1, MODEVH, RELVHT, TIMVHT, NCTVHT, &
       VHT1, BMETP, BMETAL, BMETDATES, MEASPE, del, NROWCST, NROWPLA, NROWCLA, NROWVHT
-   USE FRmod, ONLY: BSOFT
    USE UTILSMOD, ONLY: HOUR_FROM_DATE, TERPO1, TIME_TOLERANCE
    USE stdlib_system, ONLY: base_name
 
@@ -977,22 +978,15 @@ CONTAINS
 
 !> Computes the next simulation timestep and reads any required meteorological data.
 !>
-!> `TMSTEP` is called once per model step. The candidate timestep is limited
-!> by soft-start growth, snowmelt conditions, forcing-data record boundaries,
-!> the configured maximum timestep, and runtime reductions triggered by
-!> selected flow errors; it then advances the meteorological data ([[metin]])
-!> needed for the chosen step. This routine is the main point where
+!> `TMSTEP` is called once per model step. It determines the length of the step
+!> with the routines of [[mod_time_control]], which hold the rules, and reads the
+!> meteorological data ([[metin]]) needed for it. This routine is the main point where
 !> meteorological file timing and hydrological stability controls meet before
 !> the next model step is taken.
 !>
-!> The candidate timestep is first reduced by these controls:
-!>
-!> | Control | Code expression | Effect |
-!> |:--------|:-----------------|:-------|
-!> | Growth from previous step | `UZNEXT*(1+PALFA)` | Prevents abrupt timestep expansion. |
-!> | Soft start | `TMAX*0.05*1.03**NSTEP` for the first 102 steps when `BSOFT` is true | Starts the run with smaller steps; disabled for hot starts. |
-!> | Snowmelt | `0.5` h when snow is present and any met station has `TA>0` | Limits melt-period steps. |
-!> | Runtime errors | `UZNEXT/10` or `UZNEXT/100`, lower-bounded by `0.0003` h | Retries after selected flow errors (`flag_runtime_reduction_errors`/`flag_runtime_reduction_e1060`, cleared after use). |
+!> The first estimate ([[mod_time_control:time_start_step]]) is limited by the
+!> growth from the last step, the soft start, 0.5 h if snow is present and any met
+!> station has `TA>0`, and a cut requested by [[ocmod2:OCFIX]].
 !>
 !> For date-aware forcing (`BMETDATES`) the first call checks that `PRD`,
 !> `EPD`, and optional `TAH`/`TAL` records do not start after the simulation
@@ -1008,9 +1002,10 @@ CONTAINS
 !> \]
 !>
 !> If any accumulated station total would exceed `PMAX`, the timestep is
-!> reduced to the crossing time; if the resulting `UZNEXT` still falls below
-!> \(5\times10^{-5}\) h the run stops fatally (`ERROR` code 1025) since this
-!> normally indicates a data problem. The final element precipitation rate is
+!> reduced to the crossing time ([[mod_time_control:time_limit_rain_current]],
+!> [[mod_time_control:time_limit_rain_record]]). A step below
+!> \(5\times10^{-5}\) h is a fatal error (1025), since this normally indicates
+!> a data problem. The final element precipitation rate is
 !> then
 !>
 !> \[
@@ -1031,14 +1026,15 @@ CONTAINS
 !> | 2020-07-07 | SB | - | Added timestep reduction after selected runtime errors. |
 !> | 2026-03-19 | SB | 4.6.1 | Added date-aware checks for meteorological forcing files. |
 !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with named `DO`/`CYCLE`/`EXIT` loop constructs. |
+!> | 2026-12-23 | SvB | - | Moved the rules for the length of the step to [[mod_time_control]]. |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
 
 ! Locals, etc
       INTEGER             :: I, IEL, IFLAG, IOS
-      DOUBLE PRECISION    :: TEND, TSNOW, TSOFT, UZTEST, PTOT(NRAIN)
-      LOGICAL             :: EXITT, SMFLAG
+      DOUBLE PRECISION    :: TSOFT, PTOT(NRAIN)
+      LOGICAL             :: is_limited_by_rain, is_melt_possible
       LOGICAL             :: PRDFIRST = .TRUE., PRDFIRST1 = .TRUE.
       LOGICAL             :: EPDFIRST = .TRUE., EPDFIRST1 = .TRUE.
       LOGICAL             :: TAHFIRST = .TRUE., TAHFIRST1 = .TRUE.
@@ -1053,44 +1049,13 @@ CONTAINS
 ! ----------------------------------------------------------------------
 !  1.  COMPUTE EXPECTED TiMeSTEP
 ! ----------------------------------------------------------------------
-      ! CALCULATE REDUCED TIMESTEP FOR SOFTSTART
-      TSOFT = TMAX
-
-      ! sb soft start not needed for hot start?
-      IF (BHOTRD) BSOFT = .FALSE.
-
-      IF (BSOFT .AND. NSTEP <= 102) TSOFT = TMAX*0.05d0*1.03d0**NSTEP
-
-      ! CALCULATE REDUCED TIMESTEP FOR SNOWMELT
-      TSNOW = TMAX
+      ! snow can melt if there is snow and any station is above 0 degrees C
+      is_melt_possible = .FALSE.
       IF (BEXSM) THEN
-         SMFLAG = .FALSE.
-         DO I = 1, NM
-            IF (TA(I) > 0.0d0) SMFLAG = .TRUE.
-         END DO
-
-         IF (SMFLAG) THEN
-            snowmelt_check: DO IEL = total_no_links + 1, total_no_elements
-               IF (SD(IEL) > 0.0d0) THEN
-                  TSNOW = 0.5d0
-                  EXIT snowmelt_check
-               END IF
-            END DO snowmelt_check
-         END IF
+         IF (ANY(TA(1:NM) > 0.0D0)) is_melt_possible = ANY(SD(total_no_links + 1:total_no_elements) > 0.0D0)
       END IF
 
-      ! SET TIMESTEP LENGTH
-      UZNEXT = MIN(UZNEXT*(1.0d0 + PALFA), TSOFT, TSNOW)
-
-      ! SB 07072020 reduce timestep if there are errors 1024,1030,1060
-      IF (flag_runtime_reduction_e1060) THEN
-         UZNEXT = MAX(0.0003d0, UZNEXT/10.0d0)
-      ELSEIF (flag_runtime_reduction_errors) THEN
-         UZNEXT = MAX(0.0003d0, UZNEXT/100.0d0)
-      END IF
-
-      flag_runtime_reduction_e1060 = .FALSE.
-      flag_runtime_reduction_errors = .FALSE.
+      CALL time_start_step(is_melt_possible, TSOFT)
 
 ! ----------------------------------------------------------------------
 !  2.  READ METEOROLOGICAL DATA AND REDUCE TMSTEP IF NECESSARY
@@ -1278,57 +1243,24 @@ CONTAINS
          END DO
       END IF
 
-! set period of validity of current data
-      EXITT = .FALSE.
+      ! rain of the step, with the current record
+      CALL time_limit_rain_current(METIME, PINP(1:NRAIN), PTOT, is_limited_by_rain)
 
-      timestep_reduction_loop: DO
-         TEND = MIN(UZNOW + UZNEXT, METIME)
-
-         ! store first period of precipitation using array slicing
-         PTOT(1:NRAIN) = (TEND - UZNOW)*PINP(1:NRAIN)
-
-         IF (EXITT) EXIT timestep_reduction_loop
-
-         ! test if timestep reduction required without reading any prec. data
-         DO I = 1, NRAIN
-            IF (PTOT(I) > PMAX) THEN
-               EXITT = .TRUE.
-               UZNEXT = MIN(UZNEXT, PMAX/PINP(I))
-            END IF
-         END DO
-
-         ! If we didn't trigger an exit condition, break the loop naturally
-         IF (.NOT. EXITT) EXIT timestep_reduction_loop
-      END DO timestep_reduction_loop
-
-! read in prec. data if required, test for timestep reduction,
-! and accumulate total prec.
-      meteorological_loop: DO WHILE (.NOT. EXITT .AND. METIME < UZNOW + UZNEXT)
+      ! read further records up to the end of the step
+      DO WHILE (.NOT. is_limited_by_rain .AND. METIME < UZNOW + UZNEXT)
          IFLAG = 1
          CALL METIN(IFLAG)
-
-         DO I = 1, NRAIN
-            IF (PTOT(I) + (METIME - MELAST)*PINP(I) > PMAX) THEN
-               EXITT = .TRUE.
-               UZTEST = MELAST - UZNOW + (PMAX - PTOT(I))/PINP(I)
-               UZNEXT = MIN(UZNEXT, UZTEST)
-            END IF
-         END DO
-
-         TEND = MIN(UZNOW + UZNEXT, METIME)
-
-         ! Accumulate using array slicing
-         PTOT(1:NRAIN) = PTOT(1:NRAIN) + (TEND - MELAST)*PINP(1:NRAIN)
-      END DO meteorological_loop
+         CALL time_limit_rain_record(MELAST, METIME, PINP(1:NRAIN), PTOT, is_limited_by_rain)
+      END DO
 
 ! check for invalid timestep (could be a result of data errors)
-      IF (UZNEXT < 5.0D-5) THEN
+      IF (.NOT. time_step_is_valid()) THEN
          WRITE (FID_logfile, "(////'UZNEXT = ',G14.6, /' TSOFT = ',G14.6, /'MELAST = ',G14.6, "// &
             "/'METIME = ',G14.6 /, 'PREC.STN.   PINP        PTOT'/)") &
             UZNEXT, TSOFT, MELAST, METIME
          WRITE (FID_logfile, "(4X,I4,2G14.6)") (I, PINP(I), PTOT(I), I=1, NRAIN)
-         CALL RAISE_ERROR(ERRLVL_fatal, 1025, FID_logfile, 0, 0, 'INVALID TIMESTEP', UZNOW)
       END IF
+      CALL time_commit_step()
 
       ! calculate average value over timestep (& convert mm/h to m/s)
       DO IEL = 1, total_no_elements

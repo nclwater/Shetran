@@ -51,7 +51,8 @@
 !> @endhistory
 MODULE COLM_CG
 
-   USE SGLOBAL, ONLY: NELEE, LLEE, NVEE, NOLEE, total_no_elements, top_cell_no, UZNOW
+   USE SGLOBAL, ONLY: NELEE, LLEE, NVEE, NOLEE, total_no_elements, top_cell_no
+   USE mod_time_control, ONLY: UZNOW
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc

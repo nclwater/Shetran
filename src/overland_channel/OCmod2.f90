@@ -66,8 +66,9 @@ MODULE OCmod2
    USE SGLOBAL
 
    USE tolerance_testing, ONLY: notzero, iszero, gtzero, dimje
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_warn, FID_logfile
+   USE mod_time_control, ONLY: UZNOW, time_request_reduction
 
    USE ZQmod, ONLY: get_ZQTable_value
    USE AL_D, ONLY: ZQweirsill, ZQTableRef
@@ -1704,12 +1705,15 @@ CONTAINS
       DOUBLE PRECISION, PARAMETER :: UHCRIT = 1.0D-7 !! Minimum admissible flow rate, \([L^2/T]\).
       DOUBLE PRECISION, PARAMETER :: HCRIT = 1.0D-7  !! Minimum admissible surface water depth, \([L]\).
       DOUBLE PRECISION, PARAMETER :: HERROR = 1.0D-5 !! Minimum inoffensive negative surface water depth, \([L]\), used as the diagnostic-warning threshold.
+      REAL(KIND=R8P), PARAMETER :: DIVISOR_DEPTH_CREATED = 100.0_R8P !! Cut of the next step if water had to be created.
+      REAL(KIND=R8P), PARAMETER :: DIVISOR_NOT_CONVERGED = 10.0_R8P !! Cut of the next step if the criteria could not be met.
 
       INTEGER          :: IELc, IFACE, IBR, idum
       INTEGER          :: JEL, JFACE, PPP, PASSS, PEL, PEL0, PFACE, PFACE0
       DOUBLE PRECISION :: DQE, DZE, QE, ZE, DHQ, DHH, DDZ, DQE0, FDQE, H
       DOUBLE PRECISION :: DQA, DZA, QA, ZA, QQ, QQMIN, Qasum, SGN, ZG, DXY(0:1), rdum4(4)
       LOGICAL          :: AOK, QSMALL, HSMALL, FAIL, FAILP, TEST, FLAG(4)
+      LOGICAL          :: is_depth_created
       CHARACTER(132)   :: MSG
 
       !----------------------------------------------------------------------*
@@ -1740,6 +1744,7 @@ CONTAINS
       ! the buffered form must not be the default. INTENT(INOUT) is required:
       ! the routine reads the incoming state before correcting it.
       AOK = .FALSE.
+      is_depth_created = .FALSE.
 
       pass_loop: DO PASSS = 1, NPASS
 
@@ -1862,6 +1867,7 @@ CONTAINS
                         ! PERF FIX: Unrolled the array slice rdum4(1:2)
                         WRITE (MSG, 91030) rdum4(1), rdum4(2), idum, rdum4(4)
                         CALL RAISE_ERROR(ERRLVL_warn, 1030, FID_logfile, ielc, 0, MSG, UZNOW)
+                        is_depth_created = .TRUE.
                      END IF
                   END IF
                END IF
@@ -1882,6 +1888,7 @@ CONTAINS
                   ! PERF FIX: Unrolled the array slice rdum4(1:3)
                   WRITE (MSG, 91024) rdum4(1), rdum4(2), rdum4(3)
                   CALL RAISE_ERROR(ERRLVL_warn, 1024, FID_logfile, ielc, 0, MSG, UZNOW)
+                  is_depth_created = .TRUE.
                END IF
             END IF
 
@@ -1893,7 +1900,12 @@ CONTAINS
 
       END DO pass_loop
 
-      IF (.NOT. AOK) CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
+      IF (.NOT. AOK) THEN
+         CALL RAISE_ERROR(ERRLVL_warn, 1060, FID_logfile, 0, 0, 'OC flow criteria could not be met', UZNOW)
+         CALL time_request_reduction(DIVISOR_NOT_CONVERGED)
+      ELSE IF (is_depth_created) THEN
+         CALL time_request_reduction(DIVISOR_DEPTH_CREATED)
+      END IF
 
       ! FORMAT STATEMENTS (Safely compiled exactly once)
 91024 FORMAT('Surface water depth adjusted from', SP, 1PG15.7, ' to zero', ': depth created =', 2G15.7)

@@ -1,9 +1,9 @@
 # Unit tests
 
-Three independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
+Four independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
 the visualisation parser tests, the open-channel row-width test described under
-*OC row width* below, and the tests of the input series described under
-*Input series*.
+*OC row width* below, the tests of the input series described under
+*Input series*, and those of the time step described under *Time control*.
 
 # Visualisation parser tests
 
@@ -83,6 +83,7 @@ ctest --test-dir build -R '^visualisation_read\.unit$' --output-on-failure
 ctest --test-dir build -R '^visualisation_read\.examples$' --output-on-failure
 ctest --test-dir build -R '^oc_row_width\.unit$' --output-on-failure
 ctest --test-dir build -R '^input_series\.unit$' --output-on-failure
+ctest --test-dir build -R '^time_control\.' --output-on-failure
 ```
 
 On Windows with Intel Fortran:
@@ -139,6 +140,30 @@ vegetation tables. The suite asserts:
   row.
 
 The series are written to scratch files, so no input files are required.
+
+# Time control
+
+Status: implemented.
+
+`time_control.*` covers `src/util/mod_time_control.f90`, which holds the length
+of the time step and the simulation clock. The module keeps its state, so each
+case is a test of its own; the case is the argument of the executable. Results
+are compared exactly.
+
+| Case | Asserts |
+|:-----|:--------|
+| `growth` | First step is `TMAX`; growth by `1 + PALFA` after a cut, up to `TMAX` |
+| `soft_start` | Limit of the soft start up to `NSTEP` = 102, none afterwards |
+| `melt` | 0.5 h while snow can melt |
+| `rain_current`, `rain_record` | At most `PMAX` of rain, reached in the current or in a further record |
+| `requests` | The largest requested cut counts, in any order, once, and messages do not cancel it |
+| `floor` | A cut stops at 0.0003 h and never lengthens a shorter step |
+| `hotstart` | Clock and step continue, the soft start is off |
+| `clock` | Order in which `TIMEUZ`, `UZNOW` and `OCNOW` move; end of the run |
+| `late_limit`, `commit_twice` | A call outside the sequence stops with error 1071 |
+| `invalid_step` | A step below 5·10⁻⁵ h stops with error 1025 |
+
+No example reaches the cases `requests` and `floor`.
 
 # Shared assertion support
 

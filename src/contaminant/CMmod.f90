@@ -52,7 +52,7 @@ MODULE CMmod
       nlf => total_no_links, area => cellarea, NEL => total_no_elements, &
       ZERO, ONE, TWO, HALF, DYQQ, DXQQ, ZGRUND
 
-   USE SGLOBAL, ONLY: sim_time => UZNOW
+   USE mod_time_control, ONLY: DTUZ, TIH, sim_time => UZNOW
    USE mod_error, ONLY: RAISE_ERROR
    USE tolerance_testing, ONLY: notzero, iszero, gtzero, ltzero, gezero, idimje
 
@@ -652,7 +652,7 @@ CONTAINS
       USE COLM_CG
       USE LINK_CW
       USE PLANT_CC
-      USE SGLOBAL, ONLY: uznow
+      USE mod_time_control, ONLY: UZNOW
       USE AL_D, ONLY: TA
 
       IMPLICIT NONE

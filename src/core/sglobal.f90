@@ -8,9 +8,8 @@
 !> lists form its interface. The imported `I_P`, `R8P`, and `LENGTH_FILEPATH`
 !> parameters remain private.
 !>
-!> Error reporting itself now lives in [[mod_error]]. Only the two
-!> timestep-reduction request flags remain here, because `mod_error` uses
-!> `sglobal` and the dependency cannot run both ways.
+!> Error reporting lives in [[mod_error]], the time step and the simulation clock
+!> in [[mod_time_control]].
 !>
 !> Compile-time limits are capacities, not the active problem size. The manual's
 !> array-size table describes their configured values; setup must keep every
@@ -30,7 +29,6 @@
 !> | `top_cell_no` | [[vsmod:VSIN]] | Greatest active VSS cell index; starts at `-1` and is recomputed during VSS setup. |
 !> | `DXQQ`, `DYQQ`, `cellarea` | [[frmod:FRDIM]] | Active element plan dimensions and their product after overlap corrections. |
 !> | `ZGRUND` | Frame and OC input/setup | Ground-surface elevation for active elements. |
-!> | `UZNOW` | [[shetran]], [[frmod:FRINIT]], [[run_sim:SIMULATION]] | Current time [h]; hot start replaces initial zero. |
 !> | `DIRQQ`, `CNAM`, `rootdir` | [[getdirqq:get_dir_and_catch]] | Rundata directory, catchment name, and launch directory. |
 !> | `filnam` | Command-line setup and [[frmod:FROPEN]] | Rundata path, then mutable `FROPEN` record buffer. |
 !> | Visualisation filenames | [[frmod:FROPEN]] | Nonblank records 48--50 provide plan, check, and HDF5 paths. |
@@ -49,12 +47,6 @@
 !> @endnote
 !>
 !> @warning
-!> `flag_runtime_reduction_errors` and `flag_runtime_reduction_e1060` have no
-!> declaration initializers, and every [[mod_error:RAISE_ERROR]] call clears both
-!> before setting one for error 1024/1030 or 1060. Consequently an intervening
-!> error call can erase a pending timestep-reduction request before
-!> [[rest:TMSTEP]] consumes it.
-!>
 !> `EARRAY(1)` is printed for errors 1003 and 1024, but no current assignment to
 !> `EARRAY` exists in the source tree. Those numeric diagnostic values are
 !> therefore undefined. These current behaviours are documented here rather than
@@ -86,6 +78,7 @@
 !> | 2026-08-22 | SvB | 4.6.4 | Removed `NXOCEE`; the OC row solver is sized from the active maximum row width established by [[ocmod:ocind]]. |
 !> | 2026-08-31 | SvB | - | Moved `ERROR`, `ALSTOP`, and the error-accounting state to [[mod_error]]; renamed the retained timestep-reduction flags. |
 !> | 2026-10-08 | SvB | - | Removed `error_mode`; the `-wait-on-error` request now lives in [[mod_error]]. |
+!> | 2026-12-23 | SvB | - | Moved `UZNOW` to [[mod_time_control]]; removed the two timestep-reduction flags. |
 !> @endhistory
 MODULE sglobal
 
@@ -99,8 +92,7 @@ MODULE sglobal
              NOCTAB, NSEDEE, NCONEE, NOLEE, NPLTEE, NPELEE, max_no_snowmelt_slugs, NXSCEE
    PUBLIC :: total_no_elements, total_no_links, top_cell_no, szmonte, ran2monte1, ran2monte2, pcmonte, montec
    PUBLIC :: DIRQQ, filnam, cnam, rootdir, hdf5filename, visualisation_plan_filename, visualisation_check_filename
-   PUBLIC :: UZNOW, cellarea, DXQQ, DYQQ, ZGRUND
-   PUBLIC :: flag_runtime_reduction_errors, flag_runtime_reduction_e1060
+   PUBLIC :: cellarea, DXQQ, DYQQ, ZGRUND
    PUBLIC :: marker999, imarker, izero, ione, izero1, ione1, zero, half, one, two, three, five, vsmall, zero1, one1
    PUBLIC :: EARRAY, text32
 
@@ -156,20 +148,10 @@ MODULE sglobal
    CHARACTER(LEN=LENGTH_FILEPATH) :: hdf5filename !! HDF5 pathname from nonblank rundata record 50.
    CHARACTER(LEN=LENGTH_FILEPATH) :: visualisation_plan_filename !! Visualisation-plan pathname from nonblank rundata record 48.
    CHARACTER(LEN=LENGTH_FILEPATH) :: visualisation_check_filename !! Visualisation-check pathname from nonblank rundata record 49.
-   REAL(KIND=R8P) :: UZNOW !! Current simulation time measured from the configured start [h].
    REAL(KIND=R8P), DIMENSION(nelee) :: cellarea !! Plan area of each active element, `DXQQ*DYQQ` [m2].
    REAL(KIND=R8P), DIMENSION(nelee) :: DXQQ !! Corrected x-direction plan dimension of each active element [m].
    REAL(KIND=R8P), DIMENSION(nelee) :: DYQQ !! Corrected y-direction plan dimension of each active element [m].
    REAL(KIND=R8P), DIMENSION(nelee) :: ZGRUND !! Ground-surface elevation of each active element [m].
-   ! --------------------------------------------------------------------
-   ! Model Timestep Control Flags
-   ! --------------------------------------------------------------------
-   ! Written by [[mod_error:RAISE_ERROR]] and consumed by [[rest:TMSTEP]]. They stay
-   ! here rather than in [[mod_error]] so that `mod_error` can use `sglobal`
-   ! without a circular dependency.
-   LOGICAL :: flag_runtime_reduction_errors !! Latest `ERROR` call requested timestep reduction for error 1024 or 1030.
-   LOGICAL :: flag_runtime_reduction_e1060 !! Latest `ERROR` call requested the separate timestep reduction for error 1060.
-
    ! --------------------------------------------------------------------
    ! Mathematical and Numerical Constants
    ! --------------------------------------------------------------------

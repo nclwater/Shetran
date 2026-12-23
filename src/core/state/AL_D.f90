@@ -28,7 +28,7 @@
 !> Manual section 2.2 says `PMAX` and `PALFA` are hardcoded and their FR20
 !> values ignored. In the current [[frmod:infr]], the assignments that would
 !> hardcode them are commented out: both values are read from FR20 and used by
-!> [[rest:tmstep]]. `TOUTPUT` is likewise an output interval, not an absolute
+!> [[mod_time_control]]. `TOUTPUT` is likewise an output interval, not an absolute
 !> next-output time.
 !>
 !> No current source routine explicitly assigns `MBLINK`, `MBFACE`, or
@@ -113,7 +113,6 @@ MODULE AL_D
    INTEGER, PARAMETER :: NYE = NYEE !! Legacy y workspace capacity alias.
 
 ! Time-dependent integer state.
-   INTEGER :: NSTEP  !! Current coupled simulation timestep number.
    INTEGER :: NRPD   !! Legacy precipitation-record counter.
    INTEGER :: NSMT   !! Current ET/snowmelt coupling control for one element.
    INTEGER :: MBYEAR !! Calendar year of the next mass-balance report.
@@ -127,20 +126,14 @@ MODULE AL_D
    DOUBLEPRECISION :: QMAX    !! Maximum permitted overland/channel face discharge magnitude (m3/s); nonpositive disables the check.
    DOUBLEPRECISION :: BHOTTI  !! Requested/read hotstart time (h).
    DOUBLEPRECISION :: BHOTST  !! Interval between hotstart outputs (h).
-   DOUBLEPRECISION :: PMAX    !! Maximum rainfall depth permitted in one model timestep (mm).
-   DOUBLEPRECISION :: PALFA   !! Fractional timestep growth factor used by `TMSTEP`.
-   DOUBLEPRECISION :: TMAX    !! Maximum/basic coupled model timestep, capped at two hours (h).
    DOUBLEPRECISION :: CAREA   !! Total active catchment plan area (m2).
    DOUBLEPRECISION :: BWIDTH  !! Nominal explicit-bank width used in frame geometry (m).
-   DOUBLEPRECISION :: TTH     !! Simulation end as an absolute hour count (h).
    DOUBLEPRECISION :: DTMET2  !! Separate precipitation input interval (h).
    DOUBLEPRECISION :: DTMET3  !! Separate potential-evaporation input interval (h).
    DOUBLEPRECISION :: TOUTPUT !! Interval for regular text/CSV outputs; defaults to 24 h (h).
 
 ! Per-step scalar state.
    DOUBLEPRECISION :: UZVAL  !! Next upper-zone/VSS solution time used in hotstart handling (h).
-   DOUBLEPRECISION :: OCNOW  !! Start time of the current overland/channel step (h).
-   DOUBLEPRECISION :: OCNEXT !! Duration of the current overland/channel step (h).
    DOUBLEPRECISION :: HRUZ   !! Current element's surface-water depth workspace (m).
    DOUBLEPRECISION :: PNET   !! Current element's net throughfall rate workspace (mm/s).
    DOUBLEPRECISION :: PE     !! Current element's available potential-evaporation rate (mm/s).
@@ -152,7 +145,6 @@ MODULE AL_D
    DOUBLEPRECISION :: CSTOLD !! Current element's canopy storage at step start (mm).
    DOUBLEPRECISION :: CPLAI  !! Current element's intercepted-area fraction, `min(CLAI,1)*PLAI`.
    DOUBLEPRECISION :: PREST  !! Unused legacy value set to `1+PALFA` during frame initialization.
-   DOUBLEPRECISION :: TIMEUZ !! Current elapsed ET/snow/VSS model time (h).
    DOUBLEPRECISION :: HOTIME !! Current/last hotstart time (h).
 
 ! Process and optional-file switches.

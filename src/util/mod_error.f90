@@ -9,18 +9,11 @@
 !> the global capacity/state module, and so that its consumers declare the
 !> dependency explicitly.
 !>
-!> The two timestep-reduction request flags remain in [[sglobal]]: `ERROR`
-!> writes them and [[rest:TMSTEP]] consumes them, and keeping them there
-!> avoids a circular dependency between this module and `sglobal`.
-!>
 !> @note
 !> The simulation time is passed by the caller, so this module does not depend
 !> on the module that holds the clock.
 !> @endnote
 !>
-!> @todo Figure a way to do `flag_runtime_reduction_errors` and
-!> `flag_runtime_reduction_e1060` more elegantly - best might be with the
-!> general state tracker.
 !> @todo Split error message initialization and printing into separate methods
 !> for better modularity.
 !>
@@ -31,12 +24,12 @@
 !> | 2026-08-31 | SvB | - | Split fatal from ordinary termination in `ALSTOP`, added `err_set_wait_on_exit`, and widened the help-line buffer to `LENGTH_LINE`. |
 !> | 2026-10-08 | SvB | - | Replaced the suppressing `error_mode` with the opt-in `err_set_wait_on_error` for `-wait-on-error`. |
 !> | 2026-12-23 | SvB | - | The simulation time is an argument of the reporting routines; the module no longer reads `UZNOW`. |
+!> | 2026-12-23 | SvB | - | Messages no longer request or cancel a cut of the time step, see [[mod_time_control:time_request_reduction]]. |
 !> @endhistory
 MODULE mod_error
 
    USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_FILEPATH, LENGTH_LINE
-   USE SGLOBAL, ONLY: EARRAY, rootdir, &
-                      flag_runtime_reduction_errors, flag_runtime_reduction_e1060
+   USE SGLOBAL, ONLY: EARRAY, rootdir
    USE stdlib_strings, ONLY: to_string
 
    IMPLICIT NONE
@@ -470,19 +463,6 @@ CONTAINS
    !> constructed help paths, help text, and the final total are then written
    !> only to standard output.
    !>
-   !> Errors 1024 and 1030 request the stronger timestep reduction through
-   !> `flag_runtime_reduction_errors`; error 1060 requests the separate
-   !> reduction through `flag_runtime_reduction_e1060`. [[rest:TMSTEP]] divides
-   !> its proposed timestep by 100 or 10 respectively, subject to a 0.0003 h
-   !> floor, and clears the flags after consuming them.
-   !>
-   !> @warning
-   !> This routine clears both timestep-reduction flags at the start of every
-   !> call. Consequently the flags describe only the most recent diagnostic:
-   !> any later unrelated error or warning can erase a pending request before
-   !> `TMSTEP` reads it.
-   !> @endwarning
-   !>
    !> @warning
    !> No current source assignment initializes `EARRAY(1)`, although codes 1003
    !> and 1024 print it as maximum head difference and surface-water depth.
@@ -576,10 +556,6 @@ CONTAINS
 
       helppath = '/helpmessages'
 
-      ! SB 07072020 reduce timestep if there are errors 1024,1030,1060
-      flag_runtime_reduction_errors = .FALSE.
-      flag_runtime_reduction_e1060 = .FALSE.
-
       ! Write general error message
       ! ---------------------------
       IF (ETYPE >= 1 .AND. ETYPE <= 3) THEN
@@ -617,14 +593,6 @@ CONTAINS
       ELSE IF (ERRNUM == 1024) THEN
          WRITE (OUT, 91024) EARRAY(1)
          !
-      END IF
-
-      ! SB 07072020 reduce timestep if there are errors 1024,1030,1060
-      IF (ERRNUM == 1024 .OR. ERRNUM == 1030) THEN
-         flag_runtime_reduction_errors = .TRUE.
-      END IF
-      IF (ERRNUM == 1060) THEN
-         flag_runtime_reduction_e1060 = .TRUE.
       END IF
 
       ! Write summary

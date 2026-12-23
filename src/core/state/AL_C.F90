@@ -95,7 +95,6 @@ MODULE AL_C
    INTEGER, PARAMETER :: MNOUT2 = 59  !! Nitrate nitrogen extra-output unit.
    INTEGER, PARAMETER :: MNOUTPL = 60 !! Nitrate plant-output unit.
 
-   DOUBLEPRECISION TIH !! Simulation start as an absolute hour count returned by `HOUR_FROM_DATE` (h).
 
 ! Plan and column geometry.
    INTEGER, DIMENSION(NELEE) :: NBFACE !! External boundary-face number by boundary element; zero otherwise.
@@ -174,8 +173,6 @@ MODULE AL_C
 
    DOUBLEPRECISION, DIMENSION(NELEE, NSEDEE) :: SBERR !! Sediment balance-error state by element and size fraction.
 
-   DOUBLEPRECISION DTUZ   !! Current coupled VSS/ET timestep in seconds (s).
-   DOUBLEPRECISION UZNEXT !! Current model timestep expressed in hours (h).
 !PRIVATE :: NELEE, LLEE, NLFEE, NVSEE, NXEE, NYEE, NSEDEE, NVEE, NLYREE, NSEE
 
 CONTAINS

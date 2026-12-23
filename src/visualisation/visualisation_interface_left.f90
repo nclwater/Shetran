@@ -91,7 +91,8 @@ MODULE visualisation_interface_left
    USE AL_C, ONLY: deltaz, esoila, qvsv, vspsi, vsthe, zvspsl
    USE AL_D, ONLY: bexcm, bexsy, cstore, dxin, dyin, einta, epot, erza, sd
    USE AL_G, ONLY: icmref, icmxy, nx, ny
-   USE SGLOBAL, ONLY: DIRQQ, shever, ROOTDIR, hdf5filename, uznow, &
+   USE mod_time_control, ONLY: UZNOW
+   USE SGLOBAL, ONLY: DIRQQ, shever, ROOTDIR, hdf5filename, &
       planfile => visualisation_plan_filename, &
       checkfile => visualisation_check_filename
    USE CONT_CC, ONLY: cccc, nnncon => ncon, ssss

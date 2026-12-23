@@ -81,11 +81,11 @@
 !> @endhistory
 PROGRAM SHETRAN
 
-   ! Shared filenames, time, constants, and error service.
+   ! Shared filenames, constants, and error service.
    USE SGLOBAL
 
-   ! Shared timestep number.
-   USE AL_D, ONLY: nstep
+   ! Simulation time.
+   USE mod_time_control, ONLY: UZNOW
 
    ! Retained no-op floating-point-trap hook.
    USE mod_load_filedata, ONLY : ALTRAP
@@ -127,10 +127,6 @@ PROGRAM SHETRAN
 
    ! Retain the legacy startup call; the current hook enables no traps.
    CALL ALTRAP
-
-   ! Initialize the timestep count and elapsed simulation time [h].
-   nstep = 0
-   uznow = zero
 
    ! Open the rundata-controlled model inputs and outputs.
    CALL FROPEN

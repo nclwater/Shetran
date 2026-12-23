@@ -41,8 +41,7 @@
 !> @endnote
 module ZQmod
 
-   USE sglobal, ONLY: UZNOW                                                 ! simulation time (hours)
-   USE AL_C, ONLY: DTUZ, UZNEXT                                           ! DTUZ is unused; UZNEXT is the time step to be added to the previous time to get the current time
+   USE mod_time_control, ONLY: UZNOW, UZNEXT                                ! simulation time and current time step (hours)
    USE AL_D, ONLY: zqd, NoZQTables, ZQTableLink, ZQTableFace, ZQweirSill     ! module state shared with OCQDQ
    USE mod_parameters                                                          ! general parameters
    USE mod_error, ONLY: errstat_alloc, errstat_fileclose, errstat_fileopen, errstat_read, errstat_rewind, errstat_write, &

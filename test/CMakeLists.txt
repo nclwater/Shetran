@@ -42,6 +42,7 @@ add_executable(visualisation_read_tests
     "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
     "${CMAKE_SOURCE_DIR}/src/visualisation/visualisation_read_parser.f90"
     "${CMAKE_SOURCE_DIR}/src/visualisation/visualisation_read.f90"
     ${SHETRAN_TEST_SUPPORT_SOURCES}
@@ -113,6 +114,7 @@ add_executable(input_series_tests
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/tolerance_testing.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
     "${CMAKE_SOURCE_DIR}/src/core/state/AL_G.F90"
     "${CMAKE_SOURCE_DIR}/src/core/state/AL_C.F90"
     "${CMAKE_SOURCE_DIR}/src/util/utilsmod.f90"
@@ -142,6 +144,54 @@ add_test(
 set_tests_properties(input_series.unit PROPERTIES
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     LABELS "input;unit"
+)
+
+# mod_time_control keeps its state, so each case is a test of its own.
+set(TIME_CONTROL_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_control")
+file(MAKE_DIRECTORY "${TIME_CONTROL_TEST_MODULE_DIR}")
+
+add_executable(time_control_tests
+    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
+    ${SHETRAN_TEST_SUPPORT_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/time_control/test_time_control.f90"
+)
+
+target_link_libraries(time_control_tests PRIVATE
+    fortran_stdlib::fortran_stdlib_strings
+)
+
+set_target_properties(time_control_tests PROPERTIES
+    Fortran_MODULE_DIRECTORY "${TIME_CONTROL_TEST_MODULE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+
+target_include_directories(time_control_tests PRIVATE
+    "${TIME_CONTROL_TEST_MODULE_DIR}"
+)
+
+apply_shetran_fortran_options(time_control_tests)
+
+foreach(case growth soft_start melt rain_current rain_record requests floor hotstart clock
+             late_limit commit_twice invalid_step)
+    add_test(
+        NAME time_control.${case}
+        COMMAND $<TARGET_FILE:time_control_tests> ${case}
+    )
+    set_tests_properties(time_control.${case} PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LABELS "time_control;unit"
+    )
+endforeach()
+
+# these cases must stop the program with the given error
+set_tests_properties(time_control.late_limit time_control.commit_twice PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1071"
+)
+set_tests_properties(time_control.invalid_step PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1025"
 )
 
 file(GLOB VISUALISATION_PLAN_SOURCES

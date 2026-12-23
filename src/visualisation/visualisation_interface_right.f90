@@ -107,7 +107,7 @@ MODULE visualisation_interface_right
       SEND_P
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
-   USE SGLOBAL, ONLY: UZNOW
+   USE mod_time_control, ONLY: UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc
 
    IMPLICIT NONE

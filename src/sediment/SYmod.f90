@@ -112,7 +112,7 @@ MODULE SYmod
 
    USE tolerance_testing, ONLY: idimje, dimje, iszero, gezero, gtzero, notzero, isone, notone, eqmarker
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
-   USE SGLOBAL, ONLY: sim_time => UZNOW
+   USE mod_time_control, ONLY: sim_time => UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile
 
    USE UTILSMOD, ONLY: DCOPY

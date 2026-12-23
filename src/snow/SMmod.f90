@@ -54,10 +54,11 @@ MODULE SMmod
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
-   USE AL_C, ONLY: nvc, dtuz, ispack, nrd
+   USE mod_time_control, ONLY: DTUZ, TIMEUZ, UZNOW
+   USE AL_C, ONLY: nvc, ispack, nrd
    USE AL_D, ONLY: AE, CSTOLD, CSTORE, CPLAI, ERZ, ESOIL, EINT, &
                    msm, nsmc, nrainc, nmc, nsmt, precip_m_per_s, pnet, PE, RHOSAR, rn, s, sf, sd, ta, ts, &
-                   timeuz, u, vpd, VHT
+                   u, vpd, VHT
    IMPLICIT NONE
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: smelt !! Routed meltwater slugs by slug number and element (mm water).
    DOUBLEPRECISION, DIMENSION(:, :), ALLOCATABLE :: tmelt !! Release time for each routed meltwater slug (h).
