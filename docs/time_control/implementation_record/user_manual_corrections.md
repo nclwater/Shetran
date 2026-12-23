@@ -72,4 +72,20 @@ Files without dates have no gaps: the records follow each other.
   still be read, but not exactly (warning 1081).
 * The output files of a restarted run contain only the time after the restart. Totals and output times continue.
   The first record of the visualisation is the state at the restart, with flows of 0.
+* A mode can follow after the two times, and a date after mode 2:
+
+| Mode | Use of the dump | Start of the run | Totals |
+|:-----|:----------------|:-----------------|:-------|
+| 0, or no mode | Continue the run that wrote it | Time of the dump | Continue |
+| 1 | Initial state: water levels, pressure heads, canopy storage, snow | Start of the simulation (FR4) | From zero |
+| 2 | As mode 1 | Date after the mode: year, month, day, hour, minute | From zero |
+
+```
+      T      F 480.00   0.00      2   1977     10     26      0      0
+```
+
+* In modes 1 and 2, sediment, contaminants and nitrate start from their input files (warning 1081).
+* If met files have no dates and begin before the new start, only mode 2 reads them at the right place.
+* A run in mode 1 or 2 that writes dumps writes them to a new file with `_new` at the end of its name,
+  because its times are not those of the first run.
 * `docs/Hotstart.md` is replaced in commit 4.9.

@@ -228,7 +228,7 @@ CONTAINS
       CALL assert_same(UZNEXT, 0.0002_R8P, 'step below the floor is not lengthened')
    END SUBROUTINE test_floor
 
-   !> The clock and the step continue; the soft start is off.
+   !> A restart continues the clock and the step without a soft start. A later start changes only the clock.
    SUBROUTINE test_hotstart()
       CALL time_configure(2.0_R8P, 0.5_R8P, 5.0_R8P, .TRUE.)
       CALL time_restore(240.0_R8P, 1.0_R8P)
@@ -239,6 +239,16 @@ CONTAINS
       CALL do_step()
       CALL assert_same(UZNEXT, 1.5_R8P, 'step grows from the last one')
       CALL assert_same(UZNOW, 241.5_R8P, 'time after the step')
+
+      ! a new run that starts later keeps the soft start and the first step
+      CALL time_configure(2.0_R8P, 0.5_R8P, 5.0_R8P, .TRUE.)
+      CALL time_start_at(48.0_R8P)
+      CALL assert_same(UZNOW, 48.0_R8P, 'UZNOW of a later start')
+      CALL assert_same(OCNOW, 48.0_R8P, 'OCNOW of a later start')
+      CALL assert_same(TIMEUZ, 48.0_R8P, 'TIMEUZ of a later start')
+      CALL assert_same(first_time, 48.0_R8P, 'start of the run')
+      CALL assert_same(UZNEXT, 2.0_R8P, 'first step')
+      CALL assert_true(BSOFT, 'soft start stays on')
    END SUBROUTINE test_hotstart
 
    !> Clock, derived values and end of the run.

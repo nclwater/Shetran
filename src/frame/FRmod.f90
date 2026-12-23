@@ -58,7 +58,7 @@ MODULE FRmod
                    VSPSI, VSD, VSTHE, VSI, VSPOR, WLD, WBERR, ZBEFF, ZBFULL, ZLYRBT, ZVSNOD, &
                    ZVSPSL, MND, MNFC, MNFN, MNPL, MNPR, MNOUT1, MNOUT2, MNOUTPL, INITIALISE_AL_C3
    USE AL_D, ONLY: BALANC, BEXSZ, BEXEX, BEXSY, BEXCM, BEXSM, BEXOC, BEXET, BEXUZ, BKD, BHOTRD, BWIDTH, &
-                   BHOTST, BHOTTI, BHOTPR, &
+                   BHOTST, BHOTTI, BHOTPR, hotstart_mode, hotstart_date, &
                    CAREA, CSTORE, DIS, DIS2, DISEXTRA, DXIN, DYIN, DTMET3, EINTA, DTMET, DTMET2, ERZA, ETD, EPOT, &
                    EPD, FRD, HOT, TAH, TAL, ISTA, isextradis, iszq, isextrapsl, pslextra, &
                    IOCORS, ICLNUM, NCLASS, ICLIST, IODATA, IOELEM, IOSTA, IOSTEP, IOEND, IORES, IOTIME, INGRID, &
@@ -139,7 +139,6 @@ MODULE FRmod
    REAL(KIND=R8P), ALLOCATABLE :: qoctotextra(:) !! Discharge at the extra discharge points (m3/s).
    DOUBLEPRECISION :: PREVTM = zero     !! Previous [[frresp]] call time (h).
    DOUBLEPRECISION :: TIMB = zero       !! Next monthly-balance reporting time (h).
-   LOGICAL         :: FIRST_frmb = .TRUE. !! True until [[frmb]] initialises its persistent schedule.
    LOGICAL         :: SEDSRT = .FALSE.    !! True after sediment sorting state has been initialised.
    DOUBLEPRECISION :: GNUCUM(NELEE) = zero !! Cumulative erosion-depth workspace (mm).
    DOUBLEPRECISION :: DLSSRT(NELEE)     !! Loose-sediment-depth baseline captured by [[frresp]] (mm).
@@ -1328,6 +1327,9 @@ CONTAINS
       REWIND (PPD, IOSTAT=ios, IOMSG=emsg) ! CLOSE (PPD) for AD
       CALL errstat_rewind(ios, fid=PPD, iomsg=emsg)
 
+      BALANC(1:19) = 0.0_R8P
+      WBERR(1:total_no_elements) = 0.0_R8P
+
    END SUBROUTINE FRINIT
 
 !> @brief Reads a gridded numeric-code map used for output class definitions.
@@ -1511,7 +1513,6 @@ CONTAINS
       MBYEAR = date(1)
       MBMON = date(2)
       MBDAY = date(3)
-      IF (store%is_reading()) FIRST_frmb = .FALSE.
       CALL store%item('output/next_balance_row', icounter2)
 
       ! legacy result file
@@ -1703,6 +1704,7 @@ CONTAINS
 !> | Legacy | - | - | Implemented daily/monthly catchment water-balance accumulation and calendar advancement. |
 !> | 2026-04-05 | SvB | 4.6.1 | Replaced legacy array-initialisation calls with explicit slices. |
 !> | 2026-12-23 | SvB | - | The balance contains the meltwater in the snow pack and the evaporation from it. |
+!> | 2026-12-23 | SvB | - | [[frinit]] sets the totals to zero, so that a hotstart can set them before the first step. |
 !> @endhistory
    SUBROUTINE FRMB
 
@@ -1734,9 +1736,6 @@ CONTAINS
       ! 19   cumulative aquifer-channel flow
 
       ! Initialization
-      IF (FIRST_frmb) BALANC(1:19) = ZERO
-      FIRST_frmb = .FALSE.
-
       ! Calculate water volumes based on flow rates
       !     * variables 1-5 (and 7-11)
       PRECM = ZERO
@@ -4923,6 +4922,43 @@ CONTAINS
 
    END SUBROUTINE INCM
 
+   !> Reads the mode of a hotstart, and the date for mode 2, from the end of the hotstart line (FR26).
+   !>
+   !> | Mode | Use of the dump |
+   !> |:-----|:----------------|
+   !> | 0 | Continue the run that wrote it |
+   !> | 1 | Initial state at the start of the run (FR4) |
+   !> | 2 | Initial state at the date that follows: year, month, day, hour, minute |
+   !>
+   !> A line without a number at the end gives mode 0, as in files from before the modes.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE read_hotstart_mode(text)
+      CHARACTER(LEN=*), INTENT(IN) :: text !! Line without the switches and times.
+
+      INTEGER(KIND=I_P) :: date(5)
+      INTEGER(KIND=I_P) :: ios
+
+      hotstart_mode = 0
+      IF (SCAN(ADJUSTL(text), '0123456789+-') /= 1) RETURN
+
+      READ (text, *, IOSTAT=ios) hotstart_mode
+      IF (ios /= 0 .OR. hotstart_mode < 0 .OR. hotstart_mode > 2) CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, &
+         'The mode of the hotstart (FR26, after the two times) must be 0, 1 or 2, but the line contains "'//TRIM(ADJUSTL(text))// &
+         '".', UZNOW)
+      IF (hotstart_mode /= 2) RETURN
+
+      READ (text, *, IOSTAT=ios) hotstart_mode, date
+      IF (ios /= 0) CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, 'Hotstart mode 2 (FR26) needs the start date '// &
+         'after the mode: year, month, day, hour, minute. The line contains "'//TRIM(ADJUSTL(text))//'".', UZNOW)
+      hotstart_date = HOUR_FROM_DATE(date(1), date(2), date(3), date(4), date(5))
+
+   END SUBROUTINE read_hotstart_mode
+
    !> Initialises the contaminant component. This is its first step.
    !>
    !> @history
@@ -5412,6 +5448,7 @@ CONTAINS
 !> | 1989-1998 | GP/RAH | 2.0-4.2 | Developed common frame input, component flags, grid codes, and output controls. |
 !> | 2015-02-13 | SB | - | Added the optional `TOUTPUT` interval for regular text output. |
 !> | 2026-03 | SB | 4.6 | Added current hard-coded array-capacity reporting to the print file. |
+!> | 2026-12-23 | SvB | - | The hotstart line (FR26) can have a mode and a date. |
 !> @endhistory
    SUBROUTINE INFR
 
@@ -5427,6 +5464,7 @@ CONTAINS
       LOGICAL :: use_soft_start !! `BSOFT`.
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER :: location = 'FRmod:INFR' !! Location string for read-error reports.
+      CHARACTER(LEN=LENGTH_LINE) :: line !! Line of a record that is read in parts.
 
       WRITE (FID_logfile, 10)
 10    FORMAT('1', //T10, '                                E'/T10, &
@@ -5582,8 +5620,10 @@ CONTAINS
       ! :FR26
       READ (FRD, '(20A4)', IOSTAT=ios, IOMSG=emsg) TITLE
       CALL errstat_read(ios, location, emsg)
-      READ (FRD, '(2L7, 2F7.2)', IOSTAT=ios, IOMSG=emsg) BHOTRD, BHOTPR, BHOTTI, BHOTST
+      READ (FRD, '(A)', IOSTAT=ios, IOMSG=emsg) line
+      IF (ios == 0) READ (line, '(2L7, 2F7.2)', IOSTAT=ios, IOMSG=emsg) BHOTRD, BHOTPR, BHOTTI, BHOTST
       CALL errstat_read(ios, location, emsg)
+      IF (BHOTRD) CALL read_hotstart_mode(line(29:))
 
       ! PRINT INITIALISATION DATA
       WRITE (FID_logfile, 150) NX, NY

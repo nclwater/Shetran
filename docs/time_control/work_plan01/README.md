@@ -121,7 +121,7 @@ Tick when the commit is done.
 | [x] | [4.5](4.05_hotstart_sediment.md) | Hotstart: sediment |
 | [x] | [4.6](4.06_hotstart_contaminants.md) | Hotstart: contaminants |
 | [x] | [4.7](4.07_hotstart_nitrate.md) | Hotstart: nitrate |
-| [ ] | [4.8](4.08_hotstart_modes.md) | Hotstart: use as an initial state |
+| [x] | [4.8](4.08_hotstart_modes.md) | Hotstart: use as an initial state |
 | [ ] | [4.9](4.09_hotstart_docs.md) | Hotstart: documentation |
 | [ ] | [A](4.99_final_check_A.md) | Final check, first merge request |
 | [ ] | [5.1](5.01_output_exact_times.md) | Output at exactly reached times |

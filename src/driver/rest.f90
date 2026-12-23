@@ -53,7 +53,7 @@ MODULE rest
 !USE PERTURBATIONS, ONLY : GETSPACETIME1
    IMPLICIT NONE
 
-   LOGICAL :: FIRST_balwat = .TRUE. !! `.TRUE.` until `BALWAT` has initialised `STORW_balwat` and `WBERR` on its first call.
+   LOGICAL :: FIRST_balwat = .TRUE. !! `.TRUE.` until `BALWAT` has initialised `STORW_balwat` on its first call.
    DOUBLEPRECISION :: STORW_balwat(NELEE) = zero !! Water storage depth for each element/link at the previous `BALWAT` call (m).
    DOUBLE PRECISION :: METIME = zero !! End of the current precipitation or full-met record (h).
    DOUBLE PRECISION :: MELAST = zero !! Start of the current precipitation or full-met record (h).
@@ -204,7 +204,7 @@ CONTAINS
 !> where \(\theta\) is `VSTHE` and `HRF` is read through [[ocmod2:gethrf]].
 !> The storage change is \(\Delta S = S_{iel}-S^{old}_{iel}\), where
 !> \(S^{old}\) is the previous call's `STORW_balwat`. On the first call
-!> (`FIRST_balwat`) `WBERR` is initialised to zero and `STORW_balwat` is
+!> (`FIRST_balwat`) `STORW_balwat` is
 !> primed with \(S\), but no residual is added because no previous storage
 !> state is available.
 !>
@@ -247,6 +247,7 @@ CONTAINS
 !> | 1995-02-20 | GP | 4.0 | Updated for the VSS module and revised subsurface flow variables. |
 !> | 1997-02-17 | RAH | 4.1 | Swapped array subscripts for `QVSH`, `DELTAZ`, and `VSTHE`; renamed local counters. |
 !> | 2026-04-05 | SvB | 4.6.1 | Replaced the `ALINIT` call with a direct `WBERR` array-slice assignment and replaced the `GOTO 400` skip on the first call with the `IF (.NOT. FIRST_balwat)` block. |
+!> | 2026-12-23 | SvB | - | [[frmod:frinit]] sets `WBERR` to zero, so that a hotstart can set it before the first step. |
 !> @endhistory
    SUBROUTINE BALWAT
       IMPLICIT NONE
@@ -257,8 +258,6 @@ CONTAINS
       !----------------------------------------------------------------------*
       ! Initialization
       ! --------------
-
-      IF (FIRST_balwat) WBERR(1:total_no_elements) = ZERO
 
       ! Loop Over Columns
       ! -----------------

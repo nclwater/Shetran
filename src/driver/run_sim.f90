@@ -51,7 +51,8 @@
 MODULE run_sim
 
    USE SGLOBAL
-   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, UZNOW, TIH, TTH, time_advance, time_finish_oc, time_run_is_complete
+   USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, UZNOW, TIH, TTH, first_time, time_advance, time_finish_oc, &
+                               time_run_is_complete
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, ERRLVL_fatal
@@ -284,7 +285,7 @@ CONTAINS
                AIOSTO = '00000000000000000000000000000001111111111'
                IF (BSTORE) CALL FRRESP(AIOSTO, ZERO, .FALSE.)
             ELSE
-               CALL CMSIM(BEXSY, MAX(TCH - TIH, zero))
+               CALL CMSIM(BEXSY, MAX(TCH - TIH, first_time))
             END IF
          END IF
          !-----------------------------------

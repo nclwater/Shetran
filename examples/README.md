@@ -252,7 +252,8 @@ each case it runs a copy of an example that writes dumps, restarts it from some 
 them, and compares all later dumps, the text output and the visualisation file,
 without a tolerance. A
 difference means that a variable is missing in the hotstart file, or that an input
-file is not at the right position. The runs are in `_check_hotstart/`; the model
+file is not at the right position. The case `initial-state` starts two new runs from
+one dump (modes 1 and 2) and compares them. The runs are in `_check_hotstart/`; the model
 directories do not change.
 
 CLI options:
@@ -263,7 +264,7 @@ CLI options:
 - `-j`, `--jobs <n>`: Runs at the same time (default: 4).
 - `-e`, `--shetran-exe <path>`: Path to SHETRAN executable.
 
-Exit code 0 if all restarts are exact. The cases take about 3 minutes, most of it in
+Exit code 0 if all tests pass. The cases take about 3 minutes, most of it in
 `pending-cut`; the others take a few seconds each (`banks` about one minute).
 
 ```bash
@@ -287,13 +288,16 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-hotstart-ocflag-restart` | `foston100m` | 11: restart from an old hot file, which does not contain a pending OC step reduction | 0 |
 | `timestep-hotstart-well` | `Cobres1D` | Irrigation from a well, for `check_hotstart.py` | 0 |
 | `timestep-hotstart-sluice` | `change-zq-derivative` | Sluice that changes the column of its (ZQ) table, for `check_hotstart.py` | 0 |
+| `timestep-hotstart-initial-write` | `change-met-date-gap-ref` | Spin-up run that writes a dump with snow | 0 |
+| `timestep-hotstart-initial-date` | `change-met-date-gap-ref` | The dump as initial state at a date (mode 2) | 0 |
+| `timestep-hotstart-initial-start` | `change-met-date-gap-ref` | The dump as initial state at the start of a run (mode 1) | 0 |
 | `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12 (fixed): snow without temperature files is a fatal error | 1 |
 | `timestep-snow-ta-warm` | `Slapton-1D-1year-nitrate` | 12/13: reference, +5 °C | 0 |
 | `timestep-snow-ta-cold` | `Slapton-1D-1year-nitrate` | 12/13: reference, −7.5 °C | 0 |
 | `timestep-snow-ta-cold-nitrate` | `Slapton-1D-1year-nitrate` | 13 (fixed): the nitrate component must not change `TA` | 0 |
 | `timestep-snow-slug-limit` | `Slapton-1D-1year-nitrate` | 16: small steps overflow the meltwater slug store | 1 |
 
-The restart models use a hot file that is committed in their `model/`
+The `-restart` models use a hot file that is committed in their `model/`
 directory. These files have the format before version 2, so the models test that
 old files can still be read. Only an executable from before commit 4.3 of
 `docs/time_control/work_plan01/` can write them again. Exact restarts with the current

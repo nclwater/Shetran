@@ -46,7 +46,7 @@ MODULE mod_time_control
    IMPLICIT NONE
    PRIVATE
 
-   PUBLIC :: time_set_window, time_configure, time_restore, clock_state
+   PUBLIC :: time_set_window, time_configure, time_restore, time_start_at, clock_state
    PUBLIC :: time_request_reduction
    PUBLIC :: time_start_step, time_limit_rain_current, time_limit_rain_record
    PUBLIC :: time_step_is_valid, time_commit_step
@@ -80,6 +80,7 @@ MODULE mod_time_control
    REAL(KIND=R8P), PUBLIC, PROTECTED :: UZNOW = 0.0_R8P !! Simulation time [h].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: OCNOW = 0.0_R8P !! Time reached by the overland and channel flow [h].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: TIMEUZ = 0.0_R8P !! Time reached by evapotranspiration, snow and subsurface [h].
+   REAL(KIND=R8P), PUBLIC, PROTECTED :: first_time = 0.0_R8P !! Time at which the simulation started [h]; above 0 in hotstart mode 2.
 
    ! --------------------------------------------------------------------
    ! Limits of the step selection
@@ -190,6 +191,25 @@ CONTAINS
 
    END SUBROUTINE time_restore
 
+   !> summary: Starts the simulation later than at `TIH`.
+   !>
+   !> The settings of the first step do not change. The soft start is used if it is set.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, for hotstart mode 2. |
+   !> @endhistory
+   SUBROUTINE time_start_at(time)
+      REAL(KIND=R8P), INTENT(IN) :: time !! Start of the simulation [h since `TIH`].
+
+      UZNOW = time
+      OCNOW = time
+      TIMEUZ = time
+      first_time = time
+
+   END SUBROUTINE time_start_at
+
    !> summary: Writes or reads the state that decides the next step, except its time and length.
    !>
    !> @history
@@ -203,6 +223,7 @@ CONTAINS
       CALL store%item('clock/step_number', NSTEP)
       CALL store%item('clock/soft_start', BSOFT)
       CALL store%item('clock/pending_divisor', pending_divisor)
+      CALL store%item('clock/first_time', first_time)
 
    END SUBROUTINE clock_state
 

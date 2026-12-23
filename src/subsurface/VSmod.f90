@@ -277,7 +277,7 @@ MODULE VSmod
              VSPTHE, NVSSOL, VSPKR, VSPETA, VSPDTH, VSPDKR, VSPDET, VSPPSI, &
              wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow, INITIALISE_VSMOD, &
              icsoilsv !THESE NEEDED ONLY FOR AD
-   PUBLIC :: vss_state
+   PUBLIC :: vss_state, start_from_psi
 CONTAINS
 
    !> Writes or reads the state of the subsurface.
@@ -305,7 +305,7 @@ CONTAINS
 !> element. Both depend on mesh dimensions read earlier in the setup sequence.
 !>
 !> @note
-!> This routine allocates, but does not initialise, the arrays and does not
+!> This routine initialises only `vskr`, and does not
 !> guard against repeated allocation. It should therefore be called once after
 !> `top_cell_no` and `total_no_elements` have been established.
 !> @endnote
@@ -315,6 +315,8 @@ CONTAINS
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
+!> | 2026-12-23 | SvB | - | `vskr` starts at zero, because the hotstart file also contains the cells below the columns. |
+!> @endhistory
    SUBROUTINE initialise_vsmod()
 
       INTEGER(KIND=I_P) :: ios
@@ -323,7 +325,7 @@ CONTAINS
 
       ALLOCATE (vsaijsv(4, top_cell_no, total_no_elements), STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "vsaijsv", location, emsg)
-      ALLOCATE (vskr(top_cell_no, total_no_elements), STAT=ios, ERRMSG=emsg)
+      ALLOCATE (vskr(top_cell_no, total_no_elements), SOURCE=0.0_R8P, STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "vskr", location, emsg)
    END SUBROUTINE initialise_vsmod
 
@@ -2406,6 +2408,7 @@ CONTAINS
 !> | 1997-05-22 | RAH | 4.1 | Defaulted `NWELTP` to 1; used `GOTO` for errors and fixed an error in message 1041. |
 !> | 1997-06-30 | RAH | 4.1 | Brought `NAQCON`/`IAQCON` from `VSINIT.INC`, swapped their indices, and passed them to [[vsread]] and [[vsconl]]; used format 9010 in place of 9020; replaced `NGDBGN` with `NLF+1`. |
 !> | 2026-04-06/07 | SvB | 4.6 | Replaced the `GOTO 8900`-based fatal-error exit with the contained `ABORT_VSIN` routine, called from the two error sites; converted well/spring search loops and the `INITYP=3` layer loop from labelled `GOTO`s to named `DO`/`EXIT` constructs. Same error conditions and search results. |
+!> | 2026-12-23 | SvB | - | The phreatic level and the conductivity are set in [[level_from_psi]] and [[set_initial_conductivity]], for the hotstart. |
 !> @endhistory
    SUBROUTINE VSIN()
 
@@ -2422,12 +2425,11 @@ CONTAINS
 
       ! Locals
       CHARACTER(132) :: MSG
-      INTEGER :: IEL, ICL, ILYR, ICBOT, ICTOP, IW, IELIN, ISTART, NAQCON, ios
-      INTEGER :: IAQCON(4, NVSEE), ISDUM(LLEE)
+      INTEGER :: IEL, ICL, ICBOT, ICTOP, IW, IELIN, ISTART, NAQCON, ios
+      INTEGER :: IAQCON(4, NVSEE)
       CHARACTER(LEN=LENGTH_LINE)  :: emsg !! `IOMSG=` text from a failed `READ`.
       CHARACTER(LEN=*), PARAMETER :: location = 'VSmod:VSIN' !! Location string for read-error reports.
-      DOUBLE PRECISION :: DZ, RDUM, ZGI, ZMIN
-      DOUBLE PRECISION :: CDUM1(LLEE), CDUM2(LLEE), CDUM3(LLEE), CDUM4(LLEE)
+      DOUBLE PRECISION :: DZ, RDUM, ZGI
 
       !----------------------------------------------------------------------*
 
@@ -2563,14 +2565,7 @@ CONTAINS
             READ (VSI, *, IOSTAT=ios, IOMSG=emsg) VSPSI(ICBOT:ICTOP, IEL)
             CALL errstat_read(ios, location, emsg)
 
-            ZMIN = ZVSNOD(ICBOT, IEL) - half*DELTAZ(ICBOT, IEL)
-
-            search_loop: DO ICL = ICBOT, ICTOP
-               IF (LTZERO(VSPSI(ICL, IEL))) EXIT search_loop
-            END DO search_loop
-
-            ICL = MAX(ICBOT, ICL - 1)
-            ZVSPSL(IEL) = MAX(ZMIN, ZVSNOD(ICL, IEL) + VSPSI(ICL, IEL))
+            ZVSPSL(IEL) = level_from_psi(IEL)
 
          END DO element_loop_vsi
 
@@ -2585,25 +2580,7 @@ CONTAINS
          END DO equilibrium_profile_loop
       END IF
 
-      ! set up initial relative conductivities for all elements
-      init_cond_loop: DO IEL = ISTART, total_no_elements
-
-         DO ILYR = 1, NLYR(IEL)
-            DO ICL = NLYRBT(IEL, ILYR), NLYRBT(IEL, ILYR + 1) - 1
-               ISDUM(ICL) = NTSOIL(IEL, ILYR)
-               IVSSTO(ICL, IEL) = 0
-            END DO
-         END DO
-
-         ICBOT = NLYRBT(IEL, 1)
-         ICTOP = top_cell_no
-
-         CALL VSFUNC(NVSSOL, NSOLEE, VSPPSI, VSPTHE, VSPKR, &
-                     VSPETA, VSPDKR, VSPDET, IEL, ICBOT, ICTOP, ISDUM(ICBOT), &
-                     VSPSI(ICBOT, IEL), IVSSTO(ICBOT, IEL), CDUM1, CDUM2, VSKR(ICBOT, IEL), &
-                     CDUM3, CDUM4)
-
-      END DO init_cond_loop
+      CALL set_initial_conductivity(ISTART)
 
       WRITE (FID_logfile, 9010) 'End', '   '
 
@@ -2627,6 +2604,86 @@ CONTAINS
       END SUBROUTINE ABORT_VSIN
 
    END SUBROUTINE VSIN
+
+   !> Sets the values that follow from the pressure heads (`VSPSI`): phreatic level and relative
+   !> conductivity.
+   !>
+   !> A hotstart file as initial state only contains the pressure heads.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, from [[vsin]]. |
+   !> @endhistory
+   SUBROUTINE start_from_psi()
+
+      INTEGER(KIND=I_P) :: i
+      INTEGER(KIND=I_P) :: i_first
+
+      i_first = total_no_links + 1
+      IF (BEXBK) i_first = 1
+      DO i = i_first, total_no_elements
+         ZVSPSL(i) = level_from_psi(i)
+      END DO
+      CALL set_initial_conductivity(i_first)
+
+   END SUBROUTINE start_from_psi
+
+   !> Phreatic level of a column [m], from the highest cell of the saturated zone that starts at its
+   !> bottom.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Separated from [[vsin]]. |
+   !> @endhistory
+   REAL(KIND=R8P) FUNCTION level_from_psi(i_element) RESULT(level)
+      INTEGER(KIND=I_P), INTENT(IN) :: i_element !! Element.
+
+      INTEGER(KIND=I_P) :: i_bottom
+      INTEGER(KIND=I_P) :: i_cell
+
+      i_bottom = NLYRBT(i_element, 1)
+      DO i_cell = i_bottom, top_cell_no
+         IF (LTZERO(VSPSI(i_cell, i_element))) EXIT
+      END DO
+      i_cell = MAX(i_bottom, i_cell - 1)
+      level = MAX(ZVSNOD(i_bottom, i_element) - half*DELTAZ(i_bottom, i_element), &
+                  ZVSNOD(i_cell, i_element) + VSPSI(i_cell, i_element))
+
+   END FUNCTION level_from_psi
+
+   !> Sets the relative conductivity from the pressure heads.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Separated from [[vsin]]. |
+   !> @endhistory
+   SUBROUTINE set_initial_conductivity(i_first)
+      INTEGER(KIND=I_P), INTENT(IN) :: i_first !! First element with a column.
+
+      INTEGER(KIND=I_P) :: i_bottom
+      INTEGER(KIND=I_P) :: i_element
+      INTEGER(KIND=I_P) :: i_layer
+      INTEGER(KIND=I_P) :: soil(LLEE) !! Soil type of each cell.
+      REAL(KIND=R8P) :: theta(LLEE), eta(LLEE), dkr(LLEE), deta(LLEE) !! Not used.
+
+      DO i_element = i_first, total_no_elements
+         DO i_layer = 1, NLYR(i_element)
+            ASSOCIATE (i1 => NLYRBT(i_element, i_layer), i2 => NLYRBT(i_element, i_layer + 1) - 1)
+               soil(i1:i2) = NTSOIL(i_element, i_layer)
+               IVSSTO(i1:i2, i_element) = 0
+            END ASSOCIATE
+         END DO
+
+         i_bottom = NLYRBT(i_element, 1)
+         CALL VSFUNC(NVSSOL, NSOLEE, VSPPSI, VSPTHE, VSPKR, VSPETA, VSPDKR, VSPDET, i_element, i_bottom, top_cell_no, &
+                     soil(i_bottom), VSPSI(i_bottom, i_element), IVSSTO(i_bottom, i_element), theta, eta, &
+                     VSKR(i_bottom, i_element), dkr, deta)
+      END DO
+
+   END SUBROUTINE set_initial_conductivity
 
 !> Adds inter-column exchange coefficients to the column system.
 !>

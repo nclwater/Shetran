@@ -53,7 +53,8 @@ Hotstart:
 - files in the old format can still be read, with warning 1081, because they do not contain everything. The totals then start at zero
 - dumps are written at multiples of the output interval and at the end of the run. The dump after the first step is gone
 - a restart with meltwater in transit in the snow pack no longer crashes
-- a dump after which the results would continue at a time that was edited by hand is rejected (error 1080)
+- a dump whose time was edited by hand is rejected (error 1080)
+- new: a dump can be the initial state of a new run, at the start of the run (mode 1) or at a given date (mode 2). The mode and the date are at the end of line FR26; lines without them work as before. This replaces the editing of the time in the hot file
 
 Boundary series:
 

@@ -118,6 +118,7 @@ MODULE AL_D
    INTEGER :: MBYEAR !! Calendar year of the next mass-balance report.
    INTEGER :: MBMON  !! Calendar month of the next mass-balance report.
    INTEGER :: MBDAY  !! Calendar day of the next mass-balance report.
+   INTEGER :: hotstart_mode = 0 !! Use of a hotstart dump (FR26): 0 continue, 1 initial state at `TIH`, 2 initial state at `hotstart_date`.
 
 ! Static real controls. Absolute times use the same hour count as `TIH`;
 ! timestep and interval values are in hours unless stated otherwise.
@@ -126,6 +127,7 @@ MODULE AL_D
    DOUBLEPRECISION :: QMAX    !! Maximum permitted overland/channel face discharge magnitude (m3/s); nonpositive disables the check.
    DOUBLEPRECISION :: BHOTTI  !! Restart from the first hotstart dump at or after this time (h).
    DOUBLEPRECISION :: BHOTST  !! Interval between hotstart dumps (h); 0 for a dump at the end of the run only.
+   DOUBLEPRECISION :: hotstart_date = 0.0D0 !! Start date of a run in hotstart mode 2, absolute hour count (h).
    DOUBLEPRECISION :: CAREA   !! Total active catchment plan area (m2).
    DOUBLEPRECISION :: BWIDTH  !! Nominal explicit-bank width used in frame geometry (m).
    DOUBLEPRECISION :: DTMET2  !! Separate precipitation input interval (h).

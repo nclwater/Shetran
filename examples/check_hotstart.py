@@ -7,6 +7,8 @@
 #   - the text output of the restarted run with the last rows of the continuous
 #     run, character by character,
 #   - the visualisation file (HDF5): all records after the restart.
+# The case `initial-state` tests the use of a dump as the initial state of a new
+# run (modes 1 and 2 of the hotstart).
 # There is no tolerance, because a small difference is a sign of a variable that
 # is missing in the hotstart file. The model directories are not changed; the
 # runs are in `_check_hotstart/`, which git ignores.
@@ -90,6 +92,11 @@ CASES = {
     "two-additions": Case("change-mn-two-additions", 108.2, [108.2]),
 }
 
+# dump as initial state: run that writes it, and the runs in mode 2 and mode 1
+INITIAL = "initial-state"
+MODELS_INITIAL = [f"timestep-hotstart-initial-{n}" for n in ("write", "date", "start")]
+TIME_INITIAL = 480.0  # h, dump
+SHIFT_INITIAL = 600.0  # h, between the start of the runs in mode 2 and mode 1
 
 # ----------------------------------------------------------------------------
 # Input files
@@ -192,6 +199,12 @@ def _values(text: str) -> list[str]:
         n, _, value = word.rpartition("*")
         result += [value] * int(n or 1)
     return result
+
+
+def _item_values(text: str) -> list[float]:
+    """Numbers of an item without its name, type and shape."""
+
+    return [float(v) for v in _values(text.split("\n", 1)[1])]
 
 
 def _compare_dumps(expected: list, actual: list,
@@ -368,6 +381,60 @@ def _check_restart(name: str, case: Case, time: float, exe: str,
     return not messages
 
 
+def _check_initial_state(exe: str) -> bool:
+    """
+    Starts two runs from the same dump: in mode 2 at a date within the
+    simulation, and in mode 1 with this date as the start of the simulation. The
+    input files have dates, so both must give the same results.
+    """
+
+    dirs = [os.path.join(DIR_RUNS, INITIAL, m.rsplit("-", 1)[1]) for m in MODELS_INITIAL]
+    messages = []
+    try:
+        for model, directory in zip(MODELS_INITIAL, dirs):
+            _copy_model(model, directory)
+            if directory != dirs[0]:
+                shutil.copy2(os.path.join(dirs[0], _rundata_entry(dirs[0], 28)),
+                             os.path.join(directory, _rundata_entry(directory, 28)))
+            _run(exe, directory)
+    except RuntimeError as err:
+        print(f"{INITIAL}: run failed: {err}", flush=True)
+        return False
+
+    # the first record has the state of the dump
+    dumps = _read_dumps(os.path.join(dirs[0], _rundata_entry(dirs[0], 28)))
+    items = next(d[1] for d in dumps if d[0] >= TIME_INITIAL - TOL_TIME)
+    columns = {"psi": _item_values(items["vss/psi"]), "snow_dep": _item_values(items["snow/depth"])}
+    results = []
+    for directory in dirs[1:]:
+        with h5py.File(os.path.join(directory, _rundata_entry(directory, ENTRY_HDF5))) as f:
+            results.append({n.split()[-1]: v["value"][:] for n, v in f["VARIABLES"].items()})
+        for name, expected in columns.items():
+            first = results[-1][name][..., 0]
+            first = first[first != -1.0]  # the file has only the upper cells
+            if first.size == 0 or not np.isin(first, np.float32(expected)).all():
+                messages.append(f"{directory}: {name} at the start is not that of the dump")
+
+    # both runs give the same results
+    for name in results[0]:
+        n = min(results[0][name].shape[-1], results[1][name].shape[-1])
+        a, b = (r[name][..., :n] for r in results)
+        if name != "theta" and not np.allclose(a, b, rtol=1.0e-6, atol=1.0e-6):
+            messages.append(f"{name}: different results of the two runs")
+    rows = [[line.split(",") for line in _read(os.path.join(d, _rundata_entry(d, 43)))[2:]]
+            for d in dirs[1:]]
+    if len(rows[0]) != len(rows[1]) or not rows[0]:
+        messages.append("water balance: other number of rows")
+    for a, b in zip(*rows):
+        if abs(float(a[0]) - float(b[0]) - SHIFT_INITIAL) > 2.0e-3 or a[1:] != b[1:]:
+            messages.append(f"water balance: different row at {a[0].strip()} h")
+            break
+
+    text = f"{INITIAL}: {'DIFFERENT' if messages else 'same'} ({len(rows[0])} rows of the balance)"
+    print("\n".join([text] + [f"    {m}" for m in messages]), flush=True)
+    return not messages
+
+
 def _run_continuous(name: str, case: Case, exe: str) -> bool:
     directory = os.path.join(DIR_RUNS, name, "continuous")
     try:
@@ -383,7 +450,7 @@ def _run_continuous(name: str, case: Case, exe: str) -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Checks that restarted runs equal the continuous run.")
-    parser.add_argument("-c", "--case", action="append", choices=CASES,
+    parser.add_argument("-c", "--case", action="append", choices=[*CASES, INITIAL],
                         help="case to run (default: all)")
     parser.add_argument("-m", "--model", help="run this model instead of the cases")
     parser.add_argument("-i", "--interval", type=float, default=24.0,
@@ -397,7 +464,8 @@ def main() -> None:
                         help="runs at the same time")
     args = parser.parse_args()
 
-    cases = {name: CASES[name] for name in args.case or CASES}
+    names = args.case or [*CASES, INITIAL]
+    cases = {name: CASES[name] for name in names if name in CASES}
     if args.model:
         cases = {args.model: Case(args.model, args.interval, args.times,
                                   tuple(args.without))}
@@ -418,8 +486,13 @@ def main() -> None:
                                            exe, case.times[0]).result())
             return results
 
+        initial = None
+        if INITIAL in names and not args.model:
+            initial = pool.submit(_check_initial_state, exe)
         results = [r for rs in waiting.map(check_case, cases.items()) for r in rs]
-    print(f"{sum(results)} of {len(results)} restarts exact")
+        if initial:
+            results.append(initial.result())
+    print(f"{sum(results)} of {len(results)} tests passed")
     sys.exit(0 if all(results) else 1)
 
 

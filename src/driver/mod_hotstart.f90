@@ -11,6 +11,17 @@
 !> A restarted run therefore continues exactly like the run that wrote the dump. Values that a
 !> dump does not contain keep the value of the normal initialisation, and warning 1081 names them.
 !>
+!> **Modes** (FR26). `BHOTTI` selects the dump in all of them.
+!>
+!> | Mode | The run | Reads | Starts | Totals |
+!> |:-----|:--------|:------|:-------|:-------|
+!> | 0 | Continues the run that wrote the dump | Everything | At the time of the dump | Continue |
+!> | 1 | Uses the dump as initial state | Water levels, pressure heads, canopy storage, snow | At `TIH` | From zero |
+!> | 2 | Uses the dump as initial state | As mode 1 | At `hotstart_date` | From zero |
+!>
+!> In modes 1 and 2, everything else starts as in a run without a hotstart: steps, schedules,
+!> sediment, contaminants and nitrate. `TOTALS_AFTER_HOTSTART` can change the rule for the totals.
+!>
 !> **Input files** are not part of the state. Their readers move to the simulation time.
 !>
 !> **Dump times.** Multiples of `BHOTST` (FR26), at the end of the first step that reaches them,
@@ -21,15 +32,16 @@
 !> restart. Totals, schedules and the sums of an unfinished interval continue.
 !>
 !> **Files before version 2** hold the water and the snow, but not all of the state. [[read_old_dump]]
-!> reads them, with warning 1081.
+!> reads them, with warning 1081 in mode 0.
 !>
-!> **One file for reading and writing.** The dumps up to the one that was read are kept, later
-!> ones are removed.
+!> **One file for reading and writing.** In mode 0, the dumps up to the one that was read are kept,
+!> later ones are removed. In modes 1 and 2 the dumps belong to another simulation, so the run
+!> writes them to a new file with `_new` at the end of its name.
 !>
 !> | Code | Severity | Meaning |
 !> |:-----|:---------|:--------|
 !> | 1080 | Fatal | No usable dump, or it does not fit the model |
-!> | 1081 | Warning | The run is not an exact continuation |
+!> | 1081 | Warning | The run is not an exact continuation, or does not use all of the initial state |
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -42,19 +54,20 @@ MODULE mod_hotstart
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile, errstat_alloc, errstat_fileclose, &
                         errstat_fileopen, errstat_read
    USE mod_state_store, ONLY: state_store, dump_info, STORE_VERSION, STORE_VERSION_OLD
-   USE mod_time_control, ONLY: UZNOW, UZNEXT, NSTEP, TIH, TTH, TMAX, PALFA, PMAX, time_restore, time_run_is_complete, &
-                               clock_state
+   USE mod_time_control, ONLY: UZNOW, UZNEXT, NSTEP, TIH, TTH, TMAX, PALFA, PMAX, first_time, time_restore, &
+                               time_start_at, time_run_is_complete, clock_state
    USE UTILSMOD, ONLY: DATE_FROM_HOUR, TIME_TOLERANCE
    USE SGLOBAL, ONLY: total_no_elements, total_no_links, top_cell_no
    USE AL_G, ONLY: NGDBGN, NX, NY
    USE AL_C, ONLY: NS, NV, VSPSI, ISORT, QOC, WBERR
-   USE AL_D, ONLY: HOT, BHOTRD, BHOTPR, BHOTTI, BHOTST, BEXSM, BEXSY, BEXCM, iszq, CSTORE, SD, TS, NSMC, BALANC
+   USE AL_D, ONLY: HOT, BHOTRD, BHOTPR, BHOTTI, BHOTST, hotstart_mode, hotstart_date, BEXSM, BEXSY, BEXCM, iszq, CSTORE, SD, TS, &
+                   NSMC, BALANC
    USE IS_CC, ONLY: ISMN
-   USE ETmod, ONLY: et_state
+   USE ETmod, ONLY: et_state, BMETDATES
    USE SMmod, ONLY: snow_state, initialise_smmod, SMELT, TMELT
-   USE VSmod, ONLY: vss_state
+   USE VSmod, ONLY: vss_state, start_from_psi
    USE OCmod, ONLY: oc_state
-   USE OCmod2, ONLY: SETHRF
+   USE OCmod2, ONLY: GETHRF, SETHRF
    USE SYmod, ONLY: sy_state
    USE CMmod, ONLY: cm_state, start_nitrate
    USE MNmod, ONLY: mn_state, reset_budget, MNISINITIALISED
@@ -67,9 +80,14 @@ MODULE mod_hotstart
 
    PUBLIC :: start_from_hotstart, write_hotstart
 
-   INTEGER(KIND=I_P), PARAMETER :: TOTALS_CONTINUE = 1 !! Continue the totals of the balance.
-   INTEGER(KIND=I_P), PARAMETER :: TOTALS_FROM_ZERO = 2 !! Start the totals of the balance at zero.
-   INTEGER(KIND=I_P), PARAMETER :: TOTALS_AFTER_HOTSTART = TOTALS_CONTINUE !! What a restarted run does with the totals.
+   INTEGER(KIND=I_P), PARAMETER :: MODE_CONTINUE = 0 !! `hotstart_mode`: continue the run.
+   INTEGER(KIND=I_P), PARAMETER :: MODE_AT_START = 1 !! `hotstart_mode`: initial state at `TIH`.
+   INTEGER(KIND=I_P), PARAMETER :: MODE_AT_DATE = 2 !! `hotstart_mode`: initial state at `hotstart_date`.
+
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_BY_MODE = 0 !! Mode 0 continues the totals, modes 1 and 2 start at zero.
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_CONTINUE = 1 !! Always continue the totals of the balance.
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_FROM_ZERO = 2 !! Always start the totals of the balance at zero.
+   INTEGER(KIND=I_P), PARAMETER :: TOTALS_AFTER_HOTSTART = TOTALS_BY_MODE !! What a run does with the totals of the dump.
    LOGICAL, PARAMETER :: DUMP_AFTER_FIRST_STEP = .FALSE. !! `.TRUE.` also writes a dump after the first step of a run.
 
    !> Settings of the run that wrote a dump, to check them against those of this run.
@@ -130,7 +148,7 @@ CONTAINS
    SUBROUTINE start_from_hotstart()
 
       CHARACTER(LEN=LENGTH_FILEPATH) :: file_name
-      INTEGER(KIND=I_P) :: i
+      CHARACTER(LEN=LENGTH_LINE) :: message
       INTEGER(KIND=I_P) :: i_dump
       TYPE(state_store) :: store
 
@@ -141,34 +159,124 @@ CONTAINS
       ASSOCIATE (dump => store%dumps(i_dump))
          IF (dump%n_cells /= top_cell_no) CALL stop_different('cells in a column', dump%n_cells, top_cell_no)
 
-         IF (dump%version == STORE_VERSION_OLD) THEN
-            CALL time_restore(dump%time, dump%step)
-            CALL start_output_schedule()
-            CALL read_old_dump(dump)
-            ! the order of the elements depends on the water level, and on the order before
-            ISORT(1:total_no_elements) = [(i, i=1, total_no_elements)]
-            CALL FRSORT()
+         IF (hotstart_mode == MODE_CONTINUE) THEN
+            CALL continue_run(store, i_dump)
+            CALL open_for_writing(file_name, dump%last_line)
          ELSE
-            CALL store%start_read(i_dump)
-            CALL run_state(store, dump%time)
-            CALL time_restore(dump%time, dump%step)
-            CALL start_output_schedule()
-            CALL model_state(store)
-            CALL store%finish_read()
-            IF (LEN(store%missing) > 0) CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
-               'The run is not an exact continuation. The hotstart file does not contain these items, which keep their initial '// &
-               'values: '//store%missing//'.', UZNOW)
+            CALL start_new_run(store, i_dump)
+            CALL open_new_file(file_name)
+            WRITE (message, '(A,F0.2,A)') 'The initial state is that of ', dump%time, ' h in the hotstart file.'
+            WRITE (FID_logfile, '(/A)') TRIM(message)
          END IF
-
-         CALL open_for_writing(file_name, dump%last_line)
       END ASSOCIATE
-
-      IF (TOTALS_AFTER_HOTSTART == TOTALS_FROM_ZERO) CALL reset_totals()
 
       next_dump = following_dump(UZNOW)
       WRITE (FID_logfile, '(// A, F10.2, A /)') ' ^^^ HOTSTART OF SIMULATION AT TIME ', UZNOW, ' ^^^'
 
    END SUBROUTINE start_from_hotstart
+
+   !> Mode 0: continues the run that wrote a dump.
+   SUBROUTINE continue_run(store, i_dump)
+      TYPE(state_store), INTENT(INOUT) :: store
+      INTEGER(KIND=I_P), INTENT(IN) :: i_dump !! Number of the dump.
+
+      TYPE(dump_info) :: dump
+
+      dump = store%dumps(i_dump)
+      IF (dump%version == STORE_VERSION_OLD) THEN
+         CALL time_restore(dump%time, dump%step)
+         CALL start_output_schedule()
+         CALL read_old_dump(dump)
+         CALL sort_elements()
+         CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
+            'The run is not an exact continuation, because the hotstart file has an old format with water and snow only. All '// &
+            'other values start as at the start of the simulation, for example the totals of the balance. There is no soft '// &
+            'start.', UZNOW)
+      ELSE
+         CALL store%start_read(i_dump)
+         CALL run_state(store, dump%time)
+         CALL time_restore(dump%time, dump%step)
+         CALL start_output_schedule()
+         CALL model_state(store)
+         CALL store%finish_read()
+         IF (LEN(store%missing) > 0) CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
+            'The run is not an exact continuation. The hotstart file does not contain these items, which keep their initial '// &
+            'values: '//store%missing//'.', UZNOW)
+      END IF
+
+      IF (TOTALS_AFTER_HOTSTART == TOTALS_FROM_ZERO) CALL reset_totals()
+
+   END SUBROUTINE continue_run
+
+   !> Modes 1 and 2: starts a new run with the water and the snow of a dump.
+   SUBROUTINE start_new_run(store, i_dump)
+      TYPE(state_store), INTENT(INOUT) :: store
+      INTEGER(KIND=I_P), INTENT(IN) :: i_dump !! Number of the dump.
+
+      CHARACTER(LEN=LENGTH_LINE) :: message
+      INTEGER(KIND=I_P) :: i
+      REAL(KIND=R8P) :: shift !! Time of this run minus time in the dump [h].
+      TYPE(dump_info) :: dump
+
+      dump = store%dumps(i_dump)
+      IF (hotstart_mode == MODE_AT_DATE) THEN
+         IF (hotstart_date < TIH - TIME_TOLERANCE .OR. hotstart_date >= TTH) THEN
+            WRITE (message, '(A,5(1X,I0),A)') 'The start date of hotstart mode 2 (FR26),', date_of(hotstart_date), &
+               ', is not within the simulation (FR4 to FR6).'
+            CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)
+         END IF
+         CALL time_start_at(MAX(hotstart_date - TIH, 0.0_R8P))
+         CALL start_output_schedule()
+      END IF
+
+      IF (dump%version == STORE_VERSION_OLD) THEN
+         CALL read_old_dump(dump)
+      ELSE
+         CALL store%start_read(i_dump)
+         CALL run_state(store)
+         CALL initial_state(store)
+         CALL store%finish_read()
+         IF (LEN(store%missing) > 0) CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
+            'The hotstart file does not contain these items, which keep the initial values of the input files: '// &
+            store%missing//'.', UZNOW)
+      END IF
+      IF (BEXSY .OR. BEXCM) CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
+         'With a hotstart in mode 1 or 2, sediment, contaminants and nitrate start from their input files, not from the '// &
+         'hotstart file.', UZNOW)
+
+      CALL start_from_psi()
+      CALL sort_elements()
+      IF (BEXSM) THEN ! water in transit in the snow has absolute times
+         shift = UZNOW - dump%time
+         DO i = NGDBGN, total_no_elements
+            TMELT(1:NSMC(i), i) = TMELT(1:NSMC(i), i) + shift
+         END DO
+      END IF
+
+   END SUBROUTINE start_new_run
+
+   !> Sorts the elements by the water level, as at the start of a run. The result also depends on the
+   !> order before.
+   SUBROUTINE sort_elements()
+
+      INTEGER(KIND=I_P) :: i
+
+      ISORT(1:total_no_elements) = [(i, i=1, total_no_elements)]
+      CALL FRSORT()
+
+   END SUBROUTINE sort_elements
+
+   !> Date of an absolute hour count: year, month, day, hour, minute.
+   FUNCTION date_of(hour) RESULT(date)
+      REAL(KIND=R8P), INTENT(IN) :: hour !! [h]
+      INTEGER(KIND=I_P) :: date(5)
+
+      INTEGER(KIND=I_P) :: full(6)
+
+      full = DATE_FROM_HOUR(hour)
+      date = full(1:5)
+
+   END FUNCTION date_of
 
    ! ==================================================================
    ! State
@@ -191,6 +299,38 @@ CONTAINS
 
    END SUBROUTINE model_state
 
+   !> Reads the part of the state that a new run can use as its initial state. The names are those of
+   !> [[et_state]], [[oc_state]] and [[vss_state]].
+   SUBROUTINE initial_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store
+
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P) :: i
+      INTEGER(KIND=I_P) :: ios
+      REAL(KIND=R8P) :: volumes(19)
+      REAL(KIND=R8P), ALLOCATABLE :: level(:) !! Water level by element [m].
+
+      ALLOCATE (level(total_no_elements), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, 'level', 'mod_hotstart:initial_state', emsg, sim_time=UZNOW)
+
+      CALL store%item('et/canopy_storage', CSTORE(NGDBGN:total_no_elements))
+      IF (BEXSM) CALL snow_state(store)
+      CALL store%item('vss/psi', VSPSI(:, 1:total_no_elements))
+      level = [(GETHRF(i), i=1, total_no_elements)]
+      CALL store%item('oc/water_level', level)
+      DO i = 1, total_no_elements
+         CALL SETHRF(i, level(i))
+      END DO
+
+      IF (TOTALS_AFTER_HOTSTART /= TOTALS_CONTINUE) RETURN
+      volumes = 0.0_R8P
+      CALL store%item('balance/volumes', volumes)
+      BALANC(7:12) = volumes(7:12)
+      BALANC(19) = volumes(19)
+      CALL store%item('balance/error', WBERR(1:total_no_elements))
+
+   END SUBROUTINE initial_state
+
    !> Writes or reads the state of the contaminants and the nitrate. If they had started before the
    !> dump, reading initialises them first.
    SUBROUTINE contaminant_state(store)
@@ -208,7 +348,7 @@ CONTAINS
       has_started = MNISINITIALISED()
       CALL store%item('nitrate/has_started', has_started)
       IF (.NOT. has_started) RETURN
-      IF (store%is_reading()) CALL start_nitrate(MAX(TCH - TIH, 0.0_R8P))
+      IF (store%is_reading()) CALL start_nitrate(MAX(TCH - TIH, first_time))
       CALL mn_state(store)
 
    END SUBROUTINE contaminant_state
@@ -242,19 +382,27 @@ CONTAINS
       CALL store%item('run/step_settings', run%step_settings)
       CALL store%item('run/component_starts', run%component_starts)
       IF (.NOT. store%is_reading()) RETURN
+      CALL check_dimensions(run%dimensions, this%dimensions)
+      IF (hotstart_mode /= MODE_CONTINUE) THEN
+         IF (run%components(1) .AND. .NOT. this%components(1)) CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
+            'The snow in the hotstart file is not used, because this run has no snow component (FR24).', UZNOW)
+         IF (hotstart_mode == MODE_AT_START .AND. .NOT. BMETDATES .AND. ANY(run%start_date /= this%start_date)) &
+            CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
+            'The met files have no dates (ET1, BMETDATES), and the start date (FR4) is not that of the run that wrote the '// &
+            'hotstart file. The met files are read from their first record. If they still begin at the old start date, use '// &
+            'hotstart mode 2 (FR26).', UZNOW)
+         RETURN
+      END IF
 
       IF (PRESENT(header_time)) THEN
          IF (ABS(run%time - header_time) > 0.0_R8P) THEN
             WRITE (message, '(2(A,F0.4),A)') 'The time in the first line of the hotstart dump was changed from ', run%time, &
-               ' h to ', header_time, ' h. The other values in the dump belong to the original time.'
+               ' h to ', header_time, ' h, but its other values belong to the original time. To start at another date, use '// &
+               'hotstart mode 1 or 2 (FR26).'
             CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
       END IF
 
-      DO i = 1, SIZE(DIMENSION_NAMES)
-         IF (run%dimensions(i) /= this%dimensions(i)) &
-            CALL stop_different(TRIM(DIMENSION_NAMES(i)), run%dimensions(i), this%dimensions(i))
-      END DO
       IF (ANY(run%start_date /= this%start_date)) THEN
          WRITE (message, '(2(A,I0,4(1X,I0)),A)') 'The hotstart file belongs to a run with another start date (FR4): ', &
             run%start_date, ', this run: ', this%start_date, '.'
@@ -283,15 +431,25 @@ CONTAINS
 
    END SUBROUTINE run_state
 
+   !> Stops a run whose model has other dimensions than the one that wrote the dump.
+   SUBROUTINE check_dimensions(in_file, in_model)
+      INTEGER(KIND=I_P), INTENT(IN) :: in_file(:) !! Dimensions in the hotstart file.
+      INTEGER(KIND=I_P), INTENT(IN) :: in_model(:) !! Dimensions of this run.
+
+      INTEGER(KIND=I_P) :: i
+
+      DO i = 1, SIZE(DIMENSION_NAMES)
+         IF (in_file(i) /= in_model(i)) CALL stop_different(TRIM(DIMENSION_NAMES(i)), in_file(i), in_model(i))
+      END DO
+
+   END SUBROUTINE check_dimensions
+
    !> Settings of this run.
    FUNCTION current_run() RESULT(run)
       TYPE(run_info) :: run
 
-      INTEGER :: date(6)
-
-      date = DATE_FROM_HOUR(TIH)
       run%time = UZNOW
-      run%start_date = date(1:5)
+      run%start_date = date_of(TIH)
       run%dimensions = [NX, NY, total_no_elements, total_no_links, top_cell_no, NS, NV]
       run%components = [BEXSM, BEXSY, BEXCM, BEXCM .AND. ISMN, iszq]
       run%step_settings = [TMAX, PALFA, PMAX]
@@ -344,10 +502,6 @@ CONTAINS
          CALL SETHRF(i, level(i))
       END DO
 
-      CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, &
-         'The run is not an exact continuation, because the hotstart file has an old format with water and snow only. All other '// &
-         'values start as at the start of the simulation, for example the totals of the balance. There is no soft start.', UZNOW)
-
    END SUBROUTINE read_old_dump
 
    ! ==================================================================
@@ -396,6 +550,30 @@ CONTAINS
 
    END SUBROUTINE open_for_writing
 
+   !> Opens a new file for the dumps of a run that does not continue the old one.
+   SUBROUTINE open_new_file(file_name)
+      CHARACTER(LEN=*), INTENT(IN) :: file_name !! File with the initial state.
+
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P) :: i_end !! Last character before the file type.
+      INTEGER(KIND=I_P) :: ios
+      CHARACTER(LEN=:), ALLOCATABLE :: new_name
+
+      CLOSE (HOT, IOSTAT=ios, IOMSG=emsg)
+      CALL errstat_fileclose(ios, filename=file_name, iomsg=emsg)
+      IF (.NOT. BHOTPR) RETURN
+
+      i_end = LEN_TRIM(file_name)
+      ASSOCIATE (i_dot => INDEX(file_name, '.', BACK=.TRUE.), i_folder => SCAN(file_name, '/\', BACK=.TRUE.))
+         IF (i_dot > i_folder + 1) i_end = i_dot - 1
+      END ASSOCIATE
+      new_name = file_name(1:i_end)//'_new'//TRIM(file_name(i_end + 1:))
+      OPEN (UNIT=HOT, FILE=new_name, STATUS='REPLACE', IOSTAT=ios, IOMSG=emsg)
+      CALL errstat_fileopen(ios, new_name, emsg)
+      WRITE (FID_logfile, '(/2A)') 'This run writes its hotstart dumps to a new file: ', new_name
+
+   END SUBROUTINE open_new_file
+
    !> First complete dump at or after `BHOTTI`. Stops the run if there is none.
    FUNCTION find_dump(dumps) RESULT(i_dump)
       TYPE(dump_info), INTENT(IN) :: dumps(:)
@@ -421,7 +599,7 @@ CONTAINS
       IF (dumps(i_dump)%version > STORE_VERSION) CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, &
          'The hotstart file was written by a later version of SHETRAN.', UZNOW)
 
-      IF (dumps(i_dump)%time >= TTH - TIH) THEN
+      IF (hotstart_mode == MODE_CONTINUE .AND. dumps(i_dump)%time >= TTH - TIH) THEN
          WRITE (message, '(2(A,F0.2),A)') 'The time of the hotstart dump, ', dumps(i_dump)%time, &
             ' h, is not before the end of the run (FR6), ', TTH - TIH, ' h.'
          CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)
