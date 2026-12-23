@@ -263,7 +263,7 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-snow-ta-warm` | `Slapton-1D-1year-nitrate` | 12/13: reference, +5 °C | 0 |
 | `timestep-snow-ta-cold` | `Slapton-1D-1year-nitrate` | 12/13: reference, −7.5 °C | 0 |
 | `timestep-snow-ta-cold-nitrate` | `Slapton-1D-1year-nitrate` | 13: nitrate component sets `TA` = 10 °C | 0 |
-| `timestep-snow-slug-limit` | `Slapton-1D-1year-nitrate` | 16: small steps overflow the meltwater slug store | 255 |
+| `timestep-snow-slug-limit` | `Slapton-1D-1year-nitrate` | 16: small steps overflow the meltwater slug store | 1 |
 
 The restart models use a hot file that is committed in their `model/`
 directory. It holds one dump record taken from the corresponding continuous
@@ -286,12 +286,12 @@ signature, with and without the fix.
 | `timestep-snow-et-snowfree` | `timestep-snow-ta-warm` | D7: no ET at −2 °C on snow-free ground | 0 |
 | `timestep-snow-eb-thin-1h` | `timestep-snow-ta-warm` | F3: thin-pack melt depends on the step (with `-002h`) | 0 |
 | `timestep-snow-eb-thin-002h` | `timestep-snow-ta-warm` | F3: as above, `TMAX` 0.02 h | 0 |
-| `timestep-snow-eb-calm` | `timestep-snow-ta-warm` | F10: calm hour gives a NaN pack | 0 |
+| `timestep-snow-eb-calm` | `timestep-snow-ta-warm` | F10: calm hour gives a NaN pack, fatal error | 1 |
 | `timestep-snow-eb-bmetal` | `timestep-snow-ta-cold` | F10 (fixed): energy budget in `BMETAL` mode is a fatal error | 1 |
 | `timestep-snow-eb-vapour` | `timestep-snow-ta-warm` | F12/F4: vapour flux units, sublimation | 0 |
 | `timestep-snow-eb-condensation` | `timestep-snow-ta-warm` | smmod C6: condensation mass dropped (with F12) | 0 |
 | `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2: pack melts at −7.5 °C in full-met mode | 0 |
-| `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 255 |
+| `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 1 |
 | `timestep-snow-hotstart-write` | `timestep-snow-ta-warm` | F11: reference, writes the hot file | 0 |
 | `timestep-snow-hotstart-transit` | `timestep-snow-ta-warm` | F11: restart with water in transit crashes | −11 |
 | `change-cm-history` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.3: two identical contaminants differ | 0 |

@@ -22,8 +22,9 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* Snow storage in the mass balance is NaN, no melt reaches the soil, and the
-  run still ends with "Normal completion".
+* The run stops with fatal error 1078 in the first hour without wind.
+* Before the check, snow storage in the mass balance was NaN, no melt reached the
+  soil, and the run ended with "Normal completion".
 * With a wind floor of 0.5 m/s: 222.4 mm at 96 h.
 
-The run finishes normally (exit code 0).
+The run stops with an error (exit code 1).

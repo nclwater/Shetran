@@ -156,6 +156,10 @@ def _nan_snow(model: str) -> tuple[str, str]:
 
 
 def check_eb_calm() -> tuple[str, str]:
+    # the run stops, but the energy budget still gives a NaN pack without wind
+    time = _fatal_error("timestep-snow-eb-calm", 1078)
+    if time is not None:
+        return REPRODUCED, f"stopped with error 1078 at {time:.2f} h"
     return _nan_snow("timestep-snow-eb-calm")
 
 
@@ -185,11 +189,10 @@ def check_nitrate_fullmet() -> tuple[str, str]:
 
 
 def check_rain_slugs() -> tuple[str, str]:
-    m = re.search(r"NO OF MELTWATER SLUGS IS\s+(\d+)",
-                  _log_text("timestep-snow-rain-slugs"))
-    if m:
-        return REPRODUCED, f"stopped with {m.group(1)} slugs"
-    return NOT_REPRODUCED, "no slug-limit message in the log"
+    time = _fatal_error("timestep-snow-rain-slugs", 1078)
+    if time is not None:
+        return REPRODUCED, f"stopped with error 1078 at {time:.2f} h"
+    return NOT_REPRODUCED, "no error 1078 in the PRI file"
 
 
 def check_hotstart_transit() -> tuple[str, str]:

@@ -295,17 +295,13 @@ def check_snow_slug_limit() -> tuple[str, str]:
     """Observation 16: small steps during melt exceed the slug store."""
 
     model = "timestep-snow-slug-limit"
-    fn_log = _model_file(model, settings.dir_compute, settings.fn_shetran_log)
-    with open(fn_log, errors="replace") as f:
-        log = f.read()
     times = _step_times(model)
-    m = re.search(r"NO OF MELTWATER SLUGS IS\s+(\d+)", log)
+    time = _fatal_error(model, 1078)
     tmax = _fr20(model)["TMAX"]
     details = f"TMAX = {tmax} h, last step ended at {times[-1]:.4f} h"
-    if m:
-        return REPRODUCED, details + (f"; stopped with {m.group(1)} slugs "
-                                      f"(limit 400)")
-    return NOT_REPRODUCED, details + "; no slug-limit message in the log"
+    if time is not None:
+        return REPRODUCED, details + "; stopped with error 1078 (limit 400)"
+    return NOT_REPRODUCED, details + "; no error 1078 in the PRI file"
 
 
 CHECKS = {

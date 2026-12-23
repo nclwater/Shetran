@@ -24,8 +24,7 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* The run stops about 8 h after the rain starts with "NO OF MELTWATER SLUGS
-  IS" in `compute/shetran_stdout.log`.
+* The run stops about 8 h after the rain starts with fatal error 1078 in the PRI
+  file.
 
-Expected exit code 255 (`ERR_STOP(255)`); see `expected_exit_codes` in
-`_methods/settings.py`.
+Expected exit code 1; see `expected_exit_codes` in `_methods/settings.py`.

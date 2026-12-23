@@ -24,17 +24,10 @@ Base model: `Slapton-1D-1year-nitrate`. Same as `timestep-snow-ta-warm`
 Every step with melt adds one meltwater slug. With 3 m of snow a slug takes
 about `(0.7448·3 + 1.429)·3 ≈ 11` h to arrive, so any sustained step below
 11 h / 400 ≈ 0.0275 h overflows the store of 400 slugs. With `TMAX` = 0.02 h
-the run stops after 400 steps, at 6.61 h:
-
-```
-NO OF MELTWATER SLUGS IS 401 AT ELEMENT 1 WHICH EXCEEDS AVAILABLE MEMORY STORE SIZE
-```
-
-The message goes only to the console. The example infrastructure saves it in
-`compute/shetran_stdout.log`.
+the run stops after 400 steps, at 6.61 h, with fatal error 1078 in the PRI file.
 
 With the base `TMAX` = 1 h the same model runs the full 744 h. The step is
 then 0.5 h (snow cap), and about 1045 mm water equivalent melts.
 
-**Expected exit code: 255** (`ERR_STOP(255)`; set in `_methods/settings.py`,
+**Expected exit code: 1** (fatal error 1078; set in `_methods/settings.py`,
 `expected_exit_codes`). The partial outputs are compared as usual.

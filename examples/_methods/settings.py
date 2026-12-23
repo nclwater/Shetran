@@ -202,9 +202,6 @@ list_short_runtime = [
 expected_exit_codes = {
     # fatal error 1025 "INVALID TIMESTEP" on the first step after the hotstart
     "timestep-hotstart-rain-restart-fatal": 1,
-    # ERR_STOP(255): more than max_no_snowmelt_slugs meltwater slugs
-    "timestep-snow-slug-limit": 255,
-    "timestep-snow-rain-slugs": 255,
     # segmentation fault in FRINIT (signal 11; subprocess returns the negative
     # signal number on Linux/macOS)
     "timestep-snow-hotstart-transit": -11,
@@ -222,6 +219,12 @@ expected_exit_codes = {
     "timestep-snow-eb-bmetal": 1,
     # fatal error 1077, sediment boundary flux is not implemented
     "change-sy-boundary": 1,
+    # fatal error 1078, more meltwater slugs than the store can hold
+    "timestep-snow-slug-limit": 1,
+    # fatal error 1078, more meltwater slugs than the store can hold
+    "timestep-snow-rain-slugs": 1,
+    # fatal error 1078, snow pack is not a finite number
+    "timestep-snow-eb-calm": 1,
     # fatal error 4820, blank line at the end of a dated met file
     "change-met-blank-line": 1,
 }

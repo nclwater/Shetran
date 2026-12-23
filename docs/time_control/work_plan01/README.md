@@ -92,7 +92,7 @@ Tick when the commit is done.
 | [x] | [1.3](1.03_zq_table.md) | Sluice (ZQ) table |
 | [x] | [1.4](1.04_array_sizes.md) | Fixed array sizes |
 | [x] | [1.5](1.05_input_combinations.md) | Input combinations that cannot work |
-| [ ] | [1.6](1.06_snow_state.md) | Snow state |
+| [x] | [1.6](1.06_snow_state.md) | Snow state |
 | [ ] | [1.7](1.07_hotstart_interim.md) | Hotstart, interim checks |
 | [ ] | [2.1](2.01_time_as_argument.md) | Simulation time as an argument of the error routines |
 | [ ] | [2.2](2.02_mod_time_control.md) | New module `mod_time_control` |

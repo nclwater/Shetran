@@ -46,12 +46,13 @@
 !> | 2026-04-03 to 2026-04-13 | SvB | 4.6.1 | Modernisation pass: replaced the `1H0` Hollerith edit descriptor, removed `GOTO`-driven control flow in favour of structured `IF`/`DO` blocks with explicit `IMPLICIT NONE`/`INTENT`, replaced `DLOG` with the generic `LOG`, and pre-computed the repeated `ESAT`/`ESATA` temperature-ratio subexpression (see [[sm]] for details). |
 !> @endhistory
 MODULE SMmod
+   USE, INTRINSIC :: ieee_arithmetic, ONLY: ieee_is_finite
    USE SGLOBAL
 !USE SGLOBAL, ONLY : NVEE
 
    USE tolerance_testing, ONLY: gtzero, lezero, ltzero, iszero
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
-   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, ERR_STOP
+   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
    USE AL_C, ONLY: nvc, dtuz, ispack, nrd
    USE AL_D, ONLY: AE, CSTOLD, CSTORE, CPLAI, ERZ, ESOIL, EINT, &
@@ -286,11 +287,10 @@ CONTAINS
    !> element index. The energy-budget saturation-vapour-pressure polynomial
    !> is evaluated for both the snow surface and the air using a shared
    !> `TEMP_RATIO` local to avoid repeating the `(T/5-3)` subexpression; this
-   !> is a performance change only, with no effect on the computed values. If
-   !> `NSMC(IEL)` exceeds the configured `max_no_snowmelt_slugs` capacity, the
-   !> routine reports the overflow and calls `STOP`, unconditionally
-   !> terminating the process; a comment in the source suggests replacing
-   !> this with a graceful error flag instead.
+   !> is a performance change only, with no effect on the computed values. The run
+   !> stops with fatal error 1078 if `NSMC(IEL)` exceeds the capacity
+   !> `max_no_snowmelt_slugs`, or if the depth or temperature of the pack is not
+   !> finite.
    !> @endnote
    !>
    !> @history
@@ -302,6 +302,7 @@ CONTAINS
    !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-driven control flow with structured `IF`/`DO` blocks; added `IMPLICIT NONE` and explicit `INTENT(IN)` for `IEL`. |
    !> | 2026-04-07 | SvB | 4.6.1 | Pre-computed the repeated `ESAT`/`ESATA` temperature-ratio subexpression as `TEMP_RATIO`. |
    !> | 2026-04-13 | SvB | 4.6.1 | Replaced the `DLOG` double-precision-specific intrinsic with the generic `LOG`. |
+   !> | 2026-12-23 | SvB | - | Fatal error 1078 if the pack is not finite, and instead of the console message for a full slug store. |
    !> @endhistory
    SUBROUTINE SM(IEL)
       IMPLICIT NONE
@@ -314,6 +315,7 @@ CONTAINS
       DOUBLE PRECISION :: e, dn, rich, esat, po, q, esata, ea, qa, ts2, ee, tsm
       DOUBLE PRECISION :: hfc, hfr, hfe, hft
       DOUBLE PRECISION :: EFFDEP, TEMP_RATIO
+      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
 
       !----------------------------------------------------------------------*
 
@@ -453,6 +455,13 @@ CONTAINS
          SD(IEL) = SD(IEL) - TSM
       END IF
 
+      IF (.NOT. (ieee_is_finite(SD(IEL)) .AND. ieee_is_finite(TS(IEL)))) THEN
+         WRITE (message, '(A,I0,2(A,G0.4),4(A,G0.4),A)') 'Snow pack is not a finite number. Element ', IEL, &
+            ': depth ', SD(IEL), ' mm, temperature ', TS(IEL), ' degC; TA ', TA(MS), ' degC, U ', U(MS), &
+            ' m/s, RN ', RN(MS), ' W/m2, VPD ', VPD(MS), ' mbar.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1078, FID_logfile, IEL, 0, TRIM(message))
+      END IF
+
       ! ROUTE SNOWMELT THROUGH SNOWPACK
       ! -------------------------------
       ! SET COUNTERS
@@ -461,10 +470,11 @@ CONTAINS
       NSMC(IEL) = NSMC(IEL) + 1
       NNC = NSMC(IEL)
 
-      ! Note: Consider replacing ERR_STOP with an ERROR flag to allow the host to shut down gracefully
       IF (NSMC(IEL) > max_no_snowmelt_slugs) THEN
-         WRITE (6, 30) NSMC(IEL), IEL
-         CALL ERR_STOP(255)
+         WRITE (message, '(2(A,I0),2(A,G0.4),A)') 'Element ', IEL, ' needs more than the limit of ', max_no_snowmelt_slugs, &
+            ' meltwater slugs. Snow depth ', SD(IEL), ' mm, time step ', DTUZ/3600.0D0, &
+            ' h; every step with melt or rain adds a slug.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1078, FID_logfile, IEL, 0, TRIM(message))
       END IF
 
       ! ADD ANY RAINFALL TO SNOWMELT AND CONVERT TOTAL TO MM OF WATER
@@ -529,12 +539,6 @@ CONTAINS
       ELSE
          ISPACK(IEL) = .FALSE.
       END IF
-
-      RETURN
-
-      ! FORMAT STATEMENTS
-30    FORMAT(/, 'NO OF MELTWATER SLUGS IS', I5, ' AT ELEMENT', I4, &
-              ' WHICH EXCEEDS AVAILABLE MEMORY STORE SIZE')
 
    END SUBROUTINE SM
 
