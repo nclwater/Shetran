@@ -39,6 +39,7 @@ Nitrate:
 - additions before the start of the nitrate simulation are skipped, with warning 1079. Before, all of them were applied in the first steps
 - each vegetation type uses its own canopy table (`MNP11`). Before, all tables were stored in the place of the last type, and the others had no table and practically no uptake. **Models with several vegetation types change a lot**: in `Slapton-3D-1year-nitrate`, the mean nitrate concentration at the outlet falls by 44 %
 - plants take up nitrate from the same root cells as water. Before, it was one cell more
+- after the end of a canopy table (`MNP11`) its last value holds, with warning 1075. Before, the canopy factor jumped to 1, which caused uptake in one step
 
 Boundary series:
 

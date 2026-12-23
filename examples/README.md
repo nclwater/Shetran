@@ -303,6 +303,7 @@ signature, with and without the fix.
 | `change-met-vegetation` | `Slapton-1D-1year-nitrate` | rest 1.7 (fixed): vegetation tables in full-met mode are updated in every step | 0 |
 | `change-veg-end-early` | `change-met-vegetation` | Vegetation tables that end before the run are a fatal error | 1 |
 | `change-mn-two-additions` | `Slapton-1D-1year-nitrate` | N1 (fixed): two nitrate additions in one step, one before the start | 0 |
+| `change-mn-canopy-end` | `Slapton-1D-1year-nitrate` | N2 (fixed): the last value of the nitrate canopy table holds | 0 |
 | `change-met-bad-record` | `Slapton-1D-1year-nitrate` | rest 1.4 (fixed): unreadable MED record is a fatal error | 1 |
 | `change-met-bad-record-ref` | `Slapton-1D-1year-nitrate` | rest 1.4: reference | 0 |
 | `change-met-date-gap` | `Cobres1D` | rest 1.5 (fixed): gap in dated met files | 0 |

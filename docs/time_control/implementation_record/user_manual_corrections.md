@@ -56,3 +56,9 @@ Files without dates have no gaps: the records follow each other.
   skipped, with warning 1079. The initial carbon and nitrogen of the input should contain them. An addition
   exactly at the start is applied.
 * Each file needs a date after its last addition.
+
+## Nitrate: canopy table (MNP11)
+
+* There is one table per vegetation type. The times are days since the start of the run.
+* After the last row the last value holds, so there is no more uptake; warning 1075 if the table ends
+  before the run. The table does not repeat every year.

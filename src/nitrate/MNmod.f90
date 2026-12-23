@@ -56,7 +56,7 @@ module MNmod
    use sglobal, only: llee, nconee, nelee, nlfee, nlyree, npelee, npltee, nsee, nvee, nxee, nyee
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
-   USE mod_time_control, ONLY: sim_time => UZNOW
+   USE mod_time_control, ONLY: sim_time => UZNOW, run_start => TIH, run_end => TTH
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, &
                         FID_logfile
    USE mod_time_series, ONLY: stamp_text
@@ -3912,8 +3912,8 @@ CONTAINS
 !> The manual's plant-uptake file `MNPL` supplies a title (`MNP1`) and, for
 !> each vegetation type, a canopy-density function table (`MNP10`/`MNP11`) as
 !> pairs of density factor `CDI` and time `CDIT` in days from the simulation
-!> start. The routine linearly interpolates this table at `UZNOW/24`; if the
-!> current time is beyond the table, the canopy-density factor is set to 1.
+!> start. The routine linearly interpolates this table at `UZNOW/24`; the last value
+!> holds after the end of the table. A table that ends before the run gives warning 1075.
 !> [[mnplantinitialise]] reads this file, writes the title to `MNOUTPL`, closes
 !> both units, and initialises retained plant-mixture and mass state. `MNPLANT`
 !> then calculates potential uptake on every call after resetting `PLUP` over
@@ -3981,6 +3981,7 @@ CONTAINS
 !> |:-----|:-------|:------------|
 !> | 2026-09-06 | SvB | Checked both plant-file `CLOSE` statements through [[mod_error:errstat_fileclose]], which recovers the filename from the unit. |
 !> | 2026-09-07 | SvB | Status-checked the `MNOUTPL` title `WRITE` through [[mod_error:errstat_write]]. |
+!> | 2026-12-23 | SvB | The last value of a canopy table holds after its end, with a warning; before, the factor became 1. |
 !> | 2026-12-23 | SvB | Each vegetation type uses its own table (all used that of the last type), `ISCROP` has a start value, and the roots reach `NRD` cells instead of one more. |
 !> @endhistory
    SUBROUTINE MNPLANTINITIALISE(MNPL, MNOUTPL, NEL, NLF, NV, NVC, RHOPL, DELONE, DXQQ, DYQQ, PLAI, CLAI)
@@ -3995,6 +3996,7 @@ CONTAINS
       INTEGER :: I, JPLTY, NDATA, NELM, NPLANT, NTB
       INTEGER :: IDUM(1)
       INTEGER(KIND=I_P) :: ios !! I/O status from closing the plant input and output files.
+      REAL(KIND=R8P) :: table_end !! Last time in a canopy table (h since the start of the run).
       DOUBLE PRECISION :: DUMMY(MN_PLANT_NVALEE*2)
       CHARACTER(LEN=200) :: CDUM(1)
       CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
@@ -4020,6 +4022,16 @@ CONTAINS
             MN_PLANT_STATE%CDI(I, NTB) = DUMMY(2*NTB - 1)
             MN_PLANT_STATE%CDIT(I, NTB) = DUMMY(2*NTB)
          END DO
+
+         IF (IDUM(1) > 0) THEN
+            table_end = 24.0_R8P*MN_PLANT_STATE%CDIT(I, IDUM(1))
+            IF (table_end < run_end - run_start - TIME_TOLERANCE) THEN
+               WRITE (message, '(A,I0,2(A,F0.1),A)') 'Nitrate canopy table (MNP11) of vegetation type ', I, ' ends after ', &
+                  table_end/24.0_R8P, ' days, before the end of the run (', (run_end - run_start)/24.0_R8P, &
+                  ' days). Its last value holds.'
+               CALL RAISE_ERROR(ERRLVL_warn, 1075, FID_logfile, 0, 0, TRIM(message), sim_time)
+            END IF
+         END IF
       END DO
 
       CLOSE (MNPL, IOSTAT=ios, IOMSG=emsg)
@@ -4110,8 +4122,8 @@ CONTAINS
                END IF
             END DO age_search_loop
 
-            ! Use the full-density factor after the last table time.
-            IF (i > MN_PLANT_STATE%nvalue(jplty)) cdfnc = 1.0d0
+            ! the last value holds after the end of the table
+            IF (i > MN_PLANT_STATE%nvalue(jplty)) cdfnc = MN_PLANT_STATE%cdi(jplty, MN_PLANT_STATE%nvalue(jplty))
 
             nrbot = ncetop - nrd(jplty) + 1 ! NRD cells, as in ET
             MN_PLANT_STATE%gmcpbb(nelm, nplant) = clai(jplty)*delone(jplty)*cdfnc/MN_PLANT_STATE%claimx(jplty)
