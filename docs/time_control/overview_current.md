@@ -456,6 +456,8 @@ them is checked with `≥` against `UZNOW` after the step:
 
 ## 8. Hotstart specifics
 
+This section describes the old state. Since commit 4.3 see [section 14](#14-hotstart-since-step-4-of-the-work-plan).
+
 | Aspect | Behaviour | Reference |
 |:-------|:----------|:----------|
 | Step | `UZNEXT` is the step that ended at the dump. The first restarted step is `MIN(UZNEXT·(1+PALFA), TMAX, TSNOW)`, the same as in the continuous run, **unless** a reduction was pending (next row) | `FRmod.f90:1359`; `rest.f90:1127` |
@@ -533,7 +535,7 @@ substantially corrected compared with `e7fb064`.
     inside a 20 mm/h record. Its first step (0.0525 h) gets 7.716 mm instead
     of 1.05 mm. With `PMAX` = 1 mm the restart stops with error 1025 and
     `UZNEXT = −0.2833 h`. The record-end case was not run.
-11. **Hotstart drops a pending OC reduction** (section 8). A restarted
+11. *(Closed by commit 4.3, for hot files in the new format.)* **Hotstart drops a pending OC reduction** (section 8). A restarted
     run can diverge from the continuous run from its first step. Confirmed by
     a run (section 11). In `foston100m`, the step ending at the 255.78 h dump
     raises warning 1024. The continuous run's next step is 0.01 h; the
@@ -715,9 +717,8 @@ What is different from sections 1 to 11:
   no time in their header, if they come from a status check (`errstat_*`).
 
 Unchanged: a failed step is not repeated (observation 3), the snow cap
-(observation 6), no reaction to VSS convergence (observation 8), and a pending cut that
-the hotstart loses (observation 11). The rules are covered by the unit tests
-`time_control.*`.
+(observation 6) and no reaction to VSS convergence (observation 8). The rules are
+covered by the unit tests `time_control.*`.
 
 ## 13. Input series since step 3 of the work plan
 
@@ -737,6 +738,21 @@ replaces the reads in `METIN` and `TMSTEP`, and `FINPUT` and `HINPUT`.
   [`work_plan_basis.md`](work_plan_basis.md), decisions 1 to 3).
 * **End.** A series that ends before the run is fatal (1075).
 * **Vegetation tables** are updated in every step in both met modes (3.6).
+
+## 14. Hotstart since step 4 of the work plan
+
+`src/driver/mod_hotstart.f90` reads the hot file after the initialisation, and writes it at
+the end of a step. The design is in [`changes_hotstart.md`](changes_hotstart.md).
+
+* **Exact.** The file contains the whole state of the components, including `NSTEP`, the soft
+  start and a pending cut (observation 11). A restarted run takes the same steps as the
+  continuous run, with the same results. `examples/check_hotstart.py` checks this.
+* **Dump times.** The end of the first step that reaches a multiple of `BHOTST`, and the end
+  of the run. There is no dump after the first step any more.
+* **Old files** contain only water and snow. They can still be read, with warning 1081; the
+  soft start and a pending cut are then lost, as before.
+* **Checks.** No complete dump at or after `BHOTTI`, or a dump that does not fit the model, is
+  fatal (1080).
 
 ## Appendix A: corrections to the `e7fb064` document
 

@@ -18,8 +18,7 @@ warning. It still takes about 2 minutes.
 
 ## What it shows
 
-The run writes a dump after its first step, and a second one at 255.78309 h,
-the first step end after 255.5 h. The step that ends there (254.78309 →
+The run writes a dump at 255.78309 h, the first step end after 255.5 h, and one at the end. The step that ends there (254.78309 →
 255.78309 h, 1.0 h) raises the run's only overland/channel warning:
 
 ```
@@ -27,16 +26,13 @@ WARNING 1024 at time =      255.78 hours, iel =  130
 ```
 
 The warning sets the reduction flag, so the next step is cut ÷100 to 0.01 h
-(→ 255.79309 h). The restarted run loses that flag.
+(→ 255.79309 h). The dump contains the pending cut, so a run restarted from it takes the
+same step.
 
 The run finishes normally (exit code 0).
 
-## Regenerating the restart hot file
+## The hot file of the restart example
 
-The restart example uses only the dump at 255.78309 h (about 9 MB). After
-running this model:
-
-```sh
-awk '/time=/{n++} n==2' compute/input_output_Foston_Beck_at_Foston_Mill_hot.txt \
-    > ../timestep-hotstart-ocflag-restart/model/input_output_Foston_Beck_at_Foston_Mill_hot.txt
-```
+It has the old format and holds only the dump at 255.78309 h (about 9 MB). Only an executable
+from before commit 4.3 of `docs/time_control/work_plan01/` can write it again. `check_hotstart.py`
+restarts this model from its own dump (case `pending-cut`).

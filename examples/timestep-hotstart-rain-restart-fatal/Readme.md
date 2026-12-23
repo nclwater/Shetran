@@ -27,7 +27,9 @@ Before, it measured from `MELAST` = 120 h, the start of the rain record:
 The first `TMSTEP` therefore ended with fatal error 1025 (`INVALID TIMESTEP`,
 `UZNEXT = -0.283300`).
 
-## Regenerating the hot file
+## The hot file
 
-Run `timestep-hotstart-rain-continuous`, then copy its second dump record (see
-its Readme).
+The hot file has the format before version 2, which holds water and snow only. The run
+therefore warns (1081) that it is not an exact continuation.
+Only an executable from before commit 4.3 of `docs/time_control/work_plan01/` can write it
+again: run `timestep-hotstart-rain-continuous` with it and copy the second dump.

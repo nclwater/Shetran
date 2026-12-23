@@ -22,7 +22,6 @@ Base model: `timestep-snow-ta-warm`.
 
 ## Expected signature
 
-* Runs to the end. `compute/hot.txt` holds the records; copy it to
-  `timestep-snow-hotstart-transit/model/hot.txt` to refresh the restart model.
+* Runs to the end. `compute/hot.txt` holds the dumps at 24, 48, 72 and 96 h.
 
 The run finishes normally (exit code 0).

@@ -52,7 +52,7 @@ MODULE FRmod
    USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: ERROR_UNIT, IOSTAT_END
    USE SGLOBAL
    USE mod_time_control, ONLY: DTUZ, UZNOW, TIH, TTH, TMAX, PALFA, PMAX, &
-                   time_set_window, time_configure, time_restore
+                   time_set_window, time_configure
    USE CONT_CC, ONLY: CCAPE, CCAPR, CCAPB, GNN, alphbd, alphbs, alpha, fads
    USE AL_G, ONLY: NX, NY, ICMREF, ICMXY, NGDBGN
    USE AL_C, ONLY: ARXL, BEXBK, BFB, BHB, BUG, CWIDTH, CLENTH, CMD, CMP, CMT, CMB, clai, &
@@ -66,8 +66,8 @@ MODULE FRmod
                    ZVSPSL, MND, MNFC, MNFN, MNPL, MNPR, MNOUT1, MNOUT2, MNOUTPL, INITIALISE_AL_C3
    USE AL_D, ONLY: BALANC, BEXSZ, BEXEX, BEXSY, BEXCM, BEXSM, BEXOC, BEXET, BEXUZ, BKD, BHOTRD, BWIDTH, &
                    BHOTST, BHOTTI, BHOTPR, &
-              CAREA, CSTORE, DIS, DIS2, DISEXTRA, DXIN, DYIN, DQ0ST, DQIST, DQIST2, DTMET3, EINTA, DTMET, DTMET2, ERZA, ETD, EPOT, &
-                   EPD, FRD, HOTIME, HOT, TAH, TAL, ISTA, isextradis, iszq, isextrapsl, pslextra, &
+                   CAREA, CSTORE, DIS, DIS2, DISEXTRA, DXIN, DYIN, DTMET3, EINTA, DTMET, DTMET2, ERZA, ETD, EPOT, &
+                   EPD, FRD, HOT, TAH, TAL, ISTA, isextradis, iszq, isextrapsl, pslextra, &
                    IOCORS, ICLNUM, NCLASS, ICLIST, IODATA, IOELEM, IOSTA, IOSTEP, IOEND, IORES, IOTIME, INGRID, &
                    LCODEY, LCODEX, MBLINK, MBFACE, MBFLAG, MBYEAR, MSM, MAS, MED, MBMON, MBDAY, &
                    NXM1, NYM1, NRAINC, NMC, NM, NSET, NXP1, NYP1, NXE, NYE, NSMC, NGRID, NOCBCC, NOCBCD, NRAIN, NXEP1, NYEP1, &
@@ -84,14 +84,14 @@ MODULE FRmod
                         errstat_rewind, errstat_read, errstat_write, &
                         RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile, ERR_STOP
 
-   USE SMmod, ONLY: head, binsmp, ddf, rhos, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, snow_evaporation
+   USE SMmod, ONLY: head, binsmp, ddf, rhos, zos, zds, zus, nsd, rhodef, imet, smelt, snow_evaporation
    USE ETmod, ONLY: BAR, BMETP, BINETP, BMETAL, BMETDATES, CSTCAP, CSTCA1, CK, CB, CLAI1, FET, &
                     MEASPE, MODE, MODECS, MODEVH, MODEPL, MODECL, NCTCLA, NCTVHT, NCTCST, NF, NCTPLA, &
                     PS1, PLAI1, RELPLA, RELCST, RA, RC, RCF, RELCLA, RELVHT, RTOP, TIMCST, TIMPLA, TIMVHT, TIMCLA, VHT1, &
                     NROWCST, NROWPLA, NROWCLA, NROWVHT, INITIALISE_ETMOD
    USE VSmod, ONLY: VSIN, VSPTHE, NVSSOL, VSPKR, VSPETA, VSPDTH, VSPDKR, VSPDET, VSPPSI
    USE OCmod, ONLY: OCINI
-   USE OCmod2, ONLY: GETHRF, SETHRF, SETQSA
+   USE OCmod2, ONLY: GETHRF, SETHRF
    USE CONST_SY, ONLY: RHOSED
    USE SED_CS, ONLY: DLS, GNU, FBETA, FDEL, PLS, GINFD, GINFS, GNUBK, QSED, DCBED, DCBSED, ARBDEP, &
                      nsed, FBTSD, QDEFF, NSOBED, PBSED, SOSDFN, sofn
@@ -1219,21 +1219,19 @@ CONTAINS
 !> @brief Runs the main frame initialisation sequence.
 !>
 !> `FRINIT` calls the common frame reader, component-specific input routines,
-!> geometry/index setup, VSS initialisation, bank/sediment/contaminant setup,
-!> hot-start reading, allocation routines, and output header preparation before
-!> the first timestep is executed.
+!> geometry/index setup, VSS initialisation, bank/sediment/contaminant setup
+!> and allocation routines. A hotstart ([[mod_hotstart]]) follows after it.
 !>
 !> The initialisation uses shared model dimensions and flags including
 !> `top_cell_no`, `total_no_elements`, `NGDBGN`, `total_no_links`, `ICMREF`,
 !> `UZNEXT`, `CSTORE`, `BEXBK`, `BEXET`,
-!> `BEXOC`, `BEXSM`, `DTAO`, `BHOTRD`, `BINFRP`, and `BSTORE`. It updates
+!> `BEXOC`, `BEXSM`, and `BINFRP`. It updates
 !> meteorological/rainfall category arrays `NMC` and `NRAINC`, consumes the
 !> component input/output units already opened by [[fropen]] (`BFB`, `BHB`,
 !> `BKD`, `CMB`, `CMD`, `CMP`, `CMT`,
 !> `EPD`, `ETD`, `FRD`, `HOT`, `LFB`, `LGB`, `LHB`, `MED`, `OCD`, `OFB`, `OHB`,
 !> `PPD`, `PRD`, `FID_logfile`, `RES`, `SMD`, `SPR`, `SYD`, `TIM`, `VED`, `VSD`, `VSI`,
-!> `WLD`), and initialises run state such as `BHOTTI`, `HOTIME`, `OCNOW`,
-!> `TIMEUZ`, `UZNEXT`, `UZNOW`, `MSM`, and `ALLOUT`.
+!> `WLD`), and initialises `MSM`.
 !>
 !> | Stage | Main calls/actions |
 !> |:------|:-------------------|
@@ -1242,7 +1240,6 @@ CONTAINS
 !> | Geometry and subsurface | [[frdim]], [[inbk]] when banks are active, then [[vsmod:vsin]]. |
 !> | Link forcing setup | Copy meteorological/rainfall station codes from the first adjacent non-link element to each channel link. |
 !> | Reservoir tables | [[zqmod:readzqtable]] when `ISZQ` is true. |
-!> | Hot-start | Scan `HOT` until `HOTIME >= BHOTTI`, restore water-flow arrays through `SETHRF`/`SETQSA`, and write restart output via [[frresp]]. |
 !>
 !> @note
 !> Input units are rewound rather than closed after reading. This preserves the
@@ -1258,24 +1255,15 @@ CONTAINS
 !> | 2007-03-01 | SB | 4g-pc | Changed the `AIOSTO` `DATA` statement initialisation. |
 !> | 2026-03 | SB | 4.6 | Added allocation-based ET/vegetation setup and ZQ-table initialisation. |
 !> | 2026-12-23 | SvB | - | Hotstart: fatal error 1080 if no record is late enough (before, the last one was used), and 1082 with sediment, contaminants or nitrate, whose state is not in the file. |
+!> | 2026-12-23 | SvB | - | Moved the hotstart to [[mod_hotstart]]. |
 !> @endhistory
    SUBROUTINE FRINIT()
 
       IMPLICIT NONE
 
       ! Locals, etc
-      INTEGER :: IEL, IFACE, JEL, K, ios
-      CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` text from a failed `REWIND` or `READ`.
-      CHARACTER(LEN=*), PARAMETER :: location = 'FRmod:FRINIT' !! Location string for read-error reports.
-      DOUBLE PRECISION :: rdd(NELEE), rddq(NELEE, 4)
-      CHARACTER(LEN=20) :: AIOSTO
-      CHARACTER(LEN=10) :: atemp
-      INTEGER :: n_records !! Number of complete records read from the hotstart file.
-      REAL(KIND=R8P) :: last_time !! Time of the last complete record in the hotstart file (hours).
-      REAL(KIND=R8P) :: step_last !! Length of the last step before the hotstart time (hours).
-      CHARACTER(LEN=LENGTH_LINE) :: message !! Text of an error.
-
-      DATA AIOSTO/'11111111111111111111'/
+      INTEGER :: IEL, IFACE, JEL, ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg !! `IOMSG=` text from a failed `REWIND`.
 
       ! OPEN I/O DATA FILES
       ! CALL FROPEN  !moded to main routine
@@ -1343,75 +1331,6 @@ CONTAINS
       ! IF (BSTORE) CALL INRES(BINFRP)
       REWIND (PPD, IOSTAT=ios, IOMSG=emsg) ! CLOSE (PPD) for AD
       CALL errstat_rewind(ios, fid=PPD, iomsg=emsg)
-
-      ! UPDATE HOTSTART TIME AND READ FROM FILE IF BHOTRD = TRUE
-      HOTIME = zero
-
-      IF (BHOTRD) THEN
-
-         ! the state of these components is not in the hotstart file
-         message = ''
-         IF (BEXSY) message = 'sediment'
-         IF (BEXCM) message = TRIM(message)//MERGE('  ', ', ', LEN_TRIM(message) == 0)//'contaminants'
-         IF (BEXCM .AND. ISMN) message = TRIM(message)//', nitrate'
-         IF (LEN_TRIM(message) > 0) CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
-            'Hotstart is not possible with these components, because their state is not in the hotstart file: '// &
-            TRIM(ADJUSTL(message))//'.', UZNOW)
-
-         n_records = 0
-         last_time = zero
-         step_last = zero
-
-         hotstart_read: DO
-            READ (HOT, *, IOSTAT=ios, IOMSG=emsg) atemp, HOTIME, step_last, top_cell_no, atemp, &
-               (CSTORE(IEL), IEL=NGDBGN, total_no_elements), atemp, &
-               (rdd(IEL), IEL=1, total_no_elements), atemp, &
-               ((rddq(IEL, K), IEL=1, total_no_elements), K=1, 4), atemp, &
-               ((QOC(IEL, K), IEL=1, total_no_elements), K=1, 4), atemp, &
-               ((DQ0ST(IEL, K), IEL=1, total_no_elements), K=1, 4), atemp, &
-               ((DQIST(IEL, K), IEL=1, total_no_elements), K=1, 4), atemp, &
-               ((DQIST2(IEL, K), IEL=1, NGDBGN - 1), K=1, 3), atemp, &
-               (SD(IEL), IEL=NGDBGN, total_no_elements), atemp, &
-               (TS(IEL), IEL=NGDBGN, total_no_elements), atemp, &
-               (NSMC(IEL), IEL=NGDBGN, total_no_elements), atemp, &
-               ((SMELT(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, total_no_elements), atemp, &
-               ((tmelt(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, total_no_elements), atemp, &
-               ((VSPSI(k, iel), k=1, top_cell_no), IEL=1, total_no_elements)
-
-            IF (ios < 0) THEN
-               WRITE (message, '(A,F0.2,A,I0,A)') 'The hotstart file has no complete record at or after the start time ', &
-                  BHOTTI, ' h (FR26). Records read: ', n_records, '.'
-               IF (n_records > 0) WRITE (message(LEN_TRIM(message) + 1:), '(A,F0.2,A)') ' Time of the last one: ', last_time, ' h.'
-               CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)
-            END IF
-
-            ! a positive status is a genuine read error, not an expected end of file
-            CALL errstat_read(ios, location, emsg)
-            n_records = n_records + 1
-            last_time = HOTIME
-
-            DO IEL = 1, total_no_elements
-               CALL SETHRF(IEL, rdd(IEL))
-               DO K = 1, 4
-                  CALL SETQSA(IEL, K, rddq(IEL, K))
-               END DO
-            END DO
-
-            ! Keep reading lines if HOTIME is less than the target BHOTTI
-            IF (HOTIME >= BHOTTI - TIME_TOLERANCE) EXIT hotstart_read
-
-         END DO hotstart_read
-
-         WRITE (FID_logfile, '(// A, F10.2, A /)') ' ^^^ HOTSTART OF SIMULATION AT TIME ', HOTIME, ' ^^^'
-
-         ALLOUT = HOTIME + DTAO
-         CALL time_restore(HOTIME, step_last)
-         BHOTTI = HOTIME
-
-         ! --- WRITE SET OF DATA TO RES FILES AT HOTSTART TIME
-         CALL FRRESP(AIOSTO, UZNOW, .FALSE.)
-
-      END IF
 
    END SUBROUTINE FRINIT
 
@@ -2284,7 +2203,7 @@ CONTAINS
 !>
 !> The routine reads optional station lists, writes the `DIS2`, `MAS`, and `DIS`
 !> headings, locates the outlet weir, and starts the normalised `TOUTPUT`
-!> interval counters. Hot starts seed the previous interval from `BHOTTI`.
+!> interval counters at the simulation time.
 !>
 !> @history
 !> | Date | Author | Description |
@@ -2344,8 +2263,7 @@ CONTAINS
          uznowt = uznow/TOUTPUT
          next_hour = DBLE(INT(uznowt)) + ONE
 
-         ! Hotstart first time is correct.
-         IF (BHOTRD) uzold = DBLE(INT(bhotti/TOUTPUT))
+         uzold = AINT(uznowt)
 
          IF (bexsy) CALL initialise_sediment_output()
          IF (bexcm) CALL initialise_contaminant_output()
@@ -4910,7 +4828,7 @@ CONTAINS
 !>
 !> | Phase | Main action |
 !> |:------|:------------|
-!> | Reset state | Clear vegetation defaults, reset `precip_m_per_s`, and clear `CSTORE` only when not reading a hot start. |
+!> | Reset state | Clear vegetation defaults, reset `precip_m_per_s`, and clear `CSTORE`. |
 !> | ET control records | Read print flags, `BMETAL`, optional `BMETDATES`, input timesteps, and measured-potential-evaporation flags. |
 !> | Vegetation loop | Read ET8 parameters, optional time-varying parameter tables, optional `PS1`/`RCF`/`FET` tables, and root-density values. |
 !> | Time-series priming | Read and discard the first row from `PRD`/`EPD` when `BMETAL` is true, otherwise from `MED`; also check `TAH`/`TAL` when station temperature output is active. |
@@ -4921,7 +4839,6 @@ CONTAINS
 !> |:------|:----------|
 !> | ET and meteorological file units | `EPD`, `ETD`, `MED`, `PRD`, `FID_logfile` |
 !> | Run dimensions | `total_no_elements`, `NGDBGN`, `NM`, `NRAIN`, `NV` |
-!> | Restart control | `BHOTRD` |
 !> | Local aerodynamic-array extent | `NVEE` |
 !>
 !> Initialised shared state is:
@@ -5011,12 +4928,7 @@ CONTAINS
          MODE(I) = 0
       END DO init_veg_loop
 
-      ! CHECK IF HOTSTART
-      IF (.NOT. BHOTRD) THEN
-         init_store_loop: DO IEL = NGDBGN, total_no_elements
-            CSTORE(IEL) = 0.0D0
-         END DO init_store_loop
-      END IF
+      CSTORE(NGDBGN:total_no_elements) = 0.0D0
 
       precip_m_per_s = 0.0D0
 

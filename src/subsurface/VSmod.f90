@@ -119,6 +119,7 @@ MODULE VSmod
 !USE VSSOIL_INC
    USE UTILSMOD, ONLY: TRIDAG, DCOPY
    USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
+   USE mod_state_store, ONLY: state_store
    USE OCmod2, ONLY: GETHRF
    IMPLICIT NONE
 ! Saved legacy state moved here for AD/current builds.
@@ -276,7 +277,26 @@ MODULE VSmod
              VSPTHE, NVSSOL, VSPKR, VSPETA, VSPDTH, VSPDKR, VSPDET, VSPPSI, &
              wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow, INITIALISE_VSMOD, &
              icsoilsv !THESE NEEDED ONLY FOR AD
+   PUBLIC :: vss_state
 CONTAINS
+
+   !> Writes or reads the state of the subsurface.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE vss_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('vss/psi', VSPSI(:, 1:total_no_elements))
+      CALL store%item('vss/theta', VSTHE(:, 1:total_no_elements))
+      CALL store%item('vss/relative_conductivity', VSKR(:, 1:total_no_elements))
+      CALL store%item('vss/well_flow', QVSWEL(1:total_no_elements)) ! irrigation of the next step
+
+   END SUBROUTINE vss_state
+
 
 !> Allocates run-size VSS work arrays.
 !>

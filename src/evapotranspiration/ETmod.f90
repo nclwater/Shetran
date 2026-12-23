@@ -64,11 +64,12 @@ MODULE ETmod
 
    USE SGLOBAL
    USE mod_time_control, ONLY: DTUZ, UZNOW, time_advance_et
+   USE mod_state_store, ONLY: state_store
    USE AL_G, ONLY: ICMREF, NGDBGN, ICMREF
    USE AL_C, ONLY: NVC, NRD, RDF, ERUZ, DELTAZ, CLAI, PNETTO, DRAINA, ESOILA, &
                    NHBED, PLAI, NVSWLT, QVSWEL, eevap, CWIDTH, &
                    FHBED, NLYRBT, vspsi, NV
-   USE AL_D, ONLY: NMC, NRAINC, NM, NRAIN, U, PE, OBSPE, RN, VPD, PNET, precip_m_per_s, CPLAI, EINT, CSTOLD, CSTORE, &
+   USE AL_D, ONLY: NMC, NRAINC, NM, NRAIN, TA, U, PE, OBSPE, RN, VPD, PNET, precip_m_per_s, CPLAI, EINT, CSTOLD, CSTORE, &
                    EPOT, EINTA, ERZA, ESWA, BEXSM, DRAIN, ERZ, AE, HRUZ, ESOIL, &
                    NSMT, S, BWIDTH, &
                    sf, sd, ts, nsmc !THESE NEEDED ONLY FOR AD
@@ -146,7 +147,31 @@ MODULE ETmod
              NCTPLA, PLAI1, RELPLA, TIMPLA, NCTCLA, CLAI1, NCTVHT, VHT1, RELVHT, TIMVHT, &
              PS1, RCF, FET, RTOP, RELCLA, TIMCLA, del, NROWCST, NROWPLA, NROWCLA, NROWVHT, &
              psi4, uzalfa, INITIALISE_ETMOD !THESE NEEDED ONLY FOR AD
+   PUBLIC :: et_state
 CONTAINS
+
+   !> Writes or reads the state of the interception and evapotranspiration component.
+   !>
+   !> | Item | Used in the next step for |
+   !> |:-----|:--------------------------|
+   !> | `et/canopy_storage` | Interception |
+   !> | `et/air_temperature` | Limit of the step while snow can melt |
+   !> | `et/net_rain`, `et/evaporation` | Water balance of the channel cells in the subsurface, which runs before both are computed for channels |
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE et_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('et/canopy_storage', CSTORE(NGDBGN:total_no_elements))
+      CALL store%item('et/air_temperature', TA(1:NM))
+      CALL store%item('et/net_rain', PNETTO(1:total_no_elements))
+      CALL store%item('et/evaporation', EEVAP(1:total_no_elements))
+
+   END SUBROUTINE et_state
 
 !> @brief Allocates and zero-initialises the run-sized ET state.
 !>

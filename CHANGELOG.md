@@ -9,7 +9,7 @@ Input that led to wrong results or a crash without a message now stops the run:
 - input that exceeds a fixed array size (error 1076)
 - input options that cannot work together (error 1077)
 - a snow pack that is not finite, or with too many meltwater slugs (error 1078)
-- hotstarts without a usable record (error 1080), or with sediment, contaminants or nitrate (error 1082)
+- hotstarts without a usable dump, or with one that does not fit the model (error 1080), or with sediment, contaminants or nitrate (error 1082)
 - step settings and run windows that cannot work (error 1070). This includes `TMAX` above 2 h, which was capped at 2 h before. Unusual values of `PALFA` give warning 1072
 
 Met files:
@@ -44,6 +44,14 @@ Nitrate:
 Contaminants:
 
 - all contaminants see the change of the sediment composition in a step. Before, only the first one did, and further contaminants that adsorb to sediment had wrong concentrations. Models with one contaminant do not change
+
+Hotstart:
+
+- **a restarted run now gives exactly the results of the continuous run**, for models without sediment, contaminants and nitrate. The hot file has a new format: text with named items, all digits, and an end mark for each dump
+- files in the old format can still be read, with warning 1081, because they do not contain everything
+- dumps are written at multiples of the output interval and at the end of the run. The dump after the first step is gone
+- a restart with meltwater in transit in the snow pack no longer crashes
+- a dump after which the results would continue at a time that was edited by hand is rejected (error 1080)
 
 Boundary series:
 

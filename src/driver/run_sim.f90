@@ -68,8 +68,7 @@ MODULE run_sim
 
    USE AL_D, ONLY: eswa, epot, nmc, obspe, &
       bexsy, bexcm, precip_m_per_s, &
-      mbflag, bhotpr, hotime, hot, cstore, dq0st, &
-      dqist, dqist2, sd, ts, nsmc, bhotst, tim
+      mbflag, bhotrd, tim
    USE FRmod, ONLY: tsh, tch, bstore, btime
    USE VSmod, ONLY: VSSIM, &
       icsoilsv !THESE NEEDED ONLY FOR AD
@@ -79,6 +78,7 @@ MODULE run_sim
    USE rest, ONLY: BALWAT, TMSTEP
    !start_impact_window, end_impact_window, per_rain, mx_cnt_rain, cnt_rain !these here only for AD
    USE FRmod, ONLY: INCM, FRINIT
+   USE mod_hotstart, ONLY: start_from_hotstart, write_hotstart
    USE OCmod, ONLY: OCSIM
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE OCmod2, ONLY: GETHRF, &
@@ -134,7 +134,7 @@ CONTAINS
 !> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
 !> | Sediment and contaminants | `FRSORT` refreshes ordering; `SYMAIN` runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
 !> | Output | Water balance, monthly balance, optional sediment balance, result output, visualisation, `FROUTPUT('main ')` and progress are written. |
-!> | Hotstart | The state is dumped at the end of the step, after all output. |
+!> | Hotstart | [[mod_hotstart:write_hotstart]] at the end of the step, after all output. |
 !>
 !> Sediment yield uses a per-element surface-water-elevation buffer, `hrf`,
 !> which is allocated (to `total_no_elements`) only when `BEXSY` is true,
@@ -145,20 +145,6 @@ CONTAINS
 !> `ACHAR(13)` (carriage return) with `ADVANCE='NO'` and an explicit `FLUSH`,
 !> and includes the elapsed and estimated remaining wall-clock time from
 !> `cpu_time`.
-!>
-!> Hot-start output fields:
-!>
-!> | Field | Meaning |
-!> |:------|:--------|
-!> | `time` | Current time `UZNOW`, next step `UZNEXT`, and active top-cell number. |
-!> | `cstore` | Canopy storage for land/bank elements. |
-!> | `HRF` | Surface-water elevation from `getHRF`. |
-!> | `QSA` | Overland face flow from `QSAZZ`. |
-!> | `QOC` | Overland/channel face flow. |
-!> | `DQ0ST`, `DQIST`, `DQIST2` | Stored flow derivatives. |
-!> | `SD`, `TS` | Snowpack depth and snow temperature. |
-!> | `NSMC`, `SMELT`, `TMELT` | Snowmelt routing slug count, water amount, and release time. |
-!> | `VSPSI` | Variably saturated pressure-head profile. |
 !>
 !> @note Component ordering is hydrologically significant: ET and VSS are
 !> run before the model time is advanced; overland/channel flow is run after
@@ -184,7 +170,7 @@ CONTAINS
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
 !> | 2026-09-06 | SvB | - | Checked the `OUTPUT_UNIT` open through [[mod_error:errstat_fileopen]]. |
 !> | 2026-09-07 | SvB | - | Status-checked the hotstart state-dump `WRITE` through [[mod_error:errstat_write]]. |
-!> | 2026-12-23 | SvB | - | Moved the hotstart dump from before the last output to the end of the step. |
+!> | 2026-12-23 | SvB | - | The hotstart is in [[mod_hotstart]]. It is read after the initialisation, and written at the end of the step instead of before the last output. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -219,6 +205,22 @@ CONTAINS
       CALL FRINIT
       CALL RECORD_VISUALISATION_DATA(rzero) ! Visualisation data record
       CALL FRSORT
+      IF (bexsy) THEN
+         ALLOCATE (hrf(total_no_elements), STAT=ios, ERRMSG=emsg)
+         CALL errstat_alloc(ios, "hrf", "run_sim:main", emsg)
+         CALL GET_NSED_EARLY()     !VISVISVIS
+      END IF
+      IF (bexcm) then
+         CALL GET_NCON_EARLY()     !VISVISVIS
+         call initialise_cont_cc()  !dynamically allocate contaminnant tranport arrays
+         call initialise_colm_cg()  ! dynamically allocate FACE OVERLAP AND LATERALTRANSMISIVITY VALUES
+         call initialise_colm_co()  ! dynamically allocate WATER VARIABLES USED IN  THE PREPARATION FOR RUNNING SUBROUTINE COLM
+      end if
+      IF (BHOTRD) THEN
+         CALL start_from_hotstart()
+         AIOSTO = '11111111111111111111'
+         IF (BSTORE) CALL FRRESP(AIOSTO, UZNOW, .FALSE.)
+      END IF
       CALL FROUTPUT('start')  ! Initialization output (sb 08/03/06)
 
       ! Format and print the simulation start date
@@ -246,17 +248,6 @@ CONTAINS
       !------------------------------------------------------------------
       !                     MAIN SIMULATION LOOP
       !------------------------------------------------------------------
-      IF (bexsy) THEN
-         ALLOCATE (hrf(total_no_elements), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "hrf", "run_sim:main", emsg)
-         CALL GET_NSED_EARLY()     !VISVISVIS
-      END IF
-      IF (bexcm) then
-         CALL GET_NCON_EARLY()     !VISVISVIS
-         call initialise_cont_cc()  !dynamically allocate contaminnant tranport arrays
-         call initialise_colm_cg()  ! dynamically allocate FACE OVERLAP AND LATERALTRANSMISIVITY VALUES
-         call initialise_colm_co()  ! dynamically allocate WATER VARIABLES USED IN  THE PREPARATION FOR RUNNING SUBROUTINE COLM
-      end if
       CALL RECORD_VISUALISATION_DATA(rzero)!VISVISVIS
 
       DO
@@ -363,38 +354,7 @@ CONTAINS
             call flush (OUTPUT_UNIT)
             icounter3 = icounter3 + 24
          end if
-         ! hotstart output, after everything that belongs to the step
-         IF (BHOTPR) THEN
-            IF (UZNOW .GE. HOTIME) THEN
-               ! uznow=current time (hours)
-               ! uznext-= next time(hours)
-               ! cstore = canopy storage (mm)
-               ! gethrf = surface water elevation(m)
-               ! QSAzz = overland flow?
-               ! QOC = overland flow
-               ! DQ0ST = flow derivatives
-               ! DQIST = flow derivatives
-               ! DQIST2 = flow derivatives
-               ! SD = snow pack depth
-               ! TS = snow temperature
-               ! NSMC = COUNTER USED IN ROUTING MELTWATER THROUGH SNOWPACK
-               ! SMELT = water in meltwater slug?
-               ! TMELT = temperature of eltwater slug?
-               ! vspsi = soil water potentials
-               WRITE (HOT, *, IOSTAT=ios, IOMSG=emsg) "time= ", UZNOW, UZNEXT, top_cell_no, "cstore= ", (CSTORE(IEL), IEL=NGDBGN, &
-                  total_no_elements), "HRF= ", (getHRF(IEL), IEL=1, total_no_elements), "QSA= ", ((QSAzz(IEL, K), IEL=1, &
-                  total_no_elements), K=1, 4), "QOC= ", ((QOC(IEL, K), IEL=1, total_no_elements), K=1, 4), &
-                  "DQ0ST= ", ((DQ0ST(IEL, K), IEL=1, total_no_elements), K=1, 4), "DQIST= ", ((DQIST(IEL, &
-                  K), IEL=1, total_no_elements), K=1, 4), "DQIST2= ", ((DQIST2(IEL, K), IEL=1, &
-                  NGDBGN - 1), K=1, 3), "SD= ", (SD(IEL), IEL=NGDBGN, total_no_elements), &
-                  "TS= ", (TS(IEL), IEL=NGDBGN, total_no_elements), "NSMC= ", (NSMC(IEL), IEL=NGDBGN, &
-                  total_no_elements), "SMELT= ", ((SMELT(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, &
-                  total_no_elements), "TMELT= ", ((TMelt(K, IEL), K=1, NSMC(IEL)), IEL=NGDBGN, &
-                  total_no_elements), "vspsi= ", ((VSPSI(j, iel), j=1, top_cell_no), IEL=1, total_no_elements)
-               CALL errstat_write(ios, 'run_sim:SIMULATION (hotstart state dump)', emsg, sim_time=UZNOW)
-               HOTIME = HOTIME + BHOTST
-            END IF
-         END IF
+         CALL write_hotstart() ! after everything that belongs to the step
          IF (time_run_is_complete()) EXIT
       END DO
 

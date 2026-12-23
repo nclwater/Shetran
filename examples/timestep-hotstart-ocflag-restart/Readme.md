@@ -1,4 +1,4 @@
-# Timestep finding: hotstart drops a pending OC step reduction
+# Timestep finding: restart from an old hot file with a pending OC step reduction
 
 Covers observation 11 in `docs/time_control/overview_current.md`. Check it
 with `python check_timestep_findings.py -f 11-hotstart-ocflag` (this needs
@@ -18,8 +18,9 @@ Base model: `foston100m`. The run restarts from the 255.78309 h dump of
 
 ## Expected signature
 
-The step that ended at the dump raised warning 1024 in the continuous run. The
-reduction flags are not stored in the hot file, so:
+The step that ended at the dump raised warning 1024 in the continuous run. Old hot
+files do not contain the cut that it requests, so the run warns (1081) and does not take
+it. Files in the current format contain it (`check_hotstart.py`, case `pending-cut`).
 
 | Run | Step after 255.78309 h |
 |:----|:-----------------------|
@@ -32,7 +33,9 @@ is the step cut.
 
 The run finishes normally (exit code 0).
 
-## Regenerating the hot file
+## The hot file
 
-Run `timestep-hotstart-ocflag-continuous`, then copy its second dump record
-(see its Readme).
+The hot file has the format before version 2, which holds water and snow only. The run
+therefore warns (1081) that it is not an exact continuation.
+Only an executable from before commit 4.3 of `docs/time_control/work_plan01/` can write it
+again: run `timestep-hotstart-ocflag-continuous` with it and copy the second dump.

@@ -1,0 +1,5 @@
+well abstraction (m3/s), constant since the previous breakpoint
+  1977     10      1      0      0  0.000
+  1977     10      3      0      0  0.010
+  1977     10      8      0      0  0.030
+  1977     12      2      0      0  0.015

@@ -210,7 +210,13 @@ def check_hotstart_rain_fatal() -> tuple[str, str]:
 
 
 def check_hotstart_ocflag() -> tuple[str, str]:
-    """Observation 11: a pending OC timestep reduction is lost on hotstart."""
+    """
+    Observation 11: a pending OC timestep reduction is lost on hotstart.
+
+    The hot file of the restart model has the old format, which does not contain
+    the reduction. The run must say so (1081). `check_hotstart.py` tests that files
+    in the current format keep it.
+    """
 
     model_cont = "timestep-hotstart-ocflag-continuous"
     model_rest = "timestep-hotstart-ocflag-restart"
@@ -230,6 +236,8 @@ def check_hotstart_ocflag() -> tuple[str, str]:
                f"continuous {step_cont:.5f} h, restarted {step_rest:.5f} h")
     if not warnings:
         return PRECONDITION, details
+    if "WARNING 1081" in _pri_text(model_rest):
+        return NOT_REPRODUCED, details + "; old hot file, warning 1081"
     if step_rest > 5.0 * step_cont:
         return REPRODUCED, details
     return NOT_REPRODUCED, details

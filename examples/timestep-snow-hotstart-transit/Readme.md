@@ -4,8 +4,8 @@ Covers F11 (issue 13) in `docs/time_control/snow/proposal.md` and C4 in
 `docs/code_analysis/analysis_smmod.md`. Check it with
 `check_changes_findings.py`.
 
-The hotstart reader fills `SMELT`/`TMELT` before the snow module has allocated
-them. Any record that holds meltwater in transit stops the run.
+Fixed: the arrays of the meltwater slugs exist before the hotstart file is read. Before, a
+record with meltwater in transit stopped the run with a segmentation fault.
 
 Base model: `timestep-snow-ta-warm`.
 
@@ -19,15 +19,18 @@ Base model: `timestep-snow-ta-warm`.
 | `input_slap_frd.txt` FR6 | End time 1990-02-01 → 1990-01-05 (96 h) |
 | `input_slap_frd.txt` FR24 | Contaminant component off, because a hotstart with it stops with error 1082 |
 | `input_slap_frd.txt` FR26 | Hotstart read on, start time 48 h |
+| Visualisation plan | Item with the contaminant removed |
 | `hot.txt` | New: written by `timestep-snow-hotstart-write` |
 | `rundata_slap.txt` entry 28 | `hot.txt` (input) |
 
 ## Expected signature
 
-* Segmentation fault in `FRINIT`. With F11 the restart runs; snow storage at
-  96 h is 514.97 mm (continuous run: 515.15 mm).
+* The run starts at 48.04 h and ends normally. Snow storage at 96 h: 517.8 mm (continuous run:
+  518.0 mm).
+* The hot file has the format before version 2, which holds water and snow only. The run
+  therefore warns (1081) that it is not an exact continuation. Only an executable from before
+  commit 4.3 of `docs/time_control/work_plan01/` can write it again.
 
-Expected exit code −11 (segmentation fault; Python reports signal 11 as −11 on
-Linux, a shell shows 139. On Windows the code is different, so the run is
-reported as unexpected there); see `expected_exit_codes` in
-`_methods/settings.py`.
+Exact restarts with the current format are in `check_hotstart.py` (case `snow`).
+
+The run finishes normally (exit code 0).

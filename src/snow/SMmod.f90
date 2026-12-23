@@ -55,6 +55,7 @@ MODULE SMmod
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_fatal, FID_logfile
 
    USE mod_time_control, ONLY: DTUZ, TIMEUZ, UZNOW
+   USE mod_state_store, ONLY: state_store
    USE AL_C, ONLY: nvc, ispack
    USE AL_D, ONLY: AE, CSTOLD, CSTORE, CPLAI, ERZ, ESOIL, EINT, &
                    msm, nsmc, nrainc, nmc, nsmt, precip_m_per_s, pnet, PE, RHOSAR, rn, sf, sd, ta, ts, &
@@ -98,8 +99,50 @@ MODULE SMmod
 
    PRIVATE
    PUBLIC :: SMIN, rhos, head, binsmp, ddf, zos, zds, zus, nsd, rhodef, imet, smelt, tmelt, initialise_smmod, &
-             snow_evaporation, report_slug_store
+             snow_evaporation, report_slug_store, snow_state
 CONTAINS
+
+   !> Writes or reads the state of the snow pack.
+   !>
+   !> Only the slugs in use are stored; the rest of the arrays is written as zero.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE snow_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      INTEGER(KIND=I_P) :: i
+      INTEGER(KIND=I_P) :: ios
+      INTEGER(KIND=I_P) :: n_slugs !! Largest number of slugs in an element.
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      REAL(KIND=R8P), ALLOCATABLE :: water(:, :) !! `SMELT` of the slugs in use.
+      REAL(KIND=R8P), ALLOCATABLE :: release_time(:, :) !! `TMELT` of the slugs in use.
+
+      CALL initialise_smmod()
+      ASSOCIATE (i_first => total_no_links + 1, i_last => total_no_elements)
+         CALL store%item('snow/depth', SD(i_first:i_last))
+         CALL store%item('snow/temperature', TS(i_first:i_last))
+         CALL store%item('snow/slug_count', NSMC(i_first:i_last))
+
+         n_slugs = MAXVAL(NSMC(i_first:i_last))
+         ALLOCATE (water(n_slugs, i_first:i_last), release_time(n_slugs, i_first:i_last), SOURCE=0.0_R8P, STAT=ios, ERRMSG=emsg)
+         CALL errstat_alloc(ios, 'water, release_time', 'SMmod:snow_state', emsg, sim_time=UZNOW)
+         DO i = i_first, i_last
+            water(1:NSMC(i), i) = SMELT(1:NSMC(i), i)
+            release_time(1:NSMC(i), i) = TMELT(1:NSMC(i), i)
+         END DO
+         CALL store%item('snow/slug_water', water)
+         CALL store%item('snow/slug_release_time', release_time)
+         IF (store%is_reading()) THEN
+            SMELT(1:n_slugs, i_first:i_last) = water
+            TMELT(1:n_slugs, i_first:i_last) = release_time
+         END IF
+      END ASSOCIATE
+
+   END SUBROUTINE snow_state
 
 !> Allocates snowmelt slug storage arrays.
 !>

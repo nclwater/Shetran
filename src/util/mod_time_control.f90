@@ -41,11 +41,12 @@ MODULE mod_time_control
 
    USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_LINE
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile
+   USE mod_state_store, ONLY: state_store
 
    IMPLICIT NONE
    PRIVATE
 
-   PUBLIC :: time_set_window, time_configure, time_restore
+   PUBLIC :: time_set_window, time_configure, time_restore, clock_state
    PUBLIC :: time_request_reduction
    PUBLIC :: time_start_step, time_limit_rain_current, time_limit_rain_record
    PUBLIC :: time_step_is_valid, time_commit_step
@@ -170,7 +171,7 @@ CONTAINS
 
    !> summary: Continues at the time and with the step of a hotstart file.
    !>
-   !> The soft start is switched off.
+   !> The soft start is switched off. Files that contain the flag set it again ([[clock_state]]).
    !>
    !> @history
    !> | Date | Author | Description |
@@ -178,7 +179,7 @@ CONTAINS
    !> | 2026-12-23 | SvB | Initial version, from [[frmod:FRINIT]] and [[rest:TMSTEP]]. |
    !> @endhistory
    SUBROUTINE time_restore(time, step)
-      REAL(KIND=R8P), INTENT(IN) :: time !! Simulation time of the hotstart record [h].
+      REAL(KIND=R8P), INTENT(IN) :: time !! Simulation time of the hotstart dump [h].
       REAL(KIND=R8P), INTENT(IN) :: step !! Length of the last step before it [h].
 
       UZNOW = time
@@ -188,6 +189,22 @@ CONTAINS
       BSOFT = .FALSE.
 
    END SUBROUTINE time_restore
+
+   !> summary: Writes or reads the state that decides the next step, except its time and length.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE clock_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('clock/step_number', NSTEP)
+      CALL store%item('clock/soft_start', BSOFT)
+      CALL store%item('clock/pending_divisor', pending_divisor)
+
+   END SUBROUTINE clock_state
 
    !> summary: Requests a cut of the next step.
    !>

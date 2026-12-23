@@ -42,6 +42,8 @@ list_long_running = [
     # "timestep-hotstart-rain-continuous",
     # "timestep-hotstart-rain-restart",
     # "timestep-hotstart-rain-restart-fatal",
+    # "timestep-hotstart-sluice",
+    # "timestep-hotstart-well",
     # "timestep-snow-slug-limit",
     # "timestep-snow-ta-cold",
     # "timestep-snow-ta-cold-nitrate",
@@ -103,6 +105,8 @@ list_medium_runtime = [
     # "timestep-hotstart-rain-continuous",
     # "timestep-hotstart-rain-restart",
     # "timestep-hotstart-rain-restart-fatal",
+    # "timestep-hotstart-sluice",
+    # "timestep-hotstart-well",
     # "timestep-snow-slug-limit",
     # "timestep-snow-ta-cold",
     # "timestep-snow-ta-cold-nitrate",
@@ -165,6 +169,8 @@ list_short_runtime = [
     "timestep-hotstart-rain-continuous",
     "timestep-hotstart-rain-restart",
     "timestep-hotstart-rain-restart-fatal",
+    "timestep-hotstart-sluice",
+    "timestep-hotstart-well",
     "timestep-snow-slug-limit",
     "timestep-snow-ta-cold",
     "timestep-snow-ta-cold-nitrate",
@@ -212,9 +218,6 @@ list_short_runtime = [
 # (partial) outputs are compared as usual. When a fix changes the exit code,
 # the run is reported as failing until this entry is updated.
 expected_exit_codes = {
-    # segmentation fault in FRINIT (signal 11; subprocess returns the negative
-    # signal number on Linux/macOS)
-    "timestep-snow-hotstart-transit": -11,
     # fatal error 24, unreadable record in the MED file
     "change-met-bad-record": 1,
     # fatal error 1075, the rain series ends before the run

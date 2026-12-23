@@ -44,6 +44,7 @@ module ZQmod
    USE mod_time_control, ONLY: UZNOW, UZNEXT                                ! simulation time and current time step (hours)
    USE AL_D, ONLY: zqd, NoZQTables, ZQTableLink, ZQTableFace, ZQweirSill     ! module state shared with OCQDQ
    USE mod_parameters                                                          ! general parameters
+   USE mod_state_store, ONLY: state_store
    USE mod_error, ONLY: errstat_alloc, errstat_fileclose, errstat_fileopen, errstat_read, errstat_rewind, errstat_write, &
                         RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile
 
@@ -67,8 +68,23 @@ module ZQmod
 
    ! what is public from this module?
    PUBLIC                                          :: ReadZQTable, get_ZQTable_value   ! subroutine names
+   PUBLIC                                          :: sluice_state
 
 CONTAINS
+
+   !> Writes or reads the table column that is in use for each sluice.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE sluice_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('sluice/table_column', zcol)
+
+   END SUBROUTINE sluice_state
 
 !---------------------------------------------------------------------------
 !> Reads the user-defined reservoir ZQ table file.

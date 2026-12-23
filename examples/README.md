@@ -245,6 +245,31 @@ python check_changes_findings.py --run
 python check_changes_findings.py -f cm-history -f zq-derivative
 ```
 
+### `check_hotstart.py`
+
+Checks that a run restarted from a hotstart file equals the continuous run. For
+each case it runs a copy of an example that writes dumps, restarts it from some of
+them, and compares all later dumps and the text output, without a tolerance. A
+difference means that a variable is missing in the hotstart file, or that an input
+file is not at the right position. The runs are in `_check_hotstart/`; the model
+directories do not change.
+
+CLI options:
+
+- `-c`, `--case <name>`: Case to run (repeatable, default: all).
+- `-m`, `--model <name>`: Run another model instead, with `-i` (hours between dumps),
+  `-t` (restart times in hours) and `--without` (components to switch off).
+- `-j`, `--jobs <n>`: Runs at the same time (default: 4).
+- `-e`, `--shetran-exe <path>`: Path to SHETRAN executable.
+
+Exit code 0 if all restarts are exact. The cases take about 3 minutes, most of it in
+`pending-cut`; the others take a few seconds each (`banks` about one minute).
+
+```bash
+python check_hotstart.py
+python check_hotstart.py -m Cobres1D -i 100 -t 100 300
+```
+
 ## Timestep-Control Examples
 
 The `timestep-*` models each reproduce one finding of
@@ -254,11 +279,13 @@ exact changes from its base model and the expected signature. They are in the
 
 | Model | Base | Observation | Expected exit code |
 |:------|:-----|:------------|:-------------------|
-| `timestep-hotstart-rain-continuous` | `Cobres1D` | 10: reference run, writes the hot file | 0 |
+| `timestep-hotstart-rain-continuous` | `Cobres1D` | 10: reference run, writes a hot file | 0 |
 | `timestep-hotstart-rain-restart` | `Cobres1D` | 10 (fixed): rain in the first step after a hotstart | 0 |
 | `timestep-hotstart-rain-restart-fatal` | `Cobres1D` | 10 (fixed): `PMAX` limit in the first step after a hotstart | 0 |
-| `timestep-hotstart-ocflag-continuous` | `foston100m` | 11: reference run, writes the hot file (≈2 min) | 0 |
-| `timestep-hotstart-ocflag-restart` | `foston100m` | 11: hotstart drops a pending OC step reduction | 0 |
+| `timestep-hotstart-ocflag-continuous` | `foston100m` | 11: reference run, writes a hot file (≈2 min) | 0 |
+| `timestep-hotstart-ocflag-restart` | `foston100m` | 11: restart from an old hot file, which does not contain a pending OC step reduction | 0 |
+| `timestep-hotstart-well` | `Cobres1D` | Irrigation from a well, for `check_hotstart.py` | 0 |
+| `timestep-hotstart-sluice` | `change-zq-derivative` | Sluice that changes the column of its (ZQ) table, for `check_hotstart.py` | 0 |
 | `timestep-snow-ta-missing` | `Slapton-1D-1year-nitrate` | 12 (fixed): snow without temperature files is a fatal error | 1 |
 | `timestep-snow-ta-warm` | `Slapton-1D-1year-nitrate` | 12/13: reference, +5 °C | 0 |
 | `timestep-snow-ta-cold` | `Slapton-1D-1year-nitrate` | 12/13: reference, −7.5 °C | 0 |
@@ -266,9 +293,10 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-snow-slug-limit` | `Slapton-1D-1year-nitrate` | 16: small steps overflow the meltwater slug store | 1 |
 
 The restart models use a hot file that is committed in their `model/`
-directory. It holds one dump record taken from the corresponding continuous
-model's `compute/` output; the continuous model's `Readme.md` shows how to
-regenerate it.
+directory. These files have the format before version 2, so the models test that
+old files can still be read. Only an executable from before commit 4.3 of
+`docs/time_control/work_plan01/` can write them again. Exact restarts with the current
+format are tested by `check_hotstart.py`.
 
 
 ## Results-Changing Findings Examples
@@ -293,7 +321,7 @@ signature, with and without the fix.
 | `timestep-snow-nitrate-fullmet` | `timestep-snow-ta-cold-nitrate` | F2 (fixed): nitrate must not change `TA` in full-met mode | 0 |
 | `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 1 |
 | `timestep-snow-hotstart-write` | `timestep-snow-ta-warm` | F11: reference, writes the hot file | 0 |
-| `timestep-snow-hotstart-transit` | `timestep-snow-ta-warm` | F11: restart with water in transit crashes | −11 |
+| `timestep-snow-hotstart-transit` | `timestep-snow-ta-warm` | F11 (fixed): restart with water in transit in the snow | 0 |
 | `change-cm-history` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.3 (fixed): two identical contaminants must agree | 0 |
 | `change-cm-freundlich` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.14: wrong `FCPSW1` index | 0 |
 | `change-cm-freundlich-nan` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | N1: Freundlich exponent < 1 gives NaN | 0 |
@@ -317,8 +345,7 @@ signature, with and without the fix.
 | `change-zq-above-table` | `reservoir-ZQmodule-example` | N2 (fixed): level above the ZQ table is a fatal error | 1 |
 
 The hot file of `timestep-snow-hotstart-transit` is committed in its
-`model/` directory. It comes from `timestep-snow-hotstart-write`
-(`compute/hot.txt`).
+`model/` directory. It comes from `timestep-snow-hotstart-write` and has the old format.
 
 ## Model Selection Lists
 

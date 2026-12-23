@@ -62,3 +62,13 @@ Files without dates have no gaps: the records follow each other.
 * There is one table per vegetation type. The times are days since the start of the run.
 * After the last row the last value holds, so there is no more uptake; warning 1075 if the table ends
   before the run. The table does not repeat every year.
+
+## Hotstart (FR26, rundata entry 28)
+
+* `BHOTST` is the interval between dumps. They are written at the end of the first step that reaches a
+  multiple of it, and at the end of the run. With 0, there is only the dump at the end. There is no
+  dump after the first step.
+* `BHOTTI` selects the first dump at or after this time.
+* A restarted run continues exactly like the run that wrote the dump. Files in the old format can
+  still be read, but not exactly (warning 1081).
+* `docs/Hotstart.md` is replaced in commit 4.9.

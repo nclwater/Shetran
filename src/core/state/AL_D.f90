@@ -124,8 +124,8 @@ MODULE AL_D
    DOUBLEPRECISION :: PSTART  !! Simulation-relative start time for legacy printed/result output (h).
    DOUBLEPRECISION :: DTMET   !! Combined meteorological input interval (h).
    DOUBLEPRECISION :: QMAX    !! Maximum permitted overland/channel face discharge magnitude (m3/s); nonpositive disables the check.
-   DOUBLEPRECISION :: BHOTTI  !! Requested/read hotstart time (h).
-   DOUBLEPRECISION :: BHOTST  !! Interval between hotstart outputs (h).
+   DOUBLEPRECISION :: BHOTTI  !! Restart from the first hotstart dump at or after this time (h).
+   DOUBLEPRECISION :: BHOTST  !! Interval between hotstart dumps (h); 0 for a dump at the end of the run only.
    DOUBLEPRECISION :: CAREA   !! Total active catchment plan area (m2).
    DOUBLEPRECISION :: BWIDTH  !! Nominal explicit-bank width used in frame geometry (m).
    DOUBLEPRECISION :: DTMET2  !! Separate precipitation input interval (h).
@@ -143,7 +143,6 @@ MODULE AL_D
    DOUBLEPRECISION :: AE     !! Current cell's actual-evapotranspiration rate workspace (mm/s).
    DOUBLEPRECISION :: CSTOLD !! Current element's canopy storage at step start (mm).
    DOUBLEPRECISION :: CPLAI  !! Current element's intercepted-area fraction, `min(CLAI,1)*PLAI`.
-   DOUBLEPRECISION :: HOTIME !! Current/last hotstart time (h).
 
 ! Process and optional-file switches.
    LOGICAL :: BEXET      !! Whether evapotranspiration is active; current frame setup always sets true.

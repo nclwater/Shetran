@@ -1,0 +1,319 @@
+#
+# Checks that a run restarted from a hotstart file equals the continuous run.
+#
+# For each case, the script runs a copy of an example model that writes dumps,
+# restarts it from some of these dumps, and compares
+#   - all later dumps of both runs, including the one at the end, value by value,
+#   - the text output of the restarted run with the same rows of the continuous
+#     run, character by character.
+# There is no tolerance, because a small difference is a sign of a variable that
+# is missing in the hotstart file. The model directories are not changed; the
+# runs are in `_check_hotstart/`, which git ignores.
+#
+# Usage, from examples/:
+#   python check_hotstart.py                    all cases
+#   python check_hotstart.py -c rain            one case
+#   python check_hotstart.py -m Cobres1D -i 100 -t 100 300 --without sediment
+#
+# (C) 2026, Sven Berendsen
+#
+
+# General Imports
+import argparse
+import dataclasses
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+# Local Imports
+from _methods import settings as settings
+
+DIR_RUNS = "_check_hotstart"
+FN_HOT = "check_hotstart.txt"
+TOL_TIME = 0.01  # h, as TIME_TOLERANCE in src/util/utilsmod.f90
+TOL_ROW = 1.0e-5  # h, the times in the output have 5 decimals
+
+# rundata entries with text output that has one row per time
+ENTRIES_OUTPUT = {44: "discharge, every step"}
+
+# position of the switches in FR24
+COMPONENTS = {"snow": 0, "banks": 1, "sediment": 2, "contaminants": 3}
+
+
+@dataclasses.dataclass
+class Case:
+    """A model, the interval between dumps [h] and the restart times [h]."""
+
+    model: str
+    interval: float
+    times: list[float]
+    without: tuple[str, ...] = ()
+
+
+CASES = {
+    "soft-start": Case("Cobres1D", 2.0, [2.0, 4.0]),
+    "rain": Case("timestep-hotstart-rain-continuous", 120.0, [120.0, 240.0]),
+    "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
+    "well": Case("timestep-hotstart-well", 24.0, [72.0, 168.0]),
+    "banks": Case("dunsop-hot1", 168.0, [168.0, 504.0]),
+    "pending-cut": Case("timestep-hotstart-ocflag-continuous", 255.5, [255.5]),
+    "snow": Case("timestep-snow-hotstart-transit", 24.0, [24.0, 48.0]),
+}
+
+
+# ----------------------------------------------------------------------------
+# Input files
+# ----------------------------------------------------------------------------
+def _read(fn: str) -> list[str]:
+    with open(fn, errors="replace") as f:
+        return f.read().splitlines()
+
+
+def _write(fn: str, lines: list[str]) -> None:
+    with open(fn, "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def _fn_rundata(directory: str) -> str:
+    return glob.glob(os.path.join(directory, "rundata_*.txt"))[0]
+
+
+def _rundata_entry(directory: str, number: int) -> str:
+    """File name of a rundata entry, or '' if it is not used."""
+
+    lines = _read(_fn_rundata(directory))
+    for i, line in enumerate(lines[:-1]):
+        if re.match(rf"\s*{number}\s*:", line):
+            return lines[i + 1].strip()
+    return ""
+
+
+def _data_line(lines: list[str], header: str) -> int:
+    """Index of the line after the header."""
+
+    for i, line in enumerate(lines[:-1]):
+        if re.search(header, line, re.IGNORECASE):
+            return i + 1
+    raise ValueError(f"no line with {header}")
+
+
+def _set_hotstart(directory: str, is_read: bool, start: float, interval: float,
+                  without: tuple[str, ...]) -> None:
+    """
+    Sets FR26 and entry 28, and switches components off (FR24). The plan of the
+    visualisation must not contain them.
+    """
+
+    fn = _fn_rundata(directory)
+    lines = _read(fn)
+    lines[_data_line(lines, r"^\s*28\s*:")] = FN_HOT
+    _write(fn, lines)
+
+    fn = os.path.join(directory, _rundata_entry(directory, 10))
+    lines = _read(fn)
+    lines[_data_line(lines, r":FR26|HOT-?\s*START")] = (
+        f"{'T' if is_read else 'F':>7}{'T':>7}{start:7.2f}{interval:7.2f}")
+    i = _data_line(lines, r":FR24|COMPONENT.*EXECUTION")
+    flags = [f.strip() for f in re.findall(".{1,7}", lines[i])]
+    for name in without:
+        flags[COMPONENTS[name]] = "F"
+    lines[i] = "".join(f"{f:>7}" for f in flags)
+    _write(fn, lines)
+
+
+def _copy_model(model: str, directory: str) -> None:
+    os.makedirs(directory, exist_ok=True)
+    source = os.path.join(model, settings.dir_inputs)
+    for name in os.listdir(source):
+        shutil.copy2(os.path.join(source, name), os.path.join(directory, name))
+
+
+def _run(exe: str, directory: str) -> None:
+    fn_log = os.path.join(directory, "shetran.log")
+    with open(fn_log, "w") as f:
+        result = subprocess.run(
+            [exe, "-f", os.path.abspath(_fn_rundata(directory))],
+            cwd=directory, stdout=f, stderr=subprocess.STDOUT)
+    if result.returncode != 0:
+        raise RuntimeError(f"exit code {result.returncode}, see {fn_log}")
+
+
+# ----------------------------------------------------------------------------
+# Comparison
+# ----------------------------------------------------------------------------
+def _read_dumps(fn: str) -> list[tuple[float, dict[str, str]]]:
+    """Time and items (name: text) of each dump."""
+
+    with open(fn) as f:
+        text = f.read()
+    dumps = []
+    for dump in re.split(r"(?m)^ *time=", text)[1:]:
+        header, *items = dump.replace("\nend_dump", "").split("\nitem ")
+        dumps.append((float(header.split()[0]),
+                      {"header": header} | {i.split(None, 1)[0]: i for i in items}))
+    return dumps
+
+
+def _values(text: str) -> list[str]:
+    """Values of an item, with the repeated ones written out."""
+
+    result = []
+    for word in text.split():
+        n, _, value = word.rpartition("*")
+        result += [value] * int(n or 1)
+    return result
+
+
+def _compare_dumps(expected: list, actual: list,
+                   start: float) -> tuple[int, list[str]]:
+    """Number of dumps after the restart, and the differences."""
+
+    expected = [d for d in expected if d[0] > start]
+    actual = [d for d in actual if d[0] > start]
+    if [d[0] for d in actual] != [d[0] for d in expected]:
+        return len(actual), [
+            f"dump times {[d[0] for d in actual]} instead of "
+            f"{[d[0] for d in expected]}"
+        ]
+
+    messages = []
+    for (time, a), (_, b) in zip(actual, expected):
+        if a == b:
+            continue
+        for name in sorted(set(a) | set(b)):
+            if a.get(name) == b.get(name):
+                continue
+            text = f"{time:.4f} h: {name}"
+            va, vb = _values(a.get(name, "")), _values(b.get(name, ""))
+            if len(va) == len(vb):
+                n = sum(x != y for x, y in zip(va, vb))
+                text += f" ({n} of {len(vb)} values)"
+            messages.append(text)
+    return len(actual), messages
+
+
+def _row_time(line: str) -> float | None:
+    """Time [h] of an output row; the first column may be a date."""
+
+    for field in line.split(",")[:2]:
+        try:
+            return float(field)
+        except ValueError:
+            continue
+    return None
+
+
+def _compare_output(fn_continuous: str, fn_restart: str,
+                    start: float) -> tuple[int, list[str]]:
+    """Number of rows after the restart, and the differences."""
+
+    def rows(fn: str) -> list[str]:
+        times = [(_row_time(line), line) for line in _read(fn)]
+        return [line for time, line in times if time is not None and time > start + TOL_ROW]
+
+    actual, expected = rows(fn_restart), rows(fn_continuous)
+    messages = []
+    if len(actual) != len(expected):
+        messages.append(f"{len(actual)} rows instead of {len(expected)}")
+    for a, b in zip(actual, expected):
+        if a != b:
+            messages.append(f"first different row: {a.strip()[:60]} | "
+                            f"{b.strip()[:60]}")
+            break
+    return len(actual), messages
+
+
+def _check_restart(name: str, case: Case, time: float, exe: str) -> bool:
+    """Restarts a case and prints the result. True if the restart is exact."""
+
+    label = f"{name} ({case.model}), restart at {time:g} h"
+    dir_continuous = os.path.join(DIR_RUNS, name, "continuous")
+    directory = os.path.join(DIR_RUNS, name, f"restart_{time:g}")
+    fn_hot = os.path.join(dir_continuous, FN_HOT)
+    try:
+        _copy_model(case.model, directory)
+        shutil.copy2(fn_hot, os.path.join(directory, FN_HOT))
+        _set_hotstart(directory, True, time, case.interval, case.without)
+        _run(exe, directory)
+    except RuntimeError as err:
+        print(f"{label}: run failed: {err}")
+        return False
+
+    expected = _read_dumps(fn_hot)
+    start = min(d[0] for d in expected if d[0] >= time - TOL_TIME)
+    n_dumps, messages = _compare_dumps(
+        expected, _read_dumps(os.path.join(directory, FN_HOT)), start)
+    n_rows = 0
+    for number, text in ENTRIES_OUTPUT.items():
+        fn = _rundata_entry(directory, number)
+        if fn:
+            n, differences = _compare_output(os.path.join(dir_continuous, fn),
+                                             os.path.join(directory, fn), start)
+            n_rows += n
+            messages += [f"{text}: {m}" for m in differences]
+    if n_dumps == 0 or n_rows == 0:
+        messages.append("nothing to compare after the restart")
+
+    lines = [f"{label}: {'DIFFERENT' if messages else 'exact'} "
+             f"({n_dumps} dumps, {n_rows} output rows)"]
+    print("\n".join(lines + [f"    {m}" for m in messages[:20]]), flush=True)
+    return not messages
+
+
+def _run_continuous(name: str, case: Case, exe: str) -> bool:
+    directory = os.path.join(DIR_RUNS, name, "continuous")
+    try:
+        _copy_model(case.model, directory)
+        _set_hotstart(directory, False, 0.0, case.interval, case.without)
+        _run(exe, directory)
+    except (RuntimeError, ValueError) as err:
+        print(f"{name}: continuous run failed: {err}", flush=True)
+        return False
+    return True
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Checks that restarted runs equal the continuous run.")
+    parser.add_argument("-c", "--case", action="append", choices=CASES,
+                        help="case to run (default: all)")
+    parser.add_argument("-m", "--model", help="run this model instead of the cases")
+    parser.add_argument("-i", "--interval", type=float, default=24.0,
+                        help="hours between dumps (with -m)")
+    parser.add_argument("-t", "--times", type=float, nargs="+", default=[24.0],
+                        help="restart times in hours (with -m)")
+    parser.add_argument("--without", nargs="+", default=[], choices=COMPONENTS,
+                        help="components to switch off (with -m)")
+    parser.add_argument("-e", "--shetran-exe", default=settings.fn_shetran)
+    parser.add_argument("-j", "--jobs", type=int, default=4,
+                        help="runs at the same time")
+    args = parser.parse_args()
+
+    cases = {name: CASES[name] for name in args.case or CASES}
+    if args.model:
+        cases = {args.model: Case(args.model, args.interval, args.times,
+                                  tuple(args.without))}
+    exe = os.path.abspath(os.path.expanduser(args.shetran_exe))
+
+    # the restarts of a case need its continuous run
+    with ThreadPoolExecutor(args.jobs) as pool, ThreadPoolExecutor() as waiting:
+
+        def check_case(item: tuple[str, Case]) -> list[bool]:
+            name, case = item
+            if not pool.submit(_run_continuous, name, case, exe).result():
+                return [False]
+            restarts = [pool.submit(_check_restart, name, case, time, exe)
+                        for time in case.times]
+            return [r.result() for r in restarts]
+
+        results = [r for rs in waiting.map(check_case, cases.items()) for r in rs]
+    print(f"{sum(results)} of {len(results)} restarts exact")
+    sys.exit(0 if all(results) else 1)
+
+
+if __name__ == "__main__":
+    main()

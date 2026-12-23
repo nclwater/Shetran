@@ -35,11 +35,13 @@ MODULE OCmod
    USE mod_time_control, ONLY: OCNOW, OCNEXT, UZNOW, TIH, TTH
    USE AL_C, ONLY: IDUM, NBFACE, CWIDTH, ZBFULL, &
                    DUMMY, ZBEFF, ICMBK, BEXBK, QBKB, QBKF, ICMRF2, &
-                   DHF, CLENTH, CLENTH, PNETTO, QH, QOC, LINKNS, ARXL
+                   DHF, CLENTH, CLENTH, PNETTO, QH, QOC, LINKNS, ARXL, ISORT
    USE AL_D, ONLY: DQ0ST, DQIST, DQIST2, OCD, ESWA, QMAX, NOCBCC, &
-                   NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB
+                   NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB, iszq
    USE AL_G, ONLY: NGDBGN, NX, NY, ICMREF, ICMXY
    USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
+   USE mod_state_store, ONLY: state_store
+   USE ZQmod, ONLY: sluice_state
    USE UTILSMOD, ONLY: AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
    USE OC_ROW_WIDTH, ONLY: MAX_ACTIVE_ROW_WIDTH
    USE mod_load_filedata, ONLY: ALCHK, ALCHKI
@@ -101,9 +103,28 @@ MODULE OCmod
 
    PRIVATE
 
-   PUBLIC :: OCINI, OCSIM, OCLTL, LINKNO, FINALISE_OCSIM_WORKSPACE
+   PUBLIC :: OCINI, OCSIM, OCLTL, LINKNO, FINALISE_OCSIM_WORKSPACE, oc_state
 
 CONTAINS
+
+   !> Writes or reads the state of the overland and channel flow.
+   !>
+   !> The flows are not stored, because each step computes them from the water levels.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE oc_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('oc/water_level', HRFZZ(1:total_no_elements))
+      CALL store%item('oc/channel_flow_area', ARXL(1:total_no_links))
+      CALL store%item('oc/element_order', ISORT(1:total_no_elements))
+      IF (iszq) CALL sluice_state(store)
+
+   END SUBROUTINE oc_state
 
 !> @brief Controls OC component initialisation.
 !>

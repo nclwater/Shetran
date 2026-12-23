@@ -5,10 +5,7 @@ item
 NUMBER^1 : NAME^ph_depth : BASIS^grid_as_grid : SCOPE^squares :  EXTRA_DIMENSIONS^none
 GRID_OR_LIST_NO^8 : TIMES^10 : ENDITEM
 item
-NUMBER^2 : NAME^c_c_dr : BASIS^grid_as_grid : SCOPE^squares :  EXTRA_DIMENSIONS^none
-GRID_OR_LIST_NO^8 : TIMES^10 : CONTAMINANT_NO^1 : LAYERS^1 42 :ENDITEM
-item
-NUMBER^3 : NAME^theta : BASIS^grid_as_grid : SCOPE^squares :  EXTRA_DIMENSIONS^none
+NUMBER^2 : NAME^theta : BASIS^grid_as_grid : SCOPE^squares :  EXTRA_DIMENSIONS^none
 GRID_OR_LIST_NO^8 : TIMES^10 : LAYERS^1 20 : ENDITEM
 
 
