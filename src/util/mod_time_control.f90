@@ -12,6 +12,7 @@
 !> | [[time_start_step]] | [[rest:TMSTEP]] | First choice of the step |
 !> | [[time_shorten_step]] | [[rest:TMSTEP]] | Next shorter step, until it has at most `PMAX` of rain |
 !> | [[time_commit_step]] | [[rest:TMSTEP]] | The step is fixed |
+!> | [[time_restart_step]] | [[run_sim:SIMULATION]] | Back to the start of the step, with another length |
 !> | [[time_advance_et]] | [[etmod:ETSIM]] | `TIMEUZ` to the end of the step |
 !> | [[time_advance]] | [[run_sim:SIMULATION]] | `UZNOW` to the end of the step |
 !> | [[time_request_reduction]] | [[ocmod2:OCFIX]] | Cut of the next step, if necessary |
@@ -66,7 +67,7 @@ MODULE mod_time_control
    PUBLIC :: time_set_window, time_configure, time_restore, time_start_at, clock_state
    PUBLIC :: time_request_reduction
    PUBLIC :: time_start_step, time_shorten_step
-   PUBLIC :: time_step_is_valid, time_commit_step
+   PUBLIC :: time_step_is_valid, time_commit_step, time_restart_step
    PUBLIC :: time_advance_et, time_advance, time_finish_oc, time_run_is_complete
 
    ! --------------------------------------------------------------------
@@ -128,6 +129,9 @@ MODULE mod_time_control
    INTEGER(KIND=I_P) :: level = 0 !! Level of the current step.
    INTEGER(KIND=I_P) :: last_level = 0 !! Level of the step before.
    INTEGER(KIND=I_P) :: steps_at_level = 0 !! Number of steps in sequence with this level.
+   INTEGER(KIND=I_P) :: steps_before = 0 !! `steps_at_level` before the current step.
+   REAL(KIND=R8P) :: step_begin = 0.0_R8P !! Start of the current step [h].
+   INTEGER(KIND=I_P) :: position_begin = 0 !! Start of the current step in the block, in units.
    INTEGER(KIND=I_P) :: n_wait = 1 !! Number of steps with one level before the step may double.
 
 CONTAINS
@@ -404,12 +408,53 @@ CONTAINS
       IF (.NOT. time_step_is_valid()) CALL RAISE_ERROR(ERRLVL_fatal, 1025, FID_logfile, 0, 0, 'INVALID TIMESTEP', UZNOW)
 
       is_selecting_step = .FALSE.
-      DTUZ = UZNEXT*3600.0_R8P
-      OCNEXT = UZNEXT
       NSTEP = NSTEP + 1
-      steps_at_level = MERGE(steps_at_level + 1, 1, level == last_level)
+      step_begin = UZNOW
+      position_begin = position
+      steps_before = steps_at_level
+      CALL use_step()
 
    END SUBROUTINE time_commit_step
+
+   !> summary: Goes back to the start of the step and changes its length.
+   !>
+   !> The state of the components has to be restored separately. The number of the step does not
+   !> change.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE time_restart_step(level_change)
+      INTEGER(KIND=I_P), INTENT(IN) :: level_change !! 1 halves the step, −1 doubles it again.
+
+      IF (is_selecting_step) CALL raise_sequence_error('time_restart_step')
+      UZNOW = step_begin
+      OCNOW = step_begin
+      TIMEUZ = step_begin
+      position = position_begin
+      level = level + level_change
+      pending_divisor = 1.0_R8P ! a cut that the undone step has requested
+      CALL set_step()
+      CALL use_step()
+
+   END SUBROUTINE time_restart_step
+
+   !> summary: Sets the values that follow from the length of the step.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from [[time_commit_step]]. |
+   !> @endhistory
+   SUBROUTINE use_step()
+
+      DTUZ = UZNEXT*3600.0_R8P
+      OCNEXT = UZNEXT
+      steps_at_level = MERGE(steps_before + 1, 1, level == last_level)
+
+   END SUBROUTINE use_step
 
    !> summary: Moves `TIMEUZ` to the end of the step.
    !>

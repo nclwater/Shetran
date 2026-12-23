@@ -52,7 +52,7 @@ MODULE run_sim
 
    USE SGLOBAL
    USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, UZNOW, TIH, TTH, first_time, time_advance, time_finish_oc, &
-                               time_run_is_complete
+                               time_run_is_complete, time_restart_step
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, ERRLVL_fatal
@@ -62,19 +62,21 @@ MODULE run_sim
    USE AL_C, ONLY: pnetto, arxl, eevap, nvswlt, qvswel, cmp
 
    USE AL_D, ONLY: eswa, epot, nmc, obspe, &
-      bexsy, bexcm, precip_m_per_s, &
+      bexsm, bexsy, bexcm, precip_m_per_s, &
       mbflag, bhotrd, tim
    USE FRmod, ONLY: tsh, tch, bstore, btime
-   USE VSmod, ONLY: VSSIM, &
+   USE VSmod, ONLY: VSSIM, vss_state, &
       icsoilsv !THESE NEEDED ONLY FOR AD
    USE CMmod, ONLY: CMSIM  !"JE"
-   USE ETmod, ONLY: ETSIM, &
+   USE ETmod, ONLY: ETSIM, et_state, &
       psi4, uzalfa !TH,ESE NEEDED ONLY FOR AD
-   USE rest, ONLY: BALWAT, TMSTEP
+   USE rest, ONLY: BALWAT, TMSTEP, set_step_forcing
+   USE mod_state_store, ONLY: state_store
+   USE SMmod, ONLY: snow_state
    !start_impact_window, end_impact_window, per_rain, mx_cnt_rain, cnt_rain !these here only for AD
    USE FRmod, ONLY: FRINIT, start_contaminants, cm_has_started
    USE mod_hotstart, ONLY: start_from_hotstart, write_hotstart
-   USE OCmod, ONLY: OCSIM
+   USE OCmod, ONLY: OCSIM, oc_state
    USE OCQDQMOD, ONLY: STRXX, STRYY
    USE OCmod2, ONLY: HRFZZ !HRFZZ NEEDED ONLY FOR AD
    USE FRmod, ONLY: FRSORT, FROUTPUT, FRMB, FRRESP, DATE_FROM_HOUR
@@ -103,6 +105,8 @@ MODULE run_sim
    PRIVATE
    PUBLIC :: simulation
 
+   TYPE(state_store) :: saved_step !! State at the start of the step, see [[step_state]].
+
 CONTAINS
 
 !> Runs the SHETRAN simulation from the configured start time to end time.
@@ -123,6 +127,8 @@ CONTAINS
 !> | Step | Action |
 !> |:-----|:-------|
 !> | Select timestep | `TMSTEP` sets `UZNEXT`, `DTUZ`, `OCNEXT` and `NSTEP` through [[mod_time_control]]. |
+!> | Forcing | [[rest:set_step_forcing]] sets rain, PE, temperature and vegetation. |
+!> | Water flow | [[compute_step]], the next three rows. |
 !> | Land hydrology | `ETSIM` runs first, then `VSSIM`; only after both does `UZNOW` advance. |
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
 !> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
@@ -162,13 +168,14 @@ CONTAINS
 !> | 2026-09-07 | SvB | - | Status-checked the hotstart state-dump `WRITE` through [[mod_error:errstat_write]]. |
 !> | 2026-12-23 | SvB | - | The hotstart is in [[mod_hotstart]]. It is read after the initialisation, and written at the end of the step instead of before the last output. |
 !> | 2026-12-23 | SvB | - | The first step of sediment and contaminants is in [[symod:sy_step]] and [[frmod:start_contaminants]], for the hotstart. |
+!> | 2026-12-23 | SvB | - | Moved the water flow to [[compute_step]]. A step can be undone. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
       USE, INTRINSIC :: iso_fortran_env, ONLY: OUTPUT_UNIT
 
       ! Locals
-      INTEGER :: ptub, j, iel, k
+      INTEGER :: ptub, j, k
       REAL(KIND=4), PARAMETER :: rzero = 0.0e0
       INTEGER, PARAMETER :: niosto = 50
       LOGICAL :: bsy, bcm
@@ -177,6 +184,8 @@ CONTAINS
       INTEGER :: c(6)
       CHARACTER(LEN=128) :: dum
       REAL :: start_time, current_time, elapsed_time
+      CHARACTER(LEN=8) :: test_undo !! Value of the environment variable `SHETRAN_TEST_UNDO`.
+      LOGICAL :: is_testing_undo !! Compute and undo a half step before each step.
 
       INTEGER(KIND=I_P) :: ios
       CHARACTER(LEN=LENGTH_LINE) :: emsg !! ERRMSG=/IOMSG= text from a failed (de)allocation or open.
@@ -229,6 +238,9 @@ CONTAINS
       write (OUTPUT_UNIT, *)
       write (OUTPUT_UNIT, *)
 
+      CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_TEST_UNDO', test_undo)
+      is_testing_undo = test_undo == '1'
+
       call cpu_time(start_time)
 
       !------------------------------------------------------------------
@@ -238,34 +250,9 @@ CONTAINS
 
       DO
          CALL TMSTEP   !set timestep
-         !-----------------------------------
-         !         ET COMPONENT
-         !-----------------------------------
-         CALL ETSIM
-         !-----------------------------------
-         !         VSS COMPONENT
-         !-----------------------------------
-         CALL VSSIM
-         CALL time_advance()
-         ! post-processing
-         ! CALCULATE RAINFALL INTO THE CHANNEL, INCLUDING ANY CONJUNCTIVE USE
-         ! TRANSFER OF WATER FROM WELLS
-         DO IEL = 1, total_no_links
-            EPOT(IEL) = OBSPE(NMC(IEL))/1000.
-            !PNETTO (IEL) = precip_m_per_s(NMC (IEL) )
-            PNETTO(IEL) = precip_m_per_s(iel)
-            !^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-            ESWA(IEL) = MIN(EPOT(IEL), ARXL(IEL)/(cellarea(IEL)*DTUZ))
-            EEVAP(IEL) = ESWA(IEL)
-            !^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-            IF (NVSWLT(IEL) .NE. 0) PNETTO(IEL) = PNETTO(IEL) + QVSWEL( &
-               NVSWLT(IEL))*cellarea(NVSWLT(IEL))/cellarea(IEL)
-         END DO
-         !-----------------------------------
-         !         OC COMPONENT
-         !-----------------------------------
-         CALL OCSIM
-         CALL time_finish_oc()
+         IF (is_testing_undo) CALL try_half_step()
+         CALL set_step_forcing(is_printing=.TRUE.)
+         CALL compute_step()
          !-----------------------------------
          !         SY/CM COMPONENTS
          !-----------------------------------
@@ -332,5 +319,96 @@ CONTAINS
 9800  FORMAT('Current time = ', F10.2, ' hours. Number of steps = ', I7/)
 9900  FORMAT('Normal completion of SHETRAN run: ', F10.2, ' hours, ', I7, ' steps.'/)
    END SUBROUTINE simulation
+
+   !> summary: Computes the water flow of the current step: ET with snow, subsurface, overland and channels.
+   !>
+   !> Everything that this routine changes can be undone with [[step_state]].
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version, from [[SIMULATION]]. |
+   !> @endhistory
+   SUBROUTINE compute_step()
+
+      INTEGER :: IEL
+
+      !-----------------------------------
+      !         ET COMPONENT
+      !-----------------------------------
+      CALL ETSIM
+      !-----------------------------------
+      !         VSS COMPONENT
+      !-----------------------------------
+      CALL VSSIM
+      CALL time_advance()
+      ! post-processing
+      ! CALCULATE RAINFALL INTO THE CHANNEL, INCLUDING ANY CONJUNCTIVE USE
+      ! TRANSFER OF WATER FROM WELLS
+      DO IEL = 1, total_no_links
+         EPOT(IEL) = OBSPE(NMC(IEL))/1000.
+         !PNETTO (IEL) = precip_m_per_s(NMC (IEL) )
+         PNETTO(IEL) = precip_m_per_s(iel)
+         !^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         ESWA(IEL) = MIN(EPOT(IEL), ARXL(IEL)/(cellarea(IEL)*DTUZ))
+         EEVAP(IEL) = ESWA(IEL)
+         !^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         IF (NVSWLT(IEL) .NE. 0) PNETTO(IEL) = PNETTO(IEL) + QVSWEL( &
+            NVSWLT(IEL))*cellarea(NVSWLT(IEL))/cellarea(IEL)
+      END DO
+      !-----------------------------------
+      !         OC COMPONENT
+      !-----------------------------------
+      CALL OCSIM
+      CALL time_finish_oc()
+
+   END SUBROUTINE compute_step
+
+   !> summary: Saves or restores the state that [[compute_step]] changes.
+   !>
+   !> These are the lists of the hotstart file, see [[mod_hotstart]]. Sediment, contaminants, balance and output
+   !> follow after the step is accepted, so they are not needed.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE step_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Copy in memory.
+
+      CALL et_state(store)
+      IF (BEXSM) CALL snow_state(store)
+      CALL vss_state(store)
+      CALL oc_state(store)
+
+   END SUBROUTINE step_state
+
+   !> summary: Computes a step of half the length and undoes it, as a test of [[step_state]].
+   !>
+   !> The results must not change. The test is switched on with the environment variable
+   !> `SHETRAN_TEST_UNDO=1`, see `test/README.md`.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE try_half_step()
+
+      CALL saved_step%start_save(UZNOW)
+      CALL step_state(saved_step)
+      CALL saved_step%finish_save()
+
+      CALL time_restart_step(1)
+      CALL set_step_forcing(is_printing=.FALSE.)
+      CALL compute_step()
+
+      CALL saved_step%start_restore()
+      CALL step_state(saved_step)
+      CALL saved_step%finish_restore()
+      CALL time_restart_step(-1)
+
+   END SUBROUTINE try_half_step
 
 END MODULE run_sim

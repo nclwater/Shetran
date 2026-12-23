@@ -55,6 +55,8 @@ MODULE rest
 
    LOGICAL :: FIRST_balwat = .TRUE. !! `.TRUE.` until `BALWAT` has initialised `STORW_balwat` on its first call.
    DOUBLEPRECISION :: STORW_balwat(NELEE) = zero !! Water storage depth for each element/link at the previous `BALWAT` call (m).
+   DOUBLE PRECISION :: printed_until = zero !! End of the last met record that was printed (h).
+   LOGICAL :: is_printing_met = .TRUE. !! Print the met data of the step; `.FALSE.` if it is computed again.
    DOUBLE PRECISION :: METIME = zero !! End of the current precipitation or full-met record (h).
    DOUBLE PRECISION :: MELAST = zero !! Start of the current precipitation or full-met record (h).
 
@@ -72,7 +74,7 @@ MODULE rest
 
    PRIVATE
 
-   PUBLIC :: BALWAT, TMSTEP, EXTRA_OUTPUT, balance_error_state
+   PUBLIC :: BALWAT, TMSTEP, set_step_forcing, EXTRA_OUTPUT, balance_error_state
 
 CONTAINS
 
@@ -478,14 +480,12 @@ CONTAINS
       ! Locals
       INTEGER                       :: i !! Station.
       INTEGER                       :: k !! Position before the values of a met station.
-      LOGICAL                       :: is_new !! The record has not been used before.
       REAL(KIND=R8P)                :: record_end !! End of the record (h).
       REAL(KIND=R8P)                :: record(NRAIN + MERGE(0, N_MED_STATES*NM, BMETAL)) !! Values of the record.
 
       !----------------------------------------------------------------------*
 
       CALL series_rain%get_record(position, MELAST, record_end, record)
-      is_new = record_end > METIME
       METIME = record_end
       pinp = record(1:NRAIN)
 
@@ -501,7 +501,10 @@ CONTAINS
          END DO
       END IF
 
-      IF (BMETP .AND. is_new) CALL print_met_record()
+      IF (BMETP .AND. is_printing_met .AND. METIME > printed_until) THEN
+         CALL print_met_record()
+         printed_until = METIME
+      END IF
 
    END SUBROUTINE use_met_record
 
@@ -588,16 +591,9 @@ CONTAINS
 !> If the total of any station would exceed `PMAX`, the step is halved until it does
 !> not ([[mod_time_control:time_shorten_step]]). A step below
 !> \(5\times10^{-5}\) h is a fatal error (1025), since this normally indicates
-!> a data problem. The final element precipitation rate is
-!> then
+!> a data problem.
 !>
-!> \[
-!> precip\_m\_per\_s(e) =
-!> \frac{PTOT_{NRAINC(e)}}{UZNEXT\,3.6\times10^6}.
-!> \]
-!>
-!> Finally PE is averaged over the step, the temperature is taken at its end, and
-!> [[update_vegetation]] sets the vegetation parameters from their tables.
+!> [[set_step_forcing]] then sets the rain, PE, temperature and vegetation of the step.
 !>
 !> @history
 !> | Date | Author | Version | Description |
@@ -613,15 +609,14 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | The met files are read with [[mod_time_series]]. After a hotstart they are positioned before the rain limit of the first step. |
 !> | 2026-12-23 | SvB | - | The vegetation tables are used in every step, also in full-met mode, where they waited for a new `MED` record. |
 !> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k: the rain limit takes the longest one with at most `PMAX`. |
+!> | 2026-12-23 | SvB | - | Moved the forcing to [[set_step_forcing]], so that a step can be computed again. |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
 
 ! Locals, etc
-      INTEGER             :: I, IEL
-      INTEGER(KIND=I_P)   :: position !! Position of a record in the buffer of the rain series.
+      INTEGER             :: I
       DOUBLE PRECISION    :: TSOFT, PTOT(NRAIN)
-      REAL(KIND=R8P)      :: PETOT(NM) !! PE in the step (mm).
       REAL(KIND=R8P)      :: total(NRAIN + MERGE(0, N_MED_STATES*NM, BMETAL)) !! Rain (mm); other values of `MED`.
       REAL(KIND=R8P), PARAMETER :: RAIN_ROUNDING = 1.0E-9_R8P !! Relative tolerance of `PMAX`, for steps that just reach it.
       LOGICAL             :: is_melt_possible
@@ -659,16 +654,9 @@ CONTAINS
       END DO
       PTOT = total(1:NRAIN)
 
-      ! the met data of the step are those of its last record
-      position = 0
-      DO
-         position = position + 1
-         CALL use_met_record(position)
-         IF (METIME >= step_end) EXIT
-      END DO
-
 ! check for invalid timestep (could be a result of data errors)
       IF (.NOT. time_step_is_valid()) THEN
+         CALL use_met_records()
          WRITE (FID_logfile, "(////'UZNEXT = ',G14.6, /' TSOFT = ',G14.6, /'MELAST = ',G14.6, "// &
             "/'METIME = ',G14.6 /, 'PREC.STN.   PINP        PTOT'/)") &
             UZNEXT, TSOFT, MELAST, METIME
@@ -676,9 +664,45 @@ CONTAINS
       END IF
       CALL time_commit_step()
 
+   END SUBROUTINE TMSTEP
+
+   !> Sets the forcing of the current step: rain, PE, temperature and vegetation.
+   !>
+   !> The rain is averaged over the step,
+   !>
+   !> \[
+   !> precip\_m\_per\_s(e) = \frac{PTOT_{NRAINC(e)}}{UZNEXT\,3.6\times10^6}.
+   !> \]
+   !>
+   !> PE is averaged as well. The temperature is taken at the end of the step, and
+   !> [[update_vegetation]] sets the vegetation parameters from their tables. The other
+   !> variables of full-met mode are those of the last record in the step.
+   !>
+   !> It only depends on the start and the end of the step, so it can be called again
+   !> after [[mod_time_control:time_restart_step]].
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, from [[TMSTEP]]. |
+   !> @endhistory
+   SUBROUTINE set_step_forcing(is_printing)
+
+      LOGICAL, INTENT(IN) :: is_printing !! Print the met data (`BMETP`); not if the step is computed again.
+
+      INTEGER             :: IEL
+      REAL(KIND=R8P)      :: PETOT(NM) !! PE in the step (mm).
+      REAL(KIND=R8P)      :: total(NRAIN + MERGE(0, N_MED_STATES*NM, BMETAL)) !! Rain (mm); other values of `MED`.
+
+      !----------------------------------------------------------------------*
+
+      is_printing_met = is_printing
+      CALL use_met_records()
+      CALL series_rain%get_sum(UZNOW, step_end, total)
+
       ! calculate average value over timestep (& convert mm/h to m/s)
       DO IEL = 1, total_no_elements
-         precip_m_per_s(IEL) = PTOT(NRAINC(IEL))/UZNEXT/3.6E6
+         precip_m_per_s(IEL) = total(NRAINC(IEL))/UZNEXT/3.6E6
       END DO
 
       ! average PE of the step; the temperature is the value at the end of the step
@@ -692,7 +716,7 @@ CONTAINS
          END IF
          TA(1:NM) = (ta_high + ta_low)/2.0D0
 
-         IF (BMETP) THEN
+         IF (BMETP .AND. is_printing_met) THEN
             CALL series_pe%get_value(step_end, pein)
             CALL print_met_record()
          END IF
@@ -700,6 +724,28 @@ CONTAINS
 
       CALL update_vegetation()
 
-   END SUBROUTINE TMSTEP
+   END SUBROUTINE set_step_forcing
+
+   !> Uses the records of the rain series up to the end of the step, see [[use_met_record]].
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version, from [[TMSTEP]]. |
+   !> @endhistory
+   SUBROUTINE use_met_records()
+
+      INTEGER(KIND=I_P) :: position !! Position of a record in the buffer of the series.
+
+      !----------------------------------------------------------------------*
+
+      position = 0
+      DO
+         position = position + 1
+         CALL use_met_record(position)
+         IF (METIME >= step_end) EXIT
+      END DO
+
+   END SUBROUTINE use_met_records
 
 END MODULE rest

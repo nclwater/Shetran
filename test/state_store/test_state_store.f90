@@ -36,6 +36,7 @@ PROGRAM test_state_store
       CALL test_several_dumps()
       CALL test_old_format()
       CALL test_write_after_read()
+      CALL test_memory()
       CALL finish_tests()
 
       ! the following cases must stop with a fatal error
@@ -45,6 +46,10 @@ PROGRAM test_state_store
       CALL read_other_item(is_other_type=.TRUE.)
    CASE ('damaged')
       CALL read_damaged()
+   CASE ('list_longer')
+      CALL restore_other_list(n_items=3)
+   CASE ('list_shorter')
+      CALL restore_other_list(n_items=1)
    CASE DEFAULT
       ERROR STOP 'unknown test case'
    END SELECT
@@ -412,6 +417,72 @@ CONTAINS
       CLOSE (UNIT_FILE)
 
    END SUBROUTINE test_write_after_read
+
+   !> The copy in memory gives back all values, more than once, and a new copy replaces it.
+   SUBROUTINE test_memory()
+      TYPE(state_store) :: store
+      TYPE(sample) :: s, original
+      REAL(KIND=R8P) :: large(3000), large_original(3000)
+      INTEGER(KIND=I_P) :: i, k
+
+      original = new_sample()
+      large_original = [(1.0_R8P/i, i=1, SIZE(large_original))]
+      DO k = 1, 2
+         s = original
+         large = large_original
+         CALL store%start_save(1.0_R8P)
+         CALL assert_true(.NOT. store%is_reading(), 'memory: saving is not reading')
+         CALL sample_state(store, s)
+         CALL store%item('test/large', large) ! more than the memory holds at first
+         CALL store%finish_save()
+
+         DO i = 1, 2
+            s = sample(i0=0, i1=0, i2=0, i3=0, l0=.FALSE., l1=.FALSE., l2=.TRUE., l3=.FALSE., r0=0.0_R8P, r1=0.0_R8P, &
+                       r2=0.0_R8P, r3=0.0_R8P)
+            large = 0.0_R8P
+            CALL store%start_restore()
+            CALL assert_true(store%is_reading(), 'memory: restoring is reading')
+            CALL sample_state(store, s)
+            CALL store%item('test/large', large)
+            CALL store%finish_restore()
+            CALL assert_true(s%i0 == original%i0 .AND. ALL(s%i1 == original%i1) .AND. ALL(s%i2 == original%i2) .AND. &
+                             ALL(s%i3 == original%i3), 'memory: integers')
+            CALL assert_true((s%l0 .EQV. original%l0) .AND. ALL(s%l1 .EQV. original%l1) .AND. ALL(s%l2 .EQV. original%l2) &
+                             .AND. ALL(s%l3 .EQV. original%l3), 'memory: logicals')
+            CALL assert_true(is_same(s%r0, original%r0) .AND. ALL(is_same(s%r1, original%r1)) .AND. &
+                             ALL(is_same(s%r2, original%r2)) .AND. ALL(is_same(s%r3, original%r3)), 'memory: reals')
+            CALL assert_true(ALL(is_same(large, large_original)), 'memory: many values')
+         END DO
+
+         ! other values for the second copy
+         original%i0 = 99
+         original%r0 = -1.0_R8P
+         large_original = 2.0_R8P*large_original
+      END DO
+
+   END SUBROUTINE test_memory
+
+   !> Saves two items and restores another number of them. Must stop with 1071.
+   SUBROUTINE restore_other_list(n_items)
+      INTEGER, INTENT(IN) :: n_items
+
+      TYPE(state_store) :: store
+      REAL(KIND=R8P) :: value
+      INTEGER :: i
+
+      value = 1.0_R8P
+      CALL store%start_save(1.0_R8P)
+      DO i = 1, 2
+         CALL store%item('test/value', value)
+      END DO
+      CALL store%finish_save()
+      CALL store%start_restore()
+      DO i = 1, n_items
+         CALL store%item('test/value', value)
+      END DO
+      CALL store%finish_restore()
+
+   END SUBROUTINE restore_other_list
 
    !> Reads an item into a variable of another shape or type.
    SUBROUTINE read_other_item(is_other_type)

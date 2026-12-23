@@ -37,6 +37,8 @@ PROGRAM test_time_control
       CALL test_requests()
    CASE ('floor')
       CALL test_floor()
+   CASE ('undo')
+      CALL test_undo()
    CASE ('hotstart')
       CALL test_hotstart()
    CASE ('clock')
@@ -274,6 +276,41 @@ CONTAINS
       CALL assert_same(UZNOW, 4.0002_R8P, 'slightly longer last block')
       CALL assert_true(time_run_is_complete(), 'run complete')
    END SUBROUTINE test_blocks
+
+   !> A half step that is undone before each step changes neither the clock nor the later steps.
+   SUBROUTINE test_undo()
+      REAL(KIND=R8P), PARAMETER :: EXPECTED(9) = [0.5_R8P, 0.5_R8P, 0.5_R8P, 0.5_R8P, 1.0_R8P, 1.0_R8P, 1.0_R8P, 1.0_R8P, 2.0_R8P]
+      REAL(KIND=R8P) :: time
+      INTEGER :: i
+
+      CALL time_configure(2.0_R8P, 0.25_R8P, 5.0_R8P, .FALSE.)
+      time = 0.0_R8P
+      DO i = 1, SIZE(EXPECTED)
+         CALL time_start_step(i == 1, step_soft_start) ! melt limits the first step
+         CALL time_commit_step()
+
+         CALL time_restart_step(1)
+         CALL assert_same(UZNEXT, 0.5_R8P*EXPECTED(i), 'half step')
+         CALL assert_same(DTUZ, 1800.0_R8P*EXPECTED(i), 'half step in seconds')
+         CALL time_advance_et()
+         CALL time_advance()
+         CALL time_finish_oc()
+         CALL assert_same(UZNOW, time + 0.5_R8P*EXPECTED(i), 'end of the half step')
+         CALL time_request_reduction(100.0_R8P)
+         CALL time_restart_step(-1)
+
+         CALL assert_same(UZNOW, time, 'UZNOW is back')
+         CALL assert_same(OCNOW, time, 'OCNOW is back')
+         CALL assert_same(TIMEUZ, time, 'TIMEUZ is back')
+         CALL assert_same(UZNEXT, EXPECTED(i), 'full step')
+         CALL assert_equal_integer(NSTEP, i, 'number of the step')
+         CALL time_advance_et()
+         CALL time_advance()
+         CALL time_finish_oc()
+         time = time + EXPECTED(i)
+         CALL assert_same(UZNOW, time, 'end of the step')
+      END DO
+   END SUBROUTINE test_undo
 
    !> The largest request counts, in any order, and messages do not cancel it.
    SUBROUTINE test_requests()

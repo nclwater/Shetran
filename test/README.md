@@ -150,6 +150,7 @@ are compared exactly.
 | `blocks` | Exact ends of the blocks, also for `TMAX` = 0.29 h; shorter last block; no block for a tiny rest |
 | `requests` | The largest requested cut counts, in any order, once, and messages do not cancel it |
 | `floor` | A cut stops above 0.0003 h and never lengthens a shorter step |
+| `undo` | A half step that is undone changes neither the clock nor the later steps |
 | `hotstart` | Old file: clock and step continue, the soft start is off, the first block ends at a multiple of `TMAX` |
 | `restart` | Within a block: the same steps as the first run; a new block if `TMAX` has changed |
 | `clock` | Order in which `TIMEUZ`, `UZNOW` and `OCNOW` move; end of the run |
@@ -186,13 +187,24 @@ the given error.
 
 `state_store.*` covers `src/util/mod_state_store.f90`, which writes and reads the hotstart file. The dumps are written
 by the tests, so no input files are required. The case is the argument of the executable; all cases but `all` must stop
-the program with error 1080.
+the program with error 1080 (dump) or 1071 (copy in memory).
 
 | Case | Asserts |
 |:-----|:--------|
-| `all` | Integer, logical and real items, scalar to rank 3, come back without a change, also the largest and smallest numbers, −0 and 20000 random values over the range of the exponent; text of a dump, repeated values, length of the lines; an array without elements; a missing item keeps its value and is listed; items in another order; several dumps in a file, the last one not complete; dumps of the format before version 2 and a first line that cannot be read; writing after the dump that was read |
+| `all` | Integer, logical and real items, scalar to rank 3, come back without a change, also the largest and smallest numbers, −0 and 20000 random values over the range of the exponent; text of a dump, repeated values, length of the lines; an array without elements; a missing item keeps its value and is listed; items in another order; several dumps in a file, the last one not complete; dumps of the format before version 2 and a first line that cannot be read; writing after the dump that was read; a copy in memory comes back without a change, more than once, and a second one replaces it |
 | `wrong_shape`, `wrong_type` | An item with another shape or type than the variable |
 | `damaged` | An item with too few values |
+| `list_longer`, `list_shorter` | Restoring more or fewer items than were saved |
+
+# Undoing a time step
+
+With the environment variable `SHETRAN_TEST_UNDO=1`, SHETRAN computes and undoes a step of half the length before every
+step. The results must be identical to those of a normal run. A difference shows a variable that is missing in a `*_state`
+routine:
+
+```bash
+SHETRAN_TEST_UNDO=1 build/release/bin/shetran -f rundata_cob.txt
+```
 
 # Shared assertion support
 

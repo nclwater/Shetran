@@ -177,7 +177,7 @@ target_include_directories(time_control_tests PRIVATE
 
 apply_shetran_fortran_options(time_control_tests)
 
-foreach(case growth soft_start melt shorten blocks requests floor hotstart restart clock
+foreach(case growth soft_start melt shorten blocks requests floor undo hotstart restart clock
              late_limit commit_twice invalid_step warnings
              tmax_zero tmax_large pmax_zero palfa_negative window)
     add_test(
@@ -229,7 +229,7 @@ target_include_directories(state_store_tests PRIVATE
 
 apply_shetran_fortran_options(state_store_tests)
 
-foreach(case all wrong_shape wrong_type damaged)
+foreach(case all wrong_shape wrong_type damaged list_longer list_shorter)
     add_test(
         NAME state_store.${case}
         COMMAND $<TARGET_FILE:state_store_tests> ${case}
@@ -243,6 +243,10 @@ endforeach()
 # these cases must stop the program with the given error
 set_tests_properties(state_store.wrong_shape state_store.wrong_type state_store.damaged PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1080"
+)
+
+set_tests_properties(state_store.list_longer state_store.list_shorter PROPERTIES
+    PASS_REGULAR_EXPRESSION "error number 1071"
 )
 
 set(TIME_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_series")
