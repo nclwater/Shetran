@@ -3,9 +3,11 @@
 Covers 1.3 in `docs/code_analysis/analysis_cmmod.md`. Check it with
 `check_changes_findings.py`.
 
-`COLMSM` and `LINKSM` age shared history arrays inside the contaminant loop.
-For the second contaminant the previous-step values are therefore already
-overwritten. Two contaminants with the same data must give the same result.
+Two contaminants with the same data must give the same result.
+
+Fixed: `COLMSM` and `LINKSM` keep the sediment composition of the previous step for all
+contaminants. Before, they overwrote it inside the contaminant loop, so the second
+contaminant saw no change of the composition.
 
 Base model: `Aire_at_Kildwick_Bridge-AllOptions-withdates`.
 
@@ -21,8 +23,7 @@ Base model: `Aire_at_Kildwick_Bridge-AllOptions-withdates`.
 
 ## Expected signature
 
-* Highest river concentration in the HDF5 file: contaminant 1 18.21,
-  contaminant 2 37.65. With the fix both are 18.21. Contaminant 1 does not
-  change.
+* Highest river concentration in the HDF5 file: 18.21 for both contaminants. Before the
+  fix, contaminant 2 had 37.65.
 
 The run finishes normally (exit code 0).

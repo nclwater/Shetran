@@ -41,6 +41,10 @@ Nitrate:
 - plants take up nitrate from the same root cells as water. Before, it was one cell more
 - after the end of a canopy table (`MNP11`) its last value holds, with warning 1075. Before, the canopy factor jumped to 1, which caused uptake in one step
 
+Contaminants:
+
+- all contaminants see the change of the sediment composition in a step. Before, only the first one did, and further contaminants that adsorb to sediment had wrong concentrations. Models with one contaminant do not change
+
 Boundary series:
 
 - a record before the start of the run no longer changes the flux of the first step

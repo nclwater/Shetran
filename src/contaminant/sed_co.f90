@@ -32,12 +32,6 @@
 !> column retardation update, can be undefined under standard Fortran. For links,
 !> `INCM` initializes `FBTSDO` from `FBTSD`; as recorded in [[sed_cs]], no
 !> complete sediment-enabled producer was found for current `FBTSD`.
-!>
-!> `COLMSM` and `LINKSM` overwrite their saved composition arrays inside the
-!> loop over contaminants. Thus only contaminant 1 sees the sediment fraction
-!> change from the previous timestep; later numeric contaminants receive the
-!> current fractions as both the old and new `FRET` inputs. This documentation
-!> transfer records but does not change either behavior.
 !> @endwarning
 !>
 !> @history

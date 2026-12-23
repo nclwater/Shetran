@@ -20,8 +20,9 @@
   section 9 are new.
 * **Later changes.** Sections 1 to 11 describe the state above, before the work in
   [`work_plan01/`](work_plan01/README.md). [Section 12](#12-step-control-since-step-2-of-the-work-plan)
-  describes the step control since step 2 of that plan. Section 9 marks the
-  observations that are closed.
+  describes the step control since step 2 of that plan,
+  [section 13](#13-input-series-since-step-3-of-the-work-plan) the input series since
+  step 3. Section 9 marks the observations that are closed.
 * **Not updated.** The SVG that came with the original
   (`docs/code_analysis/timestep_control.svg`, which exists only in `e7fb064`)
   repeats several of the corrected statements.
@@ -510,7 +511,7 @@ substantially corrected compared with `e7fb064`.
    `VSmod.f90:163`). The step continues with the partly converged solution.
 9. *(Closed by commit 2.6.)* **Dead state.** `PREST` (`FRmod.f90:5463`) and `UZVAL`
    (`FRmod.f90:1400`) are set but never read.
-10. **The first hotstart step gets extra rain, and its `PMAX` cut is
+10. *(Closed by commit 3.2.)* **The first hotstart step gets extra rain, and its `PMAX` cut is
     offset.** On hotstart, `METIME`, `MELAST` and `PINP` start at 0
     (`rest.f90:55-57`). In the first `TMSTEP`, stage 1 of 4.5 therefore sees
     `PTOT = 0`. In stage 2, `METIN(1)` skips records until
@@ -537,7 +538,7 @@ substantially corrected compared with `e7fb064`.
     a run (section 11). In `foston100m`, the step ending at the 255.78 h dump
     raises warning 1024. The continuous run's next step is 0.01 h; the
     restarted run's is 1.0 h.
-12. **In `BMETAL` mode, `TA` depends on local arrays that are not
+12. *(Closed by commits 1.5 and 3.2.)* **In `BMETAL` mode, `TA` depends on local arrays that are not
     `SAVE`d.** `TA(1:NM) = (TAHIGH+TALOW)/2` (`rest.f90:850`) runs on every
     `METIN(2)` call. However, `TAHIGH`/`TALOW` are non-`SAVE` locals
     (`rest.f90:576`) that are refilled only when a new PE record is read. On
@@ -550,7 +551,7 @@ substantially corrected compared with `e7fb064`.
     would give random values. Confirmed for the gfortran release build
     (section 11). Without TAH/TAL files, the outputs are identical to a run
     with a constant −7.5 °C: no step is capped and no snow melts.
-13. **The nitrate component overwrites `TA` with 10 °C.** `MNCONT` sets
+13. *(Closed by commit 3.1.)* **The nitrate component overwrites `TA` with 10 °C.** `MNCONT` sets
     `TA(1:NV) = 10` at every contaminant step (`MNmod.f90:838-841`; also in
     `MNINITIALISE`, `:663`, where no MN code reads it). The array is the
     global, station-indexed `TA` that `CMSIM` passes in (`CMmod.f90:655`).
@@ -621,7 +622,7 @@ substantially corrected compared with `e7fb064`.
     says the step is limited by "forcing-data record boundaries" (it is not;
     only by `PMAX`, see 4.5), and that the error reduction "retries"
     (observation 3).
-16. **The snowmelt slug limit depends on the step.** Every step with
+16. *(Message only: since commit 1.6 it is fatal error 1078 in the PRI file.)* **The snowmelt slug limit depends on the step.** Every step with
     melt (or rain on snow) adds one slug per element. Each slug stays until
     `TIMEUZ ≥ TMELT`, a travel time of about `(0.7448·d + 1.429)·d` hours for
     snow depth `d` in m (`SMmod.f90:483`). More than 400 slugs in transit stops
@@ -714,8 +715,28 @@ What is different from sections 1 to 11:
   no time in their header, if they come from a status check (`errstat_*`).
 
 Unchanged: a failed step is not repeated (observation 3), the snow cap
-(observation 6), no reaction to VSS convergence (observation 8), and the hotstart
-(observations 10 and 11). The rules are covered by the unit tests `time_control.*`.
+(observation 6), no reaction to VSS convergence (observation 8), and a pending cut that
+the hotstart loses (observation 11). The rules are covered by the unit tests
+`time_control.*`.
+
+## 13. Input series since step 3 of the work plan
+
+All series are read through `src/util/mod_time_series.f90` (commits 3.2 to 3.5). It
+replaces the reads in `METIN` and `TMSTEP`, and `FINPUT` and `HINPUT`.
+
+| Series | Value for a step |
+|:-------|:-----------------|
+| Rain | Depth in the step, summed over all records it touches |
+| Potential evapotranspiration, boundary fluxes | Mean over the step |
+| Temperature | Value at the end of the step |
+| Boundary heads | Interpolated to the middle of the step |
+
+* **Position.** Every series moves to the simulation time, also in the first step after a
+  hotstart (observation 10).
+* **Dated met files.** The time stamps determine when a record applies (section 3 of
+  [`work_plan_basis.md`](work_plan_basis.md), decisions 1 to 3).
+* **End.** A series that ends before the run is fatal (1075).
+* **Vegetation tables** are updated in every step in both met modes (3.6).
 
 ## Appendix A: corrections to the `e7fb064` document
 

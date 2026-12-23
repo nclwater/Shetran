@@ -1080,6 +1080,7 @@ CONTAINS
 !> | 1997-05-21 | RAH | 4.1 | Removed redundant shared workspace. |
 !> | 2025-09-23 | SB | 4.5.3 | Changed the source terms when the nitrate component is in use. |
 !> | 2026-12-23 | SvB | - | The nitrate sources replace those of contaminant 1 only. |
+!> | 2026-12-23 | SvB | - | All contaminants see the change of the sediment fractions in a step; before, only the first one did. |
 !> @endhistory
    SUBROUTINE COLMSM(NCL)
 
@@ -1125,6 +1126,14 @@ CONTAINS
          GND2(NCE) = zero
          GNDSE2(NCE) = zero
       END DO init_loop
+
+      ! SEDIMENT FRACTIONS AT THE START AND THE END OF THE STEP, THE SAME FOR ALL CONTAMINANTS
+      DO JSED = 1, NSED
+         FBO(JSED) = FBETAO(NCL, JSED)
+         FB(JSED) = FBETA(NCL, JSED)
+         FDLO(JSED) = FDELO(NCL, JSED)
+         FDL(JSED) = FDEL(NCL, JSED)
+      END DO
 
       ! +++++ MAIN LOOP FOR UPDATING CONCS ++++++
       cont_loop: DO NCONT = 1, NCON
@@ -1242,12 +1251,6 @@ CONTAINS
          ! SET UP ARRAYS FOR USE IN CALLS TO FUNCTION RET
          ret_setup_loop: DO JSED = 1, NSED
             KDDUM(JSED) = KDDLS(JSED, NCONT)
-            FBO(JSED) = FBETAO(NCL, JSED)
-            FB(JSED) = FBETA(NCL, JSED)
-            FBETAO(NCL, JSED) = FB(JSED)
-            FDLO(JSED) = FDELO(NCL, JSED)
-            FDL(JSED) = FDEL(NCL, JSED)
-            FDELO(NCL, JSED) = FDL(JSED)
          END DO ret_setup_loop
 
          ! SET LOOSE SEDIMENT RETARDATION VARIABLES
@@ -1414,6 +1417,12 @@ CONTAINS
 
       END DO cont_loop
       ! ++++++++++++ END OF MAIN LOOP +++++++++++
+
+      ! OLD SEDIMENT FRACTIONS FOR THE NEXT STEP
+      DO JSED = 1, NSED
+         FBETAO(NCL, JSED) = FB(JSED)
+         FDELO(NCL, JSED) = FDL(JSED)
+      END DO
 
    END SUBROUTINE COLMSM
 
@@ -1869,6 +1878,12 @@ CONTAINS
 !> `SUMD`, the total `GINFD` rate. `SUMS` is used only to normalise `FBTAS`
 !> from `GINFS`; this potentially surprising current distinction is retained.
 !> @endnote
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-23 | SvB | - | All contaminants see the change of the sediment fractions in a step; before, only the first one did. |
+!> @endhistory
    SUBROUTINE LINKSM(NLINK)
 
       USE CONT_CC
@@ -1905,6 +1920,13 @@ CONTAINS
       FCBS1Q = ZERO
       FCSF1Q = ZERO
       GCPLAQ = ZERO
+
+      ! SEDIMENT FRACTIONS AT THE START OF THE STEP, THE SAME FOR ALL CONTAMINANTS
+      DO JSED = 1, NSED
+         SSBED(JSED) = FBBEDO(NLINK, JSED)
+         SSF(JSED) = FDELO(NLINK, JSED)
+         SSD(JSED) = FBTSDO(NLINK, JSED)
+      END DO
 
       ! SET PARENT CONCENTRATIONS AND RETARDATION
       ! VARIABLES TO O FOR 1ST PASS OF THE CONTAMINANT LOOP
@@ -2046,16 +2068,8 @@ CONTAINS
 
          bed_loop: DO JSED = 1, NSED
             SSBED1(JSED) = DUM*(ARL*FBETA(NLINK, JSED) + ARP*SOSDFN(NSOBED(NLINK), JSED))
-            SSBED(JSED) = FBBEDO(NLINK, JSED)
-            FBBEDO(NLINK, JSED) = SSBED1(JSED)
-
             SSF1(JSED) = FDEL(NLINK, JSED)
-            SSF(JSED) = FDELO(NLINK, JSED)
-            FDELO(NLINK, JSED) = SSF1(JSED)
-
             SSD1(JSED) = FBTSD(NLINK, JSED)
-            SSD(JSED) = FBTSDO(NLINK, JSED)
-            FBTSDO(NLINK, JSED) = SSD1(JSED)
          END DO bed_loop
 
          CALL FRET(CCPBD, GNN(NCONT), THBEDO(NLINK), THBED(NLINK), SSBED, SSBED1, &
@@ -2132,6 +2146,13 @@ CONTAINS
          ! CONTAMINANT FOR NEXT PASS OF CONTAMINANT LOOP
 
       END DO cont_loop
+
+      ! OLD SEDIMENT FRACTIONS FOR THE NEXT STEP
+      DO JSED = 1, NSED
+         FBBEDO(NLINK, JSED) = SSBED1(JSED)
+         FDELO(NLINK, JSED) = SSF1(JSED)
+         FBTSDO(NLINK, JSED) = SSD1(JSED)
+      END DO
 
    END SUBROUTINE LINKSM
 

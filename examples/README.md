@@ -294,7 +294,7 @@ signature, with and without the fix.
 | `timestep-snow-rain-slugs` | `timestep-snow-ta-warm` | F7: rain on a 3 m pack overflows the slug store | 1 |
 | `timestep-snow-hotstart-write` | `timestep-snow-ta-warm` | F11: reference, writes the hot file | 0 |
 | `timestep-snow-hotstart-transit` | `timestep-snow-ta-warm` | F11: restart with water in transit crashes | −11 |
-| `change-cm-history` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.3: two identical contaminants differ | 0 |
+| `change-cm-history` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.3 (fixed): two identical contaminants must agree | 0 |
 | `change-cm-freundlich` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | CMmod 1.14: wrong `FCPSW1` index | 0 |
 | `change-cm-freundlich-nan` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | N1: Freundlich exponent < 1 gives NaN | 0 |
 | `change-sy-boundary` | `Aire_at_Kildwick_Bridge-AllOptions-withdates` | SYmod 1.1 (fixed): boundary sediment inflow is a fatal error | 1 |
