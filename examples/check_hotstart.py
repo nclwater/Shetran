@@ -73,6 +73,7 @@ CASES = {
     "banks": Case("dunsop-hot1", 168.0, [168.0, 504.0]),
     "pending-cut": Case("timestep-hotstart-ocflag-continuous", 255.5, [255.5]),
     "snow": Case("timestep-snow-hotstart-transit", 24.0, [24.0, 48.0]),
+    "sediment": Case("Cobres", 42.0, [126.0, 294.0]),  # 126 h: flood
 }
 
 

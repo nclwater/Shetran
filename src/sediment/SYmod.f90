@@ -111,7 +111,8 @@ MODULE SYmod
    USE mod_load_filedata, ONLY: ALCHKI, ALCHK, ALALLF, ALREAD
 
    USE tolerance_testing, ONLY: idimje, dimje, iszero, gezero, gtzero, notzero, isone, notone
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
+   USE mod_state_store, ONLY: state_store
    USE mod_time_control, ONLY: sim_time => UZNOW
    USE MOD_ERROR, ONLY: errstat_alloc, RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile
 
@@ -201,9 +202,82 @@ MODULE SYmod
 
    PRIVATE
 
-   PUBLIC :: SYMAIN, issyok_symain, balsed
+   PUBLIC :: sy_step, sy_state, issyok_symain, balsed
 
 CONTAINS
+
+   !> Runs the sediment component for one step. The first call only reads the input and sets the initial state.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Separated from [[run_sim:simulation]]. |
+   !> @endhistory
+   SUBROUTINE sy_step()
+      USE AL_C, ONLY: PNETTO, ARXL, ICMBK, NS, NV, SFB, SPR, SRB, SYD, ICMRF2, NBFACE, NLYR, NTSOIL, NVC, CLENTH, CWIDTH, &
+                      DHF, VSPOR, ZBFULL, BEXBK, LINKNS, ISORT, CLAI, DRAINA, PLAI, QOC, IDUM, DUMMY
+      USE AL_G, ONLY: NX, NY, ICMREF, ICMXY
+      USE mod_time_control, ONLY: DTUZ, TIH, UZNOW
+      USE OCmod2, ONLY: GETHRF
+      USE SED_CS, ONLY: NSED, PBSED, PLS, SOSDFN, ARBDEP, DLS, FBETA, FDEL, GINFD, GINFS, GNU, GNUBK, QSED, DCBED, DCBSED
+
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P) :: i
+      INTEGER(KIND=I_P) :: ios
+      REAL(KIND=R8P), ALLOCATABLE :: water_level(:) !! Water level by element [m].
+
+      ALLOCATE (water_level(total_no_elements), STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, 'water_level', 'SYmod:sy_step', emsg, sim_time=UZNOW)
+      DO i = 1, total_no_elements
+         water_level(i) = GETHRF(i)
+      END DO
+
+      ASSOCIATE (i_column => total_no_links + 1)
+         CALL SYMAIN(total_no_elements, total_no_links, NS, NV, NX, NY, SFB, SPR, SRB, SYD, ICMBK, ICMREF(1, 5), &
+                     ICMRF2, ICMXY, NBFACE, NLYR(i_column), NTSOIL, NVC(i_column), cellarea, CLENTH, CWIDTH, &
+                     DHF, DXQQ(i_column), DYQQ(i_column), VSPOR, ZBFULL, ZGRUND, BEXBK, LINKNS, ISORT, &
+                     DTUZ, TIH, UZNOW, ARXL, CLAI, DRAINA(i_column), water_level, PLAI, PNETTO(i_column), QOC, &
+                     NSED, PBSED, PLS(i_column), SOSDFN, ARBDEP, DLS, FBETA, FDEL, GINFD, GINFS, GNU(i_column), &
+                     GNUBK, QSED, DCBED, DCBSED, IDUM, DUMMY)
+      END ASSOCIATE
+
+   END SUBROUTINE sy_step
+
+   !> Writes or reads the state of the sediment component.
+   !>
+   !> If the component had started before the dump, reading it initialises the component first.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-23 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE sy_state(store)
+      USE SED_CS, ONLY: NSED, ARBDEP, DLS, FBETA, FDEL, DCBED, DCBSED
+
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      INTEGER(KIND=I_P) :: n_steps !! Calls of `SYMAIN`; 0 before the component starts.
+
+      n_steps = PASS_symain
+      CALL store%item('sediment/steps', n_steps)
+      IF (n_steps == 0) RETURN
+      IF (store%is_reading()) CALL sy_step()
+      PASS_symain = n_steps
+
+      ASSOCIATE (n_links => total_no_links, n => total_no_elements)
+         CALL store%item('sediment/loose_depth', DLS(1:n))
+         CALL store%item('sediment/bed_fractions', FBETA(1:n, 1:NSED))
+         CALL store%item('sediment/mobile_fractions', FDEL(1:n, 1:NSED))
+         CALL store%item('sediment/previous_water_depth', DWATOL_symain(n_links + 1:n))
+         CALL store%item('sediment/previous_flow_area', ARXLOL_symain(1:n_links))
+         CALL store%item('sediment/deposited_area', ARBDEP(1:n_links))
+         CALL store%item('sediment/upper_bed_depth', DCBED(1:n_links))
+         CALL store%item('sediment/upper_bed_depth_by_size', DCBSED(1:n_links, 1:NSED))
+         CALL store%item('sediment/lower_bed_depth_by_size', DDBSED_symain(1:n_links, 1:NSED))
+      END ASSOCIATE
+
+   END SUBROUTINE sy_state
 
 !> Allocates [[symain]]'s work arrays once, on its first call.
 !>

@@ -118,7 +118,7 @@ Tick when the commit is done.
 | [x] | [4.2](4.02_state_store.md) | Module `mod_state_store` |
 | [x] | [4.3](4.03_hotstart_water_snow.md) | Hotstart: clock, ET, snow, subsurface, channels |
 | [x] | [4.4](4.04_hotstart_balance_output.md) | Hotstart: water balance and output |
-| [ ] | [4.5](4.05_hotstart_sediment.md) | Hotstart: sediment |
+| [x] | [4.5](4.05_hotstart_sediment.md) | Hotstart: sediment |
 | [ ] | [4.6](4.06_hotstart_contaminants.md) | Hotstart: contaminants |
 | [ ] | [4.7](4.07_hotstart_nitrate.md) | Hotstart: nitrate |
 | [ ] | [4.8](4.08_hotstart_modes.md) | Hotstart: use as an initial state |

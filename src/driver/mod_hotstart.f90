@@ -56,6 +56,7 @@ MODULE mod_hotstart
    USE VSmod, ONLY: vss_state
    USE OCmod, ONLY: oc_state
    USE OCmod2, ONLY: SETHRF
+   USE SYmod, ONLY: sy_state
    USE FRmod, ONLY: FRSORT, start_output_schedule, output_state
    USE rest, ONLY: balance_error_state
    USE VISUALISATION_METADATA, ONLY: visualisation_state
@@ -181,6 +182,7 @@ CONTAINS
       IF (BEXSM) CALL snow_state(store)
       CALL vss_state(store)
       CALL oc_state(store)
+      IF (BEXSY) CALL sy_state(store)
       CALL balance_error_state(store)
       CALL output_state(store)
       CALL visualisation_state(store)
@@ -396,13 +398,13 @@ CONTAINS
 
       CHARACTER(LEN=LENGTH_LINE) :: names
 
-      names = ''
-      IF (BEXSY) names = 'sediment'
-      IF (BEXCM) names = TRIM(names)//MERGE('  ', ', ', LEN_TRIM(names) == 0)//'contaminants'
-      IF (BEXCM .AND. ISMN) names = TRIM(names)//', nitrate'
-      IF (LEN_TRIM(names) > 0) CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
+      IF (.NOT. BEXCM) RETURN
+
+      names = 'contaminants'
+      IF (ISMN) names = 'contaminants, nitrate'
+      CALL RAISE_ERROR(ERRLVL_fatal, 1082, FID_logfile, 0, 0, &
          'Hotstart is not possible with these components, because their state is not in the hotstart file: '// &
-         TRIM(ADJUSTL(names))//'.', UZNOW)
+         TRIM(names)//'.', UZNOW)
 
    END SUBROUTINE stop_if_unsupported
 

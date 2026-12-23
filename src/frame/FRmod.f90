@@ -28,13 +28,6 @@
 !> module implementation details, even though they are documented here because
 !> they define important file-format and coupling behaviour.
 !>
-!> @warning
-!> `PREVTM` and `GNUCUM` have no declaration initialisation and no assignment
-!> before their first use in [[frresp]]. Output id 44 therefore relies on
-!> processor/startup state on its first result-output call. This documentation
-!> records the current contract; it does not supply an executable default.
-!> @endwarning
-!>
 !> @history
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
@@ -147,7 +140,7 @@ MODULE FRmod
    DOUBLEPRECISION :: TIMB = zero       !! Next monthly-balance reporting time (h).
    LOGICAL         :: FIRST_frmb = .TRUE. !! True until [[frmb]] initialises its persistent schedule.
    LOGICAL         :: SEDSRT = .FALSE.    !! True after sediment sorting state has been initialised.
-   DOUBLEPRECISION :: GNUCUM(NELEE)     !! Cumulative erosion-depth workspace (mm); initially undefined.
+   DOUBLEPRECISION :: GNUCUM(NELEE) = zero !! Cumulative erosion-depth workspace (mm).
    DOUBLEPRECISION :: DLSSRT(NELEE)     !! Loose-sediment-depth baseline captured by [[frresp]] (mm).
 
    PRIVATE
@@ -1521,6 +1514,11 @@ CONTAINS
 
       ! legacy result file
       CALL store%item('output/result_time', PREVTM)
+      IF (BEXSY) THEN
+         CALL store%item('output/eroded_depth', GNUCUM(1:total_no_elements))
+         CALL store%item('output/has_first_sediment_depth', SEDSRT)
+         CALL store%item('output/first_sediment_depth', DLSSRT(1:total_no_elements))
+      END IF
       IF (is_same('output/result_sets', NSET)) CALL store%item('output/next_result_times', IOTIME(1:NSET))
 
       ! regular output

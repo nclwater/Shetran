@@ -56,15 +56,9 @@ MODULE run_sim
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, ERRLVL_fatal
 
-   USE SED_CS, ONLY: nsed, pbsed, pls, sosdfn, arbdep, dls, fbeta, fdel, &
-      ginfd, ginfs, gnu, gnubk, qsed, dcbed, dcbsed
 !USE SGLOBAL, ONLY : nxee, nyee, nlfee, nvee, nelee, &
 !                 llee, NVSEE, NLYREE, NOCTAB, NXSCEE !NEEDED ONLY FOR AD
-   USE AL_G, ONLY: nx, ny, icmref, icmxy, ngdbgn
-   USE AL_C, ONLY: pnetto, arxl, eevap, icmbk, &
-      nvswlt, qvswel, ns, nv, sfb, spr, srb, syd, icmrf2, nbface, &
-      nlyr, ntsoil, nvc, clenth, cwidth, &
-      dhf, vspor, zbfull, bexbk, linkns, isort, clai, draina, plai, qoc, idum, dummy, cmp
+   USE AL_C, ONLY: pnetto, arxl, eevap, nvswlt, qvswel, cmp
 
    USE AL_D, ONLY: eswa, epot, nmc, obspe, &
       bexsy, bexcm, precip_m_per_s, &
@@ -81,10 +75,9 @@ MODULE run_sim
    USE mod_hotstart, ONLY: start_from_hotstart, write_hotstart
    USE OCmod, ONLY: OCSIM
    USE OCQDQMOD, ONLY: STRXX, STRYY
-   USE OCmod2, ONLY: GETHRF, &
-      HRFZZ !HRFZZ NEEDED ONLY FOR AD
+   USE OCmod2, ONLY: HRFZZ !HRFZZ NEEDED ONLY FOR AD
    USE FRmod, ONLY: FRSORT, FROUTPUT, FRMB, FRRESP, DATE_FROM_HOUR
-   USE SYmod, ONLY: SYMAIN, BALSED  !"JE"
+   USE SYmod, ONLY: sy_step, BALSED  !"JE"
    USE VISUALISATION_INTERFACE_RIGHT, ONLY: RECORD_VISUALISATION_DATA         !VISVISVIS
    USE VISUALISATION_INTERFACE_LEFT, ONLY: GET_NSED_EARLY, GET_NCON_EARLY    !VISVISVIS
 !NEEDED ONLY FOR AD
@@ -132,13 +125,9 @@ CONTAINS
 !> | Land hydrology | `ETSIM` runs first, then `VSSIM`; only after both does `UZNOW` advance. |
 !> | Link forcing | Channel/link `EPOT`, `PNETTO`, `ESWA`, `EEVAP`, and well additions are updated. |
 !> | Surface routing | `OCSIM` advances overland/channel hydraulics, then `OCNOW` is set to `UZNOW`. |
-!> | Sediment and contaminants | `FRSORT` refreshes ordering; `SYMAIN` runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
+!> | Sediment and contaminants | `FRSORT` refreshes ordering; [[symod:sy_step]] runs when sediment is active; `INCM` runs only on the first active contaminant step, with `CMSIM` on later active steps. |
 !> | Output | Water balance, monthly balance, optional sediment balance, result output, visualisation, `FROUTPUT('main ')` and progress are written. |
 !> | Hotstart | [[mod_hotstart:write_hotstart]] at the end of the step, after all output. |
-!>
-!> Sediment yield uses a per-element surface-water-elevation buffer, `hrf`,
-!> which is allocated (to `total_no_elements`) only when `BEXSY` is true,
-!> since it is otherwise unused.
 !>
 !> Progress is reported once per simulated day (`icounter3` tracks the next
 !> reporting time in hours) as a single self-overwriting line, using
@@ -171,6 +160,7 @@ CONTAINS
 !> | 2026-09-06 | SvB | - | Checked the `OUTPUT_UNIT` open through [[mod_error:errstat_fileopen]]. |
 !> | 2026-09-07 | SvB | - | Status-checked the hotstart state-dump `WRITE` through [[mod_error:errstat_write]]. |
 !> | 2026-12-23 | SvB | - | The hotstart is in [[mod_hotstart]]. It is read after the initialisation, and written at the end of the step instead of before the last output. |
+!> | 2026-12-23 | SvB | - | The call of `SYMAIN` is in [[symod:sy_step]], which the hotstart also uses. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -182,7 +172,6 @@ CONTAINS
       INTEGER, PARAMETER :: niosto = 50
       LOGICAL :: bsy, bcm, cmfrst, syfrst
       CHARACTER(LEN=niosto) :: aiosto
-      DOUBLE PRECISION, DIMENSION(:), ALLOCATABLE :: hrf
       INTEGER, SAVE :: icounter3 = 0
       INTEGER :: c(6)
       CHARACTER(LEN=128) :: dum
@@ -206,8 +195,6 @@ CONTAINS
       CALL RECORD_VISUALISATION_DATA(rzero) ! Visualisation data record
       CALL FRSORT
       IF (bexsy) THEN
-         ALLOCATE (hrf(total_no_elements), STAT=ios, ERRMSG=emsg)
-         CALL errstat_alloc(ios, "hrf", "run_sim:main", emsg)
          CALL GET_NSED_EARLY()     !VISVISVIS
       END IF
       IF (bexcm) then
@@ -291,23 +278,7 @@ CONTAINS
          CALL FRSORT
          !^^^^^^
          ! CALL SEDIMENT AND CONTAMINANT ROUTINES, IF REQUESTED
-         IF (BSY) THEN
-            do iel = 1, total_no_elements
-               hrf(iel) = gethrf(iel)
-            end do
-            CALL SYMAIN(total_no_elements, total_no_links, NS, NV, NX, NY, SFB, SPR, SRB, SYD, ICMBK, ICMREF(1, 5), &
-               ICMRF2, ICMXY, NBFACE, NLYR(total_no_links + 1), NTSOIL, NVC(total_no_links + 1), cellarea, CLENTH, CWIDTH, &
-               DHF, DXQQ(total_no_links + 1), DYQQ(total_no_links + 1), VSPOR, ZBFULL, ZGRUND, BEXBK, LINKNS, ISORT, &
-               DTUZ, TIH, UZNOW, ARXL, CLAI, DRAINA(total_no_links + 1), HRF, PLAI, PNETTO(total_no_links + 1), QOC, &
-               NSED, PBSED, PLS(total_no_links + 1), SOSDFN, ARBDEP, DLS, FBETA, FDEL, GINFD, GINFS, GNU(total_no_links + 1), &
-               GNUBK, QSED, DCBED, DCBSED, IDUM, DUMMY)
-            !        CALL SYMAIN (NEL, NLF, NS, NV, NX, NY, SFB, SPR, SRB, SYD, ICMBK, ICMREF (1, 5), &
-            !        ICMRF2, ICMXY, NBFACE, NLYR (NLF + 1), NTSOIL, NVC (NLF + 1), AREA, CLENTH, CWIDTH, &
-            !        DHF, DXQQ (NLF + 1), DYQQ (NLF + 1), VSPOR, ZBFULL, ZGRUND, BEXBK, LINKNS, ISORT, &
-            !        DTUZ, TIH, UZNOW, ARXL, CLAI, DRAINA (NLF + 1), HRF, PLAI, PNETTO (NLF + 1), QOC, &
-            !        NSED, PBSED, PLS (NLF + 1),SOSDFN, ARBDEP, DLS, FBETA, FDEL, GINFD, GINFS, GNU (NLF + 1), &
-            !        GNUBK, QSED, DCBED, DCBSED, IDUM, DUMMY)
-         END IF
+         IF (BSY) CALL sy_step()
          IF (BCM) THEN
             IF (BEXSY .AND. (.NOT. BSY)) CALL RAISE_ERROR(ERRLVL_fatal, 1041, CMP, 0, 0, &
                'Start-time for sediment is later than for contaminants', UZNOW)
