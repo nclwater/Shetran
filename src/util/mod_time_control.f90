@@ -80,7 +80,7 @@ MODULE mod_time_control
    REAL(KIND=R8P), PUBLIC, PROTECTED :: UZNOW = 0.0_R8P !! Simulation time [h].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: OCNOW = 0.0_R8P !! Time reached by the overland and channel flow [h].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: TIMEUZ = 0.0_R8P !! Time reached by evapotranspiration, snow and subsurface [h].
-   REAL(KIND=R8P), PUBLIC, PROTECTED :: first_time = 0.0_R8P !! Time at which the simulation started [h]; above 0 in hotstart mode 2.
+   REAL(KIND=R8P), PUBLIC, PROTECTED :: first_time = 0.0_R8P !! Start of the simulation [h]; above 0 in hotstart mode 2.
 
    ! --------------------------------------------------------------------
    ! Limits of the step selection

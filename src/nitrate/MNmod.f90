@@ -57,8 +57,8 @@ module MNmod
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
    USE mod_time_control, ONLY: sim_time => UZNOW, run_start => TIH, run_end => TTH
-   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, &
-                        FID_logfile
+   USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, &
+                        ERRLVL_warn, FID_logfile
    USE mod_time_series, ONLY: stamp_text
    USE mod_state_store, ONLY: state_store
    USE stdlib_system, ONLY: base_name
@@ -3369,8 +3369,8 @@ CONTAINS
       CALL MNERR3(LLEE, MNPR, NCETOP, NEL, NELEE, NLF, NCOLMB, DTUZ, UZNOW, CCCC, PNETTO, SSSS, VSTHE, VSTHEO, MN_WORK%LDUM, LDUM2)
 
       ! * rates of all additions that are due in this step
-      CALL MNRED2(MNFC, MNFN, MNPR, NCETOP, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, NCOLMB, DELTAZ, DTUZ, TIH, &
-         UZNOW, BEXBK, LINKNS, MN_WORK%CNRALT, MN_WORK%CNRAMN, MN_WORK%IDUM, MN_WORK%DUMMY, MN_WORK%LDUM)
+      CALL MNRED2(MNFC, MNFN, MNPR, NCETOP, NEL, NELEE, NLF, NLFEE, NX, NXEE, NY, ICMBK, ICMREF, ICMXY, NCOLMB, DELTAZ, DTUZ, &
+         TIH, UZNOW, BEXBK, LINKNS, MN_WORK%CNRALT, MN_WORK%CNRAMN, MN_WORK%IDUM, MN_WORK%DUMMY, MN_WORK%LDUM)
 
       ! * old concentrations, mobile fraction and deposition
       CALL MNINT2(LLEE, NCETOP, NEL, NELEE, NLF, NLYREE, NCOLMB, NLYR, NLYRBT, NTSOIL, MN_CONFIG%AMMDDR, MN_CONFIG%AMMWDR, &
@@ -4001,11 +4001,14 @@ CONTAINS
       INTEGER(KIND=I_P) :: ios
       CHARACTER(LEN=LENGTH_LINE) :: emsg
 
-      ALLOCATE (MN_BUDGET%ADAMMT(n_elements, n_cells), MN_BUDGET%ADDCT(n_elements, n_cells), MN_BUDGET%ADNITT(n_elements, n_cells), &
-                MN_BUDGET%ADORNT(n_elements, n_cells), MN_BUDGET%CDOTOT(n_elements, n_cells), MN_BUDGET%DETOT(n_elements, n_cells), &
-                MN_BUDGET%GAMTOT(n_elements, n_cells), MN_BUDGET%IMAMMT(n_elements, n_cells), MN_BUDGET%IMNITT(n_elements, n_cells), &
-                MN_BUDGET%MINTOT(n_elements, n_cells), MN_BUDGET%NTRTOT(n_elements, n_cells), MN_BUDGET%PLAMMT(n_elements, n_cells), &
-                MN_BUDGET%PLNITT(n_elements, n_cells), MN_BUDGET%STOT(n_elements, n_cells), MN_BUDGET%VOLTOT(n_elements, n_cells), &
+      ALLOCATE (MN_BUDGET%ADAMMT(n_elements, n_cells), MN_BUDGET%ADDCT(n_elements, n_cells), &
+                MN_BUDGET%ADNITT(n_elements, n_cells), MN_BUDGET%ADORNT(n_elements, n_cells), &
+                MN_BUDGET%CDOTOT(n_elements, n_cells), MN_BUDGET%DETOT(n_elements, n_cells), &
+                MN_BUDGET%GAMTOT(n_elements, n_cells), MN_BUDGET%IMAMMT(n_elements, n_cells), &
+                MN_BUDGET%IMNITT(n_elements, n_cells), MN_BUDGET%MINTOT(n_elements, n_cells), &
+                MN_BUDGET%NTRTOT(n_elements, n_cells), MN_BUDGET%PLAMMT(n_elements, n_cells), &
+                MN_BUDGET%PLNITT(n_elements, n_cells), MN_BUDGET%STOT(n_elements, n_cells), &
+                MN_BUDGET%VOLTOT(n_elements, n_cells), &
                 SOURCE=0.0_R8P, STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "totals of the carbon and nitrogen budget", "MNmod:allocate_budget", emsg, sim_time=sim_time)
 

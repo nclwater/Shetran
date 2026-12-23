@@ -118,7 +118,7 @@ MODULE AL_D
    INTEGER :: MBYEAR !! Calendar year of the next mass-balance report.
    INTEGER :: MBMON  !! Calendar month of the next mass-balance report.
    INTEGER :: MBDAY  !! Calendar day of the next mass-balance report.
-   INTEGER :: hotstart_mode = 0 !! Use of a hotstart dump (FR26): 0 continue, 1 initial state at `TIH`, 2 initial state at `hotstart_date`.
+   INTEGER :: hotstart_mode = 0 !! Use of a hotstart dump (FR26): 0 continue, 1 or 2 initial state, at `TIH` or `hotstart_date`.
 
 ! Static real controls. Absolute times use the same hour count as `TIH`;
 ! timestep and interval values are in hours unless stated otherwise.
