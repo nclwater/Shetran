@@ -123,7 +123,7 @@ Tick when the commit is done.
 | [x] | [4.7](4.07_hotstart_nitrate.md) | Hotstart: nitrate |
 | [x] | [4.8](4.08_hotstart_modes.md) | Hotstart: use as an initial state |
 | [x] | [4.9](4.09_hotstart_docs.md) | Hotstart: documentation |
-| [ ] | [A](4.99_final_check_A.md) | Final check, first merge request |
+| [x] | [A](4.99_final_check_A.md) | Final check, first merge request |
 | [ ] | [5.1](5.01_output_exact_times.md) | Output at exactly reached times |
 | [ ] | [5.2](5.02_factor_two_steps.md) | Steps in factors of two |
 | [ ] | [5.3](5.03_save_restore.md) | Save and restore a step |
