@@ -65,8 +65,12 @@ Boundary series:
 Time step:
 
 - the time step and the simulation clock are in the new module `mod_time_control`
-- after error 1060 (overland/channel flow criteria not met) the next step is cut by 100 instead of 10
-- a requested cut of the step can no longer be cancelled by another message, or lengthen a very short step
+- **all models take other steps, so their results change slightly.** A step has the length `TMAX`, `TMAX`/2, `TMAX`/4 and so on
+- every multiple of `TMAX` is the end of a step. Output and hotstart times that are such multiples are reached exactly, and the run ends exactly at its end time
+- **a step without a valid solution is computed again with half the length.** Before, it was accepted, and only the next step was cut. This applies to corrections of the overland and channel flow that create water (1024, 1030) or do not converge (1060), and now also to a subsurface that does not converge (1039) and to a flow above `QMAX` (1029, which stopped the run before)
+- if a step fails even with the shortest length (0.0003 h), the run stops with error 1073, which names the reason
+- `PALFA` now sets the number of steps before the step can double. The step can double when the computed values are low
+- the PRI file gives the number of repeated steps at its end
 - removed the line `DEPTH OF SURFACE WATER BELOW GROUND` after warning 1024. It printed an undefined value; the text of the warning contains the depth
 
 ## V4.7.5 121026

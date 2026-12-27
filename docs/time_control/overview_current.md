@@ -19,8 +19,8 @@
   is set or changed. Section 8 covers hotstart. Observations 10–17 in
   section 9 are new.
 * **Later changes.** Sections 1 to 11 describe the state above, before the work in
-  [`work_plan01/`](work_plan01/README.md). [Section 12](#12-step-control-since-step-2-of-the-work-plan)
-  describes the step control since step 2 of that plan,
+  [`work_plan01/`](work_plan01/README.md). [Section 12](#12-step-control-since-step-5-of-the-work-plan)
+  describes the step control since step 5 of that plan,
   [section 13](#13-input-series-since-step-3-of-the-work-plan) the input series since
   step 3. Section 9 marks the observations that are closed.
 * **Not updated.** The SVG that came with the original
@@ -624,7 +624,7 @@ substantially corrected compared with `e7fb064`.
     says the step is limited by "forcing-data record boundaries" (it is not;
     only by `PMAX`, see 4.5), and that the error reduction "retries"
     (observation 3).
-16. *(Message only: since commit 1.6 it is fatal error 1078 in the PRI file.)* **The snowmelt slug limit depends on the step.** Every step with
+16. *(Not solved: since commit 1.6 it is fatal error 1078 in the PRI file.)* **The snowmelt slug limit depends on the step.** Every step with
     melt (or rain on snow) adds one slug per element. Each slug stays until
     `TIMEUZ ≥ TMELT`, a travel time of about `(0.7448·d + 1.429)·d` hours for
     snow depth `d` in m (`SMmod.f90:483`). More than 400 slugs in transit stops
@@ -681,44 +681,66 @@ There are no examples for observations 1–9, which come from the original
 document, or for the new observations 14 (missing FR20 range checks), 15
 (header text) and 17 (no `OCSIM` iteration).
 
-## 12. Step control since step 2 of the work plan
+## 12. Step control since step 5 of the work plan
 
-Step, simulation clock and run window are in `src/util/mod_time_control.f90`
-(commits 2.1 to 2.6). All other modules can read them, but only the routines of
-that module change them.
+Step, simulation clock and run window are in `src/util/mod_time_control.f90`. All other
+modules can read them, but only the routines of that module change them. The design is in
+[`factor_of_two_refactor.md`](factor_of_two_refactor.md). The state between steps 2 and 5 of the
+work plan is described in this section at commit `e440c9e`.
 
 | Variables | Content |
 |:----------|:--------|
 | `TIH`, `TTH` | Start and end of the run, absolute hours |
 | `TMAX`, `PALFA`, `PMAX`, `BSOFT` | Settings (FR20) |
-| `UZNEXT`, `OCNEXT`, `DTUZ`, `NSTEP` | Current step in h, h and s, and its number |
+| `UZNEXT`, `OCNEXT`, `DTUZ`, `step_end`, `NSTEP` | Current step in h, h and s, its end and its number |
 | `UZNOW`, `OCNOW`, `TIMEUZ` | Clock, hours since `TIH` |
 
-Calls in one step:
+**Lengths.** The run is divided into blocks that end at the multiples of `TMAX` and at the end of
+the run. A step has the length of its block divided by 2^k, and starts at a multiple of its own
+length. Every multiple of `TMAX` is therefore the end of a step (5.2).
 
-| Call | From | Effect |
-|:-----|:-----|:-------|
-| `time_start_step` | `rest:TMSTEP` | Stages 1 to 4 of the overview above: growth, soft start, snow cap, requested cut |
-| `time_limit_rain_current`, `time_limit_rain_record` | `rest:TMSTEP` | Stage 5: at most `PMAX` of rain |
-| `time_commit_step` | `rest:TMSTEP` | Stage 6 (error 1025); then the step is fixed and `NSTEP` counts it |
-| `time_advance_et`, `time_advance`, `time_finish_oc` | `ETSIM`, `SIMULATION` | Move `TIMEUZ`, `UZNOW` and `OCNOW` |
-| `time_request_reduction` | `OCmod2:OCFIX` | Asks for a cut of the next step |
+**Choice of a step** (`rest:TMSTEP`):
+
+| Stage | Routine | Rule |
+|:------|:--------|:-----|
+| 1 | `time_start_step` | The length of the last step, or twice as long (see below) |
+| 2 | `time_start_step` | Not longer than the soft start (first 102 steps) and 0.5 h while snow can melt |
+| 3 | `time_shorten_step` | Halved until no station has more than `PMAX` of rain in the step |
+| 4 | `time_commit_step` | Below 5·10⁻⁵ h: fatal error 1025. Otherwise the step is fixed and `NSTEP` counts it |
+
+**Doubling** (5.7) needs all of these:
+
+* the longer step starts at a multiple of its length;
+* none of the last n steps was repeated, with n = ⌈ln 2 / ln(1 + `PALFA`)⌉;
+* the values computed in the last step are low, or the last n steps had the same length. The
+  second case is needed for values that do not shrink with the step.
+
+**Repeating** (5.5, 5.6). A component reports with `time_report_failure` that a step has no valid
+solution. `SIMULATION` then restores the state at the start of the step (`mod_hotstart`, 5.3) and
+computes it again with half the length. Messages of the failed attempt are thrown away. If half the
+length is below 0.0003 h, the run stops with error 1073.
+
+| Computed value | Low | Failed |
+|:---------------|:----|:-------|
+| Depth created by a correction of the flow (`OCFIX`: 1024, 1030) | ≤ 10⁻⁶ m | > 10⁻⁵ m |
+| Correction of the flow (`OCFIX`: 1060) | – | Not converged |
+| Global iterations of the subsurface (`VSSIM`: 1039) | ≤ 7 | Not converged after 10 |
+| Flow in a channel | ≤ 0.5 `QMAX` | > `QMAX` (1029) |
+| Change of the level in a channel | ≤ 0.05 m | – |
 
 What is different from sections 1 to 11:
 
-* **Requests for a cut** come from `OCFIX` itself, not from `RAISE_ERROR`. The largest
-  one counts, and no message cancels it. Errors 1024, 1030 and 1060 all request ÷100.
-* **A cut never lengthens the step.** The floor of 0.0003 h only applies to longer steps.
-* **FR20 and the run window are checked at input.** `TMAX` ≤ 0 or > 2 h, `PMAX` ≤ 0,
-  `PALFA` < 0 and an end that is not after the start are fatal (1070). `PALFA` = 0 or ≥ 1
-  gives a warning (1072).
+* **A failed step is repeated** and not accepted (observation 3), and the convergence of the
+  subsurface counts (observation 8).
+* **No cut of the following step.** The ÷10 and ÷100 after errors 1024, 1030 and 1060 are gone.
+* **The step is aligned** to the multiples of `TMAX`. Output times that are such multiples are
+  reached exactly (5.1). The records of the input series are not aligned.
+* **`PALFA`** no longer gives the growth of each step, but the number of steps to wait (n).
+* **FR20 and the run window are checked at input** (1070, 1072), since 2.4.
 * **Calls outside the sequence** stop the run with error 1071.
-* **The time in messages** is passed by the caller. Errors before the first step have
-  no time in their header, if they come from a status check (`errstat_*`).
 
-Unchanged: a failed step is not repeated (observation 3), the snow cap
-(observation 6) and no reaction to VSS convergence (observation 8). The rules are
-covered by the unit tests `time_control.*`.
+Unchanged: the soft start, the snow cap (observation 6), and one linearised solution per step in
+`OCSIM` (observation 17). The rules are covered by the unit tests `time_control.*`.
 
 ## 13. Input series since step 3 of the work plan
 
@@ -745,15 +767,15 @@ replaces the reads in `METIN` and `TMSTEP`, and `FINPUT` and `HINPUT`.
 the end of a step. The design is in [`changes_hotstart.md`](changes_hotstart.md).
 
 * **Exact.** The file contains the whole state of the components, including `NSTEP`, the soft
-  start and a pending cut (observation 11). A restarted run takes the same steps as the
+  start, the position of the step in its block and the values that decide on the next step (observation 11). A restarted run takes the same steps as the
   continuous run, with the same results. `examples/check_hotstart.py` checks this.
 * **Dump times.** The end of the first step that reaches a multiple of `BHOTST`, and the end
-  of the run. There is no dump after the first step any more.
+  of the run. If `BHOTST` is a multiple of `TMAX`, these times are reached exactly. There is no dump after the first step any more.
 * **Output.** The files of a restarted run are new. Totals, output times and the sums of an
   unfinished output interval continue (commit 4.4). The first record of the visualisation holds
   the state at the restart, at its real time; the flows in it are 0, as in every first record.
 * **Old files** contain only water and snow. They can still be read, with warning 1081; the
-  soft start and a pending cut are then lost, as before, and the totals start at zero. The output
+  soft start is then lost, as before, and the totals start at zero. The output
   times are those of the continuous run.
 * **Modes.** Mode 0 continues a run as described above. In modes 1 and 2 (end of the `:FR26` line) the
   water and the snow of a dump are the initial state of a new run, which starts at `:FR4` or at a given

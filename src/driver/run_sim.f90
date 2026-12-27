@@ -12,7 +12,7 @@
 !>
 !> | Stage | Main calls/state updates |
 !> |:------|:-------------------------|
-!> | Timestep selection | [[rest:tmstep]], increment `NSTEP`, copy `UZNEXT` to `OCNEXT`. |
+!> | Timestep selection | [[rest:tmstep]]. A step without a valid solution is undone and computed again with half the length. |
 !> | Land hydrology | [[etmod:etsim]], then [[vsmod:vssim]]. |
 !> | Time advance | [[mod_time_control:time_advance]]; channel rainfall, evaporation, and well-transfer terms are updated for links. |
 !> | Surface routing | [[ocmod:ocsim]], then [[mod_time_control:time_finish_oc]]. |

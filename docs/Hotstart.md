@@ -32,8 +32,8 @@ and the settings in the `frd` file:
 
 ## Writing dumps
 
-A dump is written at the end of the first step that reaches a multiple of the interval, and at the end of the run. The time
-of a dump is therefore a little later than the multiple. Writing does not change the results.
+A dump is written at the end of the first step that reaches a multiple of the interval, and at the end of the run. If the interval is a
+multiple of `TMAX` (FR20), the dumps are exactly at these times. Otherwise they are up to one step later. Writing does not change the results.
 
 Example: `examples/dunsop-hot1`.
 
@@ -114,7 +114,7 @@ continuous run, but not exact (warning 1081): the totals start at zero, and sedi
 
 Version 2 does not hold the position of the step between two multiples of `TMAX`. In mode 0 the first step ends at the next multiple or before
 it. Version 3 does not hold the number of steps since the last failed step, so the step can grow earlier.
-Version 4 does not hold the computed values of the last step, so the step can grow later. Warning 1081 names the missing items. Modes 1 and 2 are not affected.
+Version 4 does not hold the computed values of the last step, so the step can grow later. Mode 0 is then not exact, and warning 1081 names the missing items. Modes 1 and 2 are not affected.
 
 ## Tests
 

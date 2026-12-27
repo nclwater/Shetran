@@ -20,16 +20,15 @@ crashed after about 828 h. It now completes.
 ## Tested
 
 - OC error feedback (`docs/time_control/overview_current.md`, sections 4.4
-  and 5). The baseline has 89 × warning 1024 (no 1030/1060), and 772 of
-  12 959 steps are below 0.02 h. Each warning cuts the next step ÷100.
+  and 5). Before commit 5.5 of `docs/time_control/work_plan01/` it had 89 × warning 1024, and
+  772 of 12 959 steps were below 0.02 h, because each warning cut the next step ÷100. Now the failed steps are
+  repeated: 97 repeats in 10 368 steps, without a warning.
 - Robustness of a large 100 m grid with a dense channel network over a full
   year.
 
 ## Notes
 
-- The current implementation of the feedback: `RAISE_ERROR` sets the flags
-  (`src/util/mod_error.f90:583-588`), and `TMSTEP` applies the cut
-  (`src/driver/rest.f90:1130-1133`). The errors are raised in `OCFIX`
-  (`src/overland_channel/OCmod2.f90:1864`, `:1884`, `:1896`).
+- `OCFIX` (`src/overland_channel/OCmod2.f90`) reports the failed step to `src/util/mod_time_control.f90`, and
+  `src/driver/run_sim.f90` repeats it.
 - `rundata_38014.txt` entry 15 points to `input_38014_smd.txt`, which is
   empty. SM is off, so the file is not read.

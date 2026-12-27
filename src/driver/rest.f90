@@ -575,8 +575,8 @@ CONTAINS
 !> the next model step is taken.
 !>
 !> The first estimate ([[mod_time_control:time_start_step]]) is limited by the
-!> growth from the last step, the soft start, 0.5 h if snow is present and any met
-!> station has `TA>0`, and a cut requested by [[ocmod2:OCFIX]].
+!> length of the last step, which it can at most double, the soft start, and 0.5 h if
+!> snow is present and any met station has `TA>0`. The length is `TMAX`/2^k.
 !>
 !> The met files are series of [[mod_time_series]]. The first call opens them
 !> ([[open_met_series]]). In files with dates (`BMETDATES`), the time stamps give

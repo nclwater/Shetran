@@ -1647,7 +1647,8 @@ CONTAINS
    !> The routine can make up to `NPASS=100` passes through all elements and
    !> faces. Warnings are issued when a created-depth adjustment exceeds
    !> `HERROR`, or when the criteria are still not satisfied after the final
-   !> pass.
+   !> pass. In both cases the step is computed again with half the length
+   !> ([[mod_time_control:time_report_failure]]).
    !>
    !> The corrected quantities are the module arrays `HRFZZ` and `QSAZZ`,
    !> which the routine reads and updates in place. Nothing is staged into or

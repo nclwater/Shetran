@@ -9,14 +9,32 @@ They are read and used. The explanations of `QMAX`, `TMAX` and `BSOFT` are shift
 
 | Name | Meaning | Allowed | Usual |
 |:-----|:--------|:--------|:------|
-| `PMAX` | Largest depth of rain in one step (mm) | > 0 | 1.0 |
-| `PALFA` | Largest relative growth from one step to the next | ≥ 0; 0 and ≥ 1 give a warning | 0.15 |
-| `QMAX` | Largest channel discharge (m³/s); the run stops above it. 0 switches the check off | – | – |
+| `PMAX` | Largest depth of rain in one step (mm), at any station. The step is halved until it holds | > 0 | 1.0 |
+| `PALFA` | How fast the step can grow, see below | ≥ 0; 0 and ≥ 1 give a warning | 0.15 |
+| `QMAX` | Largest channel discharge (m³/s). Above it the step is computed again with half the length. 0 switches the check off | – | – |
 | `TMAX` | Longest step (h) | > 0 and ≤ 2 | – |
 | `BSOFT` | Soft start: short steps at the start of the run. Not used in a hotstart | T or F | – |
 
 Values outside the allowed range stop the run (error 1070). `TMAX` above 2 h was reduced to 2 h before.
 The end of the simulation (FR6) must be after its start (FR4).
+
+### Length of the steps
+
+* A step has the length `TMAX`, `TMAX`/2, `TMAX`/4 and so on. Every multiple of `TMAX` is the end of a step.
+* **Output and hotstart intervals** that are multiples of `TMAX` are reached exactly. With other intervals, a balance row or a
+  dump comes at the end of the first step after the time, and the regular output is averaged over parts of steps (note in the PRI file).
+* The step doubles if the last *n* steps were valid, and if the computed values are low or the last *n* steps had the same length.
+  *n* = ln 2 / ln(1 + `PALFA`), rounded up:
+
+| `PALFA` | 0.05 | 0.10 | 0.15 | 0.25 | ≥ 1 |
+|:--------|---:|---:|---:|---:|---:|
+| *n* | 15 | 8 | 5 | 4 | 1 |
+
+* With `PALFA` = 0 the step never grows again.
+* A step without a valid solution is computed again with half the length. This happens if a correction of the overland or channel flow
+  creates more than 10⁻⁵ m of water or does not converge (1024, 1030, 1060), if the subsurface does not converge (1039), or if the
+  flow in a channel is above `QMAX` (1029). Below 0.0003 h the run stops with error 1073, which names the reason.
+* The PRI file gives the number of repeats at its end. It contains no messages from a step that was computed again.
 
 ## Input that now stops the run
 
@@ -65,7 +83,7 @@ Files without dates have no gaps: the records follow each other.
 ## Hotstart (FR26, rundata entry 28)
 
 * `BHOTST` is the interval between dumps. They are written at the end of the first step that reaches a
-  multiple of it, and at the end of the run. With 0, there is only the dump at the end. There is no
+  multiple of it (exactly there, if it is a multiple of `TMAX`), and at the end of the run. With 0, there is only the dump at the end. There is no
   dump after the first step.
 * `BHOTTI` selects the first dump at or after this time.
 * A restarted run continues exactly like the run that wrote the dump. Files in the old format can

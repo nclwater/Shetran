@@ -10,7 +10,7 @@ included. This is the longest simulated period in the set.
 | Item | Value |
 |:-----|:------|
 | Domain | 30 × 30 grid, 500 m; 254 grid elements, 43 channel links |
-| Period | 2010-01-01 to 2017-10-01 (67 920 h, ≈ 161 000 steps) |
+| Period | 2010-01-01 to 2017-10-01 (67 920 h, ≈ 172 000 steps) |
 | Forcing | 4 rain gauges, hourly; daily measured PE, 1 station; 7 vegetation types |
 | Components | Water flow only (SM, BK, SY, CM off) |
 | Boundary / initial conditions | Defaults; well abstraction (WLD, entry 31): 1 well element (247), daily abstraction series, water removed from the model |
@@ -33,7 +33,7 @@ included. This is the longest simulated period in the set.
   from the `ZQ>threshold` headers once a day, at the operation hour (12). The
   tables as read are echoed to `output_readZQTable.txt`, which is compared.
 - Well abstraction (WLD) over several years.
-- Long-run stability (multi-year, about 161 000 steps).
+- Long-run stability (multi-year, about 172 000 steps).
 
 ## Using the module in other models
 

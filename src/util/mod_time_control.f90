@@ -83,7 +83,7 @@ MODULE mod_time_control
    ! Settings (FR20)
    ! --------------------------------------------------------------------
    REAL(KIND=R8P), PUBLIC, PROTECTED :: TMAX = 0.0_R8P !! Longest step [h].
-   REAL(KIND=R8P), PUBLIC, PROTECTED :: PALFA = 0.0_R8P !! Largest relative growth from one step to the next [-].
+   REAL(KIND=R8P), PUBLIC, PROTECTED :: PALFA = 0.0_R8P !! Average relative growth per step while the step waits to double [-].
    REAL(KIND=R8P), PUBLIC, PROTECTED :: PMAX = 0.0_R8P !! Largest depth of rain in one step [mm].
    LOGICAL, PUBLIC, PROTECTED :: BSOFT = .FALSE. !! Soft start: short steps at the start of the run.
 
@@ -187,9 +187,9 @@ CONTAINS
    !> |:----------|:---------|:-------|
    !> | `TMAX` <= 0 or > 2 h | Fatal 1070 | No valid step, or longer than the components allow |
    !> | `PMAX` <= 0 | Fatal 1070 | The first rain gives a step of 0 |
-   !> | `PALFA` < 0 | Fatal 1070 | Every step is shorter than the last one |
-   !> | `PALFA` = 0 | Warning 1072 | The step never grows again after a cut or the soft start |
-   !> | `PALFA` >= 1 | Warning 1072 | The step can double each time, so its growth is not limited in practice |
+   !> | `PALFA` < 0 | Fatal 1070 | No number of steps to wait before the step doubles |
+   !> | `PALFA` = 0 | Warning 1072 | The step never grows again after it was halved, or after the soft start |
+   !> | `PALFA` >= 1 | Warning 1072 | The step can double each time, so there is no waiting time |
    !>
    !> @history
    !> | Date | Author | Description |
