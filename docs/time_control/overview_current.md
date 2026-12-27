@@ -735,6 +735,8 @@ What is different from sections 1 to 11:
 * **No cut of the following step.** The ÷10 and ÷100 after errors 1024, 1030 and 1060 are gone.
 * **The step is aligned** to the multiples of `TMAX`. Output times that are such multiples are
   reached exactly (5.1). The records of the input series are not aligned.
+* **Dates** become simulation times only with `time_since_start`, rounded like the ends of the steps.
+  The difference of two absolute hour counts can be 10⁻¹¹ h off, which delayed output by one step.
 * **`PALFA`** no longer gives the growth of each step, but the number of steps to wait (n).
 * **FR20 and the run window are checked at input** (1070, 1072), since 2.4.
 * **Calls outside the sequence** stop the run with error 1071.

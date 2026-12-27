@@ -224,6 +224,8 @@ CONTAINS
       CALL assert_close_real(REAL(values(1)), 9.0, 1.0E-6, 'value: third record')
       CALL series%get_value(1.0_R8P, values)
       CALL assert_close_real(REAL(values(1)), 5.0, 1.0E-6, 'value: the earlier record counts at a boundary')
+      CALL series%get_value(1.0_R8P + 3.0E-11_R8P, values)
+      CALL assert_close_real(REAL(values(1)), 5.0, 1.0E-6, 'value: a rounding error does not matter at a boundary')
       CALL series%get_value(1.1_R8P, values)
       CALL assert_close_real(REAL(values(1)), 7.0, 1.0E-6, 'value: second record')
    END SUBROUTINE test_value

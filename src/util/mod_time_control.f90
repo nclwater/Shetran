@@ -43,6 +43,8 @@
 !>   already as short as allowed, the run stops with error 1073.
 !> * After [[time_commit_step]] the step cannot change. A later limit is a fatal
 !>   error (1071).
+!> * A date becomes a simulation time only with [[time_since_start]]. The difference of two absolute
+!>   hour counts has a rounding error of some 10⁻¹¹ h, but steps end exactly at whole hours.
 !>
 !> @note
 !> `OCNEXT` always equals `UZNEXT`. `TIMEUZ` and `OCNOW` equal `UZNOW` at the end
@@ -56,6 +58,7 @@
 !> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k in blocks; every multiple of `TMAX` is the end of a step. |
 !> | 2026-12-23 | SvB | - | Failed steps are repeated. Replaces the cut of the next step. |
 !> | 2026-12-23 | SvB | - | The step can double earlier if the computed values are low. |
+!> | 2026-12-27 | SvB | - | Added [[time_since_start]]. The end of the run could be slightly before the whole hour. |
 !> @endhistory
 MODULE mod_time_control
 
@@ -72,6 +75,7 @@ MODULE mod_time_control
    PUBLIC :: time_start_step, time_shorten_step
    PUBLIC :: time_step_is_valid, time_commit_step, time_restart_step, time_reject_step
    PUBLIC :: time_advance_et, time_advance, time_finish_oc, time_run_is_complete
+   PUBLIC :: time_since_start
 
    ! --------------------------------------------------------------------
    ! Run window
@@ -117,7 +121,7 @@ MODULE mod_time_control
    REAL(KIND=R8P), PARAMETER :: SOFT_START_GROWTH = 1.03_R8P !! Growth of the soft start limit per step.
    REAL(KIND=R8P), PARAMETER :: ROUNDING = 1.0E-9_R8P !! Relative tolerance of a limit.
    REAL(KIND=R8P), PARAMETER :: SAME_LENGTH = 1.0E-3_R8P !! Relative difference of steps in blocks of nearly the same length.
-   REAL(KIND=R8P), PARAMETER :: BLOCK_PARTS = 1.0E9_R8P !! Block ends are rounded to 1/`BLOCK_PARTS` h.
+   REAL(KIND=R8P), PARAMETER :: BLOCK_PARTS = 1.0E9_R8P !! Block ends and times of dates are rounded to 1/`BLOCK_PARTS` h.
 
    ! --------------------------------------------------------------------
    ! Values that the components report for a step, see [[time_report_value]]
@@ -135,6 +139,7 @@ MODULE mod_time_control
    ! --------------------------------------------------------------------
    ! Private state
    ! --------------------------------------------------------------------
+   REAL(KIND=R8P) :: run_length = 0.0_R8P !! End of the run [h since `TIH`].
    LOGICAL :: is_selecting_step = .FALSE. !! Between `time_start_step` and `time_commit_step`.
 
    INTEGER(KIND=I_P), PARAMETER :: LEVEL_FINEST = 20 !! Shorter steps than `STEP_SMALLEST` for every valid `TMAX`.
@@ -176,8 +181,26 @@ CONTAINS
 
       TIH = hour_start
       TTH = hour_end
+      run_length = time_since_start(TTH)
 
    END SUBROUTINE time_set_window
+
+   !> summary: Simulation time of an absolute hour count, for example of a date.
+   !>
+   !> It is rounded like the ends of the blocks. Otherwise a step that ends at that date could be
+   !> 10⁻¹¹ h before it, and whatever waits for the date would come one step late.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-27 | SvB | Initial version. |
+   !> @endhistory
+   PURE REAL(KIND=R8P) FUNCTION time_since_start(hour) RESULT(time)
+      REAL(KIND=R8P), INTENT(IN) :: hour !! Absolute hour count [h].
+
+      time = ANINT((hour - TIH)*BLOCK_PARTS)/BLOCK_PARTS
+
+   END FUNCTION time_since_start
 
    !> summary: Sets the step settings (FR20) and the first step.
    !>
@@ -607,7 +630,7 @@ CONTAINS
    !> @endhistory
    PURE LOGICAL FUNCTION time_run_is_complete() RESULT(is_complete)
 
-      is_complete = UZNOW >= TTH - TIH
+      is_complete = UZNOW >= run_length
 
    END FUNCTION time_run_is_complete
 
@@ -653,7 +676,7 @@ CONTAINS
          time_end = ANINT(n*TMAX*BLOCK_PARTS)/BLOCK_PARTS
          IF (time_end - time >= STEP_SHORTEST_REPEAT) EXIT
       END DO
-      IF (time_end > TTH - TIH - STEP_SHORTEST_REPEAT) time_end = TTH - TIH
+      IF (time_end > run_length - STEP_SHORTEST_REPEAT) time_end = run_length
 
    END FUNCTION end_of_block
 

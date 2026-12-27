@@ -3,10 +3,13 @@
 Tests the end of input series, see commit 1.1 in
 `docs/time_control/work_plan01/1.01_series_end.md`.
 
-The last step of a run ends after the end of the run. A series that covers the
-run exactly must be accepted all the same. The run is
-1464.000000000029 h long, because times are computed from dates, so the test
-also needs the tolerance `TIME_TOLERANCE` (0.01 h).
+A series that covers the run exactly must be accepted. The difference of the two
+dates is 1464.000000000029 h, because the hour count passes 2^18 on 1979-11-27.
+So the test needs the tolerance `TIME_TOLERANCE` (0.01 h) of the series.
+
+It also tests the rounding of dates (`time_since_start` in `mod_time_control`).
+Without it, 0:00 of a day is slightly after the end of the step at this hour,
+and from 1979-11-27 on the daily balance has the storages of the day before.
 
 Base model: `Cobres1D`.
 
@@ -21,8 +24,8 @@ Base model: `Cobres1D`.
 
 ## Expected signature
 
-* The run ends normally. The water balance is that of `Cobres1D` up to the last
-  full hour.
+* The run ends normally. The water balance is that of `Cobres1D` in all rows
+  (`check_changes_findings.py -f met-end-exact`).
 * Before the commit, the run stopped with error 1046 (end of the `BHB` file) in the
   last step.
 

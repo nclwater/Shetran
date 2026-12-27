@@ -32,6 +32,8 @@ PROGRAM test_time_control
       CALL test_shorten()
    CASE ('blocks')
       CALL test_blocks()
+   CASE ('dates')
+      CALL test_dates()
    CASE ('restart')
       CALL test_restart()
    CASE ('repeats')
@@ -300,6 +302,28 @@ CONTAINS
       CALL assert_same(UZNOW, 4.0002_R8P, 'slightly longer last block')
       CALL assert_true(time_run_is_complete(), 'run complete')
    END SUBROUTINE test_blocks
+
+   !> Dates give whole hours, although the difference of two hour counts is not exact.
+   SUBROUTINE test_dates()
+      REAL(KIND=R8P), PARAMETER :: OFFSET = 0.0000028_R8P !! Part of the hour count in `hour_from_date` (h).
+      REAL(KIND=R8P), PARAMETER :: START_1964 = 130056.0_R8P + OFFSET !! 1964-11-01 (h).
+      REAL(KIND=R8P), PARAMETER :: START_1979 = 260784.0_R8P + OFFSET !! 1979-10-01 (h).
+
+      ! the end of the run would be before the whole hour, and its last output would be missing
+      CALL time_set_window(START_1964, 131520.0_R8P + OFFSET)
+      CALL assert_true(TTH - TIH < 1464.0_R8P, 'the difference is below the whole hour')
+      CALL time_configure(1.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      DO WHILE (.NOT. time_run_is_complete())
+         CALL do_step()
+      END DO
+      CALL assert_same(UZNOW, 1464.0_R8P, 'end of the run at the whole hour')
+
+      ! the date would be after the end of the step at this hour
+      CALL time_set_window(START_1979, 262248.0_R8P + OFFSET)
+      CALL assert_true(262152.0_R8P + OFFSET - TIH > 1368.0_R8P, 'the difference is above the whole hour')
+      CALL assert_same(time_since_start(262152.0_R8P + OFFSET), 1368.0_R8P, 'time of a date')
+      CALL assert_same(time_since_start(TIH + 5.0_R8P/60.0_R8P), 0.083333333_R8P, 'time of a date with minutes')
+   END SUBROUTINE test_dates
 
    !> A half step that is undone before each step changes neither the clock nor the later steps.
    SUBROUTINE test_undo()

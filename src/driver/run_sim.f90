@@ -16,7 +16,7 @@
 !> | Land hydrology | [[etmod:etsim]], then [[vsmod:vssim]]. |
 !> | Time advance | [[mod_time_control:time_advance]]; channel rainfall, evaporation, and well-transfer terms are updated for links. |
 !> | Surface routing | [[ocmod:ocsim]], then [[mod_time_control:time_finish_oc]]. |
-!> | Optional sediment | [[symod:symain]] when `BEXSY` and `UZNOW >= TSH-TIH`. |
+!> | Optional sediment | [[symod:symain]] when `BEXSY`, from the start time `TSH`. |
 !> | Optional contaminants | [[frmod:incm]] on the first active contaminant step, then [[cmmod:cmsim]] on later active steps. |
 !> | Output and balances | [[rest:balwat]], [[frmod:frmb]], optional [[symod:balsed]], result/time-counter output, visualisation, and [[frmod:froutput]]. |
 !> | Hotstart | State dump at the end of the step. |
@@ -53,7 +53,7 @@ MODULE run_sim
    USE SGLOBAL
    USE mod_time_control, ONLY: UZNEXT, DTUZ, NSTEP, UZNOW, TIH, TTH, first_time, time_advance, time_finish_oc, &
                                time_run_is_complete, time_restart_step, time_reject_step, &
-                               time_step_has_failed
+                               time_step_has_failed, time_since_start
 
    USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileopen, errstat_rewind, errstat_write, RAISE_ERROR, &
@@ -172,6 +172,7 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | The first step of sediment and contaminants is in [[symod:sy_step]] and [[frmod:start_contaminants]], for the hotstart. |
 !> | 2026-12-23 | SvB | - | Moved the water flow to [[compute_step]]. A step can be undone. |
 !> | 2026-12-23 | SvB | - | Failed steps are repeated with half the length, also if the subsurface does not converge. |
+!> | 2026-12-27 | SvB | - | The start times of sediment and contaminants are rounded like the ends of the steps. |
 !> @endhistory
 !>
    SUBROUTINE SIMULATION
@@ -272,8 +273,8 @@ CONTAINS
          !-----------------------------------
          !         SY/CM COMPONENTS
          !-----------------------------------
-         BSY = BEXSY .AND. UZNOW .GE. (TSH - TIH)
-         BCM = BEXCM .AND. UZNOW .GE. (TCH - TIH)
+         BSY = BEXSY .AND. UZNOW >= time_since_start(TSH)
+         BCM = BEXCM .AND. UZNOW >= time_since_start(TCH)
          ! Call sort routine, if required
          !970616      IF ( BSY .OR. BCM ) CALL FRSORT
          CALL FRSORT

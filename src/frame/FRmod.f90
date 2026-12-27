@@ -45,7 +45,7 @@ MODULE FRmod
    USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: ERROR_UNIT, IOSTAT_END
    USE SGLOBAL
    USE mod_time_control, ONLY: DTUZ, UZNOW, TIH, TTH, TMAX, PALFA, PMAX, &
-                   time_set_window, time_configure
+                   time_set_window, time_configure, time_since_start
    USE CONT_CC, ONLY: CCAPE, CCAPR, CCAPB, GNN, alphbd, alphbs, alpha, fads
    USE AL_G, ONLY: NX, NY, ICMREF, ICMXY, NGDBGN
    USE AL_C, ONLY: ARXL, BEXBK, BFB, BHB, BUG, CWIDTH, CLENTH, CMD, CMP, CMT, CMB, clai, &
@@ -1425,6 +1425,7 @@ CONTAINS
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-12-23 | SvB | - | Separated from [[frmb]]. |
+   !> | 2026-12-27 | SvB | - | The time is exact. It could be slightly after the end of a step at 0:00; the daily row then had the storages of the day before. |
    !> @endhistory
    SUBROUTINE get_next_balance_date(year, month, day, time)
       INTEGER, INTENT(INOUT) :: year
@@ -1451,7 +1452,7 @@ CONTAINS
          IF (month == 1) year = year + 1
       END IF
 
-      time = HOUR_FROM_DATE(year, month, day, 0, 0) - TIH
+      time = time_since_start(HOUR_FROM_DATE(year, month, day, 0, 0))
 
    END SUBROUTINE get_next_balance_date
 

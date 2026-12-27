@@ -47,6 +47,7 @@
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version. The reader for old files is from [[frmod:FRINIT]], the time of the dumps from [[run_sim:SIMULATION]]. |
+!> | 2026-12-27 | SvB | - | The times of dates are rounded like the ends of the steps. |
 !> @endhistory
 MODULE mod_hotstart
 
@@ -55,7 +56,7 @@ MODULE mod_hotstart
                         errstat_fileopen, errstat_read
    USE mod_state_store, ONLY: state_store, dump_info, STORE_VERSION, STORE_VERSION_OLD
    USE mod_time_control, ONLY: UZNOW, UZNEXT, NSTEP, TIH, TTH, TMAX, PALFA, PMAX, first_time, time_restore, &
-                               time_start_at, time_run_is_complete, clock_state
+                               time_start_at, time_run_is_complete, time_since_start, clock_state
    USE UTILSMOD, ONLY: DATE_FROM_HOUR, TIME_TOLERANCE
    USE SGLOBAL, ONLY: total_no_elements, total_no_links, top_cell_no
    USE AL_G, ONLY: NGDBGN, NX, NY
@@ -225,7 +226,7 @@ CONTAINS
                ', is not within the simulation (FR4 to FR6).'
             CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)
          END IF
-         CALL time_start_at(MAX(hotstart_date - TIH, 0.0_R8P))
+         CALL time_start_at(MAX(time_since_start(hotstart_date), 0.0_R8P))
          CALL start_output_schedule()
       END IF
 
@@ -599,7 +600,7 @@ CONTAINS
       IF (dumps(i_dump)%version > STORE_VERSION) CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, &
          'The hotstart file was written by a later version of SHETRAN.', UZNOW)
 
-      IF (hotstart_mode == MODE_CONTINUE .AND. dumps(i_dump)%time >= TTH - TIH) THEN
+      IF (hotstart_mode == MODE_CONTINUE .AND. dumps(i_dump)%time >= time_since_start(TTH)) THEN
          WRITE (message, '(2(A,F0.2),A)') 'The time of the hotstart dump, ', dumps(i_dump)%time, &
             ' h, is not before the end of the run (FR6), ', TTH - TIH, ' h.'
          CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, TRIM(message), UZNOW)

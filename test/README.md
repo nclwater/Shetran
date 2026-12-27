@@ -149,6 +149,7 @@ are compared exactly.
 | `melt` | 0.5 h while snow can melt |
 | `shorten` | Shorter step for the rain; the waiting time goes on while the rain keeps the step short |
 | `blocks` | Exact ends of the blocks, also for `TMAX` = 0.29 h; shorter last block; no block for a tiny rest |
+| `dates` | The end of the run and the time of a date are whole hours, although the difference of the hour counts is slightly smaller or larger |
 | `repeats` | A failed step goes back to its start with half the length; the next steps wait before they double; the largest reported value counts |
 | `doubling` | Low computed values allow the step to double without the waiting time, up to the limit of each value, but not shortly after a repeat and not with `PALFA` = 0 |
 | `no_solution` | A step that fails at its shortest length stops with error 1073 |
@@ -175,7 +176,7 @@ the given error.
 
 | Case | Asserts |
 |:-----|:--------|
-| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; blank lines at the end; gaps and early stamps for rain, PE and temperature; a start inside a record or in a gap; regular but rounded stamps (daily, 1, 5 and 20 minutes) without a warning and with the exact depth; a layout with a reader of its own; boundary series: average flux and interpolated head, also over several records, in the overshoot of the last step, with a record before the start of the run and after a restart |
+| `all` | Sum within one record, over several and up to a boundary; the same interval asked twice, the second time shorter; growth of the buffer; value at a time, also at a boundary with a rounding error; move to a time inside a record; overshoot of the last step and a rounded end of the run; a record over several lines, blank lines, text after the last value; a missing value that is not needed; dated files, also with long lines or without a final line break; blank lines at the end; gaps and early stamps for rain, PE and temperature; a start inside a record or in a gap; regular but rounded stamps (daily, 1, 5 and 20 minutes) without a warning and with the exact depth; a layout with a reader of its own; boundary series: average flux and interpolated head, also over several records, in the overshoot of the last step, with a record before the start of the run and after a restart |
 | `too_short` | The file ends before the run: 1075 |
 | `missing_value` | The run needs a record with a missing value: 1075 |
 | `flux_too_short`, `head_too_short` | A boundary series ends before the run: 1045 (the code is an argument) |

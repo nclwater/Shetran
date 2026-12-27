@@ -77,6 +77,7 @@ MODULE mod_time_series
    INTEGER(KIND=I_P), PARAMETER :: SERIES_HEAD = 5 !! Boundary series: linear between the times.
 
    REAL(KIND=R8P), PARAMETER :: MISSING_VALUE = -HUGE(1.0_R8P) !! Marks a value that the file does not give.
+   REAL(KIND=R8P), PARAMETER :: ROUNDING = 1.0E-9_R8P !! A time this short after a boundary of two records is at the boundary [h].
    INTEGER(KIND=I_P), PARAMETER :: CAPACITY_START = 8 !! Records the buffer can hold at first.
    INTEGER(KIND=I_P), PARAMETER :: LENGTH_STAMP = 20 !! Length of `1980-01-01T00:00:00` and the character behind it.
 
@@ -348,12 +349,14 @@ CONTAINS
 
    !> summary: Gives the values at a time.
    !>
-   !> At the boundary of two records, the earlier one counts.
+   !> At the boundary of two records, the earlier one counts. The end of a dated record has a
+   !> rounding error, so the comparison has a tolerance.
    !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-12-23 | SvB | Initial version. |
+   !> | 2026-12-27 | SvB | Tolerance at the boundary of two records. |
    !> @endhistory
    SUBROUTINE series_get_value(self, time, values)
       CLASS(time_series), INTENT(INOUT) :: self
@@ -362,12 +365,12 @@ CONTAINS
 
       INTEGER(KIND=I_P) :: i
 
-      DO WHILE (self%ends(self%last) < time)
+      DO WHILE (self%ends(self%last) < time - ROUNDING)
          CALL self%read_next()
       END DO
 
       i = self%first
-      DO WHILE (self%ends(i) < time)
+      DO WHILE (self%ends(i) < time - ROUNDING)
          i = i + 1
       END DO
 

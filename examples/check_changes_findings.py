@@ -294,6 +294,17 @@ def check_met_blank_line() -> tuple[str, str]:
     return (NOT_REPRODUCED if same else REPRODUCED), details
 
 
+def check_met_end_exact() -> tuple[str, str]:
+    rows = _mass_balance("change-met-end-exact")
+    ref = _mass_balance("Cobres1D")
+    differ = [r["Time(Hours)"] for r, r0 in zip(rows, ref) if r != r0]
+    details = (f"{len(rows)} mass-balance rows, {len(ref)} in Cobres1D; "
+               + (f"{len(differ)} rows differ, first at {differ[0]:.1f} h"
+                  if differ else "all rows equal"))
+    same = len(rows) == len(ref) and not differ
+    return (NOT_REPRODUCED if same else REPRODUCED), details
+
+
 def check_mn_two_additions() -> tuple[str, str]:
     model = "change-mn-two-additions"
     fn = _model_file(
@@ -370,6 +381,8 @@ CHECKS = {
                      ["change-met-date-gap", "change-met-date-gap-ref"]),
     "met-blank-line": (check_met_blank_line,
                        ["change-met-blank-line", "Cobres1D"]),
+    "met-end-exact": (check_met_end_exact,
+                      ["change-met-end-exact", "Cobres1D"]),
     "mn-two-additions": (check_mn_two_additions, ["change-mn-two-additions"]),
     "zq-derivative": (check_zq_derivative, ["change-zq-derivative"]),
     "zq-interpolation": (check_zq_interpolation, ["change-zq-interpolation"]),
