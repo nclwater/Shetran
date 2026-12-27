@@ -33,6 +33,7 @@ PROGRAM test_time_series
       CALL test_dated()
       CALL test_dated_long_line()
       CALL test_dated_no_final_newline()
+      CALL test_dated_single_record()
       CALL test_other_layout()
       CALL test_blank_lines_at_end()
       CALL test_gap_rain()
@@ -74,6 +75,10 @@ PROGRAM test_time_series
       CALL read_all(['1980-01-01T01:00:00 1.0', '1980-01-01T02:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
    CASE ('dated_blank_line')
       CALL read_all(['1980-01-01T00:00:00 1.0', '                       ', '1980-01-01T01:00:00 1.0'], 2.0_R8P, is_dated=.TRUE.)
+   CASE ('dated_long_name')
+      CALL read_long_name()
+   CASE ('flux_missing_value')
+      CALL read_flux_without_value()
    CASE ('flux_too_short')
       CALL read_boundary(SERIES_FLUX)
    CASE ('head_too_short')
@@ -126,6 +131,32 @@ CONTAINS
       CALL series%get_sum(0.0_R8P, run_length, total(1:n))
       PRINT '(A)', 'the case did not stop'
    END SUBROUTINE read_all
+
+   !> The longest messages with a long file name; for the cases that stop.
+   SUBROUTINE read_long_name()
+      TYPE(time_series) :: series
+      INTEGER :: fid
+
+      OPEN (NEWUNIT=fid, FILE=REPEAT('long_name_', 12)//'.txt', STATUS='REPLACE')
+      WRITE (fid, '(A)') '1980-01-01T01:00:00 1.0'
+      REWIND (fid)
+      CALL series%open(fid, 'potential evaporation', SERIES_RATE, 1, 1.0_R8P, run_start, run_start + 1.0_R8P, .TRUE.)
+      PRINT '(A)', 'the case did not stop'
+   END SUBROUTINE read_long_name
+
+   !> The first record of a flux boundary has no value.
+   SUBROUTINE read_flux_without_value()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: val(1)
+      INTEGER :: fid
+
+      OPEN (NEWUNIT=fid, STATUS='SCRATCH', FORM='FORMATTED')
+      WRITE (fid, '(A)') '1980,1,1,1,0,,'
+      REWIND (fid)
+      CALL series%open_boundary(fid, 'test boundary', SERIES_FLUX, 1, run_start, run_start + 1.0_R8P, 1045)
+      CALL series%get_mean(0.0_R8P, 0.5_R8P, val)
+      PRINT '(A)', 'the case did not stop'
+   END SUBROUTINE read_flux_without_value
 
    SUBROUTINE test_sum()
       TYPE(time_series) :: series
@@ -299,6 +330,27 @@ CONTAINS
       CALL assert_close_real(REAL(total(1)), 5.0, 1.0E-6, 'dated: no line break at the end of the file')
       CLOSE (fid, STATUS='DELETE')
    END SUBROUTINE test_dated_no_final_newline
+
+   !> The only record starts at the start of the run, so the end of the file is found with it.
+   SUBROUTINE test_dated_single_record()
+      TYPE(time_series) :: series
+      REAL(KIND=R8P) :: total(1)
+      INTEGER :: fid
+
+      CALL open_series(series, ['1980-01-01T00:00:00 3.0'], 1.0_R8P, SERIES_DEPTH, is_dated=.TRUE.)
+      CALL series%get_sum(0.0_R8P, 1.0_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 3.0, 1.0E-6, 'dated: only one record')
+
+      ! also without a line break at the end
+      OPEN (NEWUNIT=fid, FILE='time_series_single.txt', ACCESS='STREAM', FORM='UNFORMATTED', STATUS='REPLACE')
+      WRITE (fid) '1980-01-01T00:00:00 3.0'
+      CLOSE (fid)
+      OPEN (NEWUNIT=fid, FILE='time_series_single.txt', STATUS='OLD', ACTION='READ')
+      CALL series%open(fid, 'test', SERIES_DEPTH, 1, 1.0_R8P, run_start, run_start + 1.0_R8P, .TRUE.)
+      CALL series%get_sum(0.0_R8P, 1.0_R8P, total)
+      CALL assert_close_real(REAL(total(1)), 3.0, 1.0E-6, 'dated: only one record, no line break')
+      CLOSE (fid, STATUS='DELETE')
+   END SUBROUTINE test_dated_single_record
 
    !> A record with its own layout: rain first, then a state.
    SUBROUTINE test_other_layout()

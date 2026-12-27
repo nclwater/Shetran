@@ -368,7 +368,8 @@ CONTAINS
 !> `GET_HDF5_I` extractors consume each linked-list node and advance `first`,
 !> which is written back to metadata after the loop. Real and integer values are
 !> materialised in six-dimensional temporary arrays whose inactive extents are
-!> one.
+!> one. HDF5 declares these arrays with the sizes passed to it, and therefore
+!> needs all six extents, not only those of the dataset.
 !>
 !> The internal HDF5 dimension sequence is Fortran ordered; readers using the C
 !> view see the reverse sequence. Static items named exactly `surf_elv` and
@@ -381,6 +382,7 @@ CONTAINS
 !> | 2026-03-29 | SvB | Allocated temporary arrays from runtime dimensions to prevent invalid storage and memory corruption. |
 !> | 2026-04-08 | SB | Replaced legacy integer addresses with `C_PTR`. |
 !> | 2026-09-05 | SvB | - | Added STAT= and ERRMSG= reporting for all (de)allocations. |
+!> | 2026-12-27 | SvB | Passed the six buffer extents to HDF5, which read beyond the end of the shorter dataset extents. |
 !> @endhistory
    SUBROUTINE write_mn(mn, amount, firstwrites, tstep, isreal, szorder, ilow, jlow, klow)
       INTEGER, INTENT(IN) :: mn !! Registered visualisation-item index.
@@ -394,6 +396,7 @@ CONTAINS
       INTEGER                  :: hhdim(ndim) !! Metadata extents including inactive zero entries.
       TYPE(C_PTR)              :: first !! Current queued-node pointer; advanced by the extractor.
       INTEGER, DIMENSION(ndim) :: sz !! Extractor extents with inactive dimensions replaced by one.
+      INTEGER(HSIZE_T), DIMENSION(ndim) :: buffer_sz !! Extents of the value buffers, one for each of their dimensions.
       INTEGER(HSIZE_T)         :: t_sz(7) !! One-value time memory dimensions.
       REAL                     :: time !! Time in hours read from the current queued node.
       REAL, DIMENSION(:,:,:,:,:,:), ALLOCATABLE :: surf_elv !! Surface-elevation value buffer.
@@ -423,6 +426,7 @@ CONTAINS
       istimeseries    = G_L(mn,'istimeseries')
       hhdim = G_H5_I(mn, 'dimensions', jndim)
       sz    = MAX(1,hhdim)
+      buffer_sz = INT(sz, HSIZE_T)
 
       IF(firstwrites) THEN
          CALL H5SCOPY_F(dataspace(mn), filespace, error)
@@ -458,18 +462,18 @@ CONTAINS
                IF(.NOT.ALLOCATED(surf_elv)) ALLOCATE(surf_elv(sz(1),sz(2),sz(3),sz(4),sz(5),sz(6)))
                CALL GET_HDF5_R(typ, sz, szorder, first, ilow, jlow, klow, surf_elv)
                CALL H5DWRITE_F(dataset(mn), dtype(mn), surf_elv, &
-                  szz(mn)%a, error, mem_space_id=orig_dataspace(mn), file_space_id=filespace)
+                  buffer_sz, error, mem_space_id=orig_dataspace(mn), file_space_id=filespace)
             ELSE
                IF(.NOT.ALLOCATED(temp_r)) ALLOCATE(temp_r(sz(1),sz(2),sz(3),sz(4),sz(5),sz(6)))
                CALL GET_HDF5_R(typ, sz, szorder, first, ilow, jlow, klow, temp_r)
                CALL H5DWRITE_F(dataset(mn), dtype(mn), temp_r, &
-                  szz(mn)%a, error, mem_space_id=orig_dataspace(mn), file_space_id=filespace)
+                  buffer_sz, error, mem_space_id=orig_dataspace(mn), file_space_id=filespace)
             ENDIF
          ELSE
             IF(.NOT.ALLOCATED(temp_i)) ALLOCATE(temp_i(sz(1),sz(2),sz(3),sz(4),sz(5),sz(6)))
             CALL GET_HDF5_I(typ, sz, szorder, first, ilow, jlow, klow, temp_i)
             CALL H5DWRITE_F(dataset(mn), dtype(mn), temp_i, &
-               szz(mn)%a, error, mem_space_id=orig_dataspace(mn), file_space_id=filespace)
+               buffer_sz, error, mem_space_id=orig_dataspace(mn), file_space_id=filespace)
          ENDIF
       ENDDO
       CALL S_PTR(mn,'first', first)

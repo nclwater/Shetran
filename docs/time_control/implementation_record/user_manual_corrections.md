@@ -49,6 +49,7 @@ The end of the simulation (FR6) must be after its start (FR4).
 | Hotstart file | Must have a complete record at or after the start time | 1080 |
 | Missing value in a met file (`,,`) | Not allowed in a record that the run needs | 1075 |
 | Dated met file | Must start at the start of the run or earlier; stamps must increase | 1079 |
+| Intervals of the met files (ET3) | Above 0 h for each file in use | 1077 |
 
 During the run, a snow pack that is not finite or has more than 400 meltwater slugs stops it (1078).
 

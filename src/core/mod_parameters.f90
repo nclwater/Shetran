@@ -16,7 +16,7 @@
 !> |:----------------|:--------------------------------|
 !> | `R8P`, `I_P` | Numeric declarations in [[sglobal]], [[mod_load_filedata]], and [[zqmod]]. |
 !> | `LENGTH_FILEPATH`, `LENGTH_LINE` | Path, command-line, and diagnostic buffers in `SGLOBAL` and [[getdirqq]]. |
-!> | `LENGTH_LINELONG` | Diagnostic-detail buffers in [[visualisation_read_parser]]. |
+!> | `LENGTH_LINELONG` | Diagnostic-detail buffers in [[visualisation_read_parser]]; messages with a file name in [[mod_time_series]] and [[mnmod]]. |
 !> | `LENGTH_LINEVERYLONG`, `LENGTH_TEXT_R8P` | Initial capacity and per-value width of the dated meteorological record buffer in [[rest]]. |
 !> | Remaining kind, buffer, and `NAN_*` parameters | No named external consumer; retained public API. |
 !>
@@ -67,7 +67,7 @@ module mod_parameters
    ! String constants ---------------------------------------------------------
    integer(kind=I_P), parameter :: LENGTH_FILEPATH     =    260 !! Project path buffer; classic Windows `MAX_PATH` size.
    integer(kind=I_P), parameter :: LENGTH_LINE         =    256 !! Short text and diagnostic buffer length.
-   integer(kind=I_P), parameter :: LENGTH_LINELONG     =  16384 !! Long text buffer; used for parser diagnostics.
+   integer(kind=I_P), parameter :: LENGTH_LINELONG     =  16384 !! Long text buffer; used for diagnostics.
    integer(kind=I_P), parameter :: LENGTH_LINEVERYLONG = 262144 !! Very-long text buffer; upper bound for the dated meteorological record buffer in [[rest]].
    integer(kind=I_P), parameter :: LENGTH_TEXT_R8P     =     26 !! Characters reserved per free-format `R8P` value, including its separator.
 

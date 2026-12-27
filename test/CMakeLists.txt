@@ -332,7 +332,7 @@ apply_shetran_fortran_options(time_series_tests)
 
 foreach(case all too_short missing_value unreadable dated_late dated_before_run dated_few_values
              dated_not_increasing dated_end_of_interval dated_blank_line
-             flux_too_short head_too_short)
+             dated_long_name flux_missing_value flux_too_short head_too_short)
     add_test(
         NAME time_series.${case}
         COMMAND $<TARGET_FILE:time_series_tests> ${case}
@@ -344,7 +344,8 @@ foreach(case all too_short missing_value unreadable dated_late dated_before_run 
 endforeach()
 
 # these cases must stop the program with the given error
-set_tests_properties(time_series.too_short time_series.missing_value time_series.dated_before_run PROPERTIES
+set_tests_properties(time_series.too_short time_series.missing_value time_series.dated_before_run
+                     time_series.flux_missing_value PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1075"
 )
 set_tests_properties(time_series.unreadable time_series.dated_few_values time_series.dated_blank_line PROPERTIES
@@ -353,7 +354,8 @@ set_tests_properties(time_series.unreadable time_series.dated_few_values time_se
 set_tests_properties(time_series.flux_too_short time_series.head_too_short PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1045"
 )
-set_tests_properties(time_series.dated_late time_series.dated_not_increasing time_series.dated_end_of_interval PROPERTIES
+set_tests_properties(time_series.dated_late time_series.dated_not_increasing time_series.dated_end_of_interval
+                     time_series.dated_long_name PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1079"
 )
 

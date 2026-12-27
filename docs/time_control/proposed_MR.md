@@ -20,7 +20,7 @@ Continuous runs without one of these defects give identical results.
 * `mod_time_series`: reads all met and boundary series. `METIN`, `FINPUT` and `HINPUT` are removed.
 * `mod_state_store`, `mod_hotstart`: new hot file, as text with named items.
 * The simulation time is an argument of the error routines. `EARRAY`, `UZVAL` and other dead variables are removed.
-* 38 unit tests, 12 new examples, script `examples/check_hotstart.py`, exact comparison of results (`--exact`).
+* 40 unit tests, 12 new examples, script `examples/check_hotstart.py`, exact comparison of results (`--exact`).
 
 **Fixes** (results change where the defect was hit)
 
@@ -36,6 +36,7 @@ Continuous runs without one of these defects give identical results.
 * Boundary series: a record before the start of the run no longer changes the first step.
 * The step is cut by 100 instead of 10 after error 1060.
 * Met files without dates could be read as files with dates (gfortran, line ET1 with three values).
+* Writing to the HDF5 file read up to five values behind the end of an array (`write_mn`). The output does not change.
 
 **Hotstart**
 
@@ -55,6 +56,7 @@ These may affect models that ran before:
 | Vegetation table or tabulated soil curve that is too short | 1075 | 1.2, 1.4 |
 | Water level above the sluice (ZQ) table (before: −999 m³/s) | 1074 | 1.3 |
 | More rows, cells or categories than the array holds | 1076 | 1.4 |
+| Interval in ET3 that is not above 0 h, if its file is used | 1077 | A |
 | Snow without temperature data; energy budget with separate met files; sediment boundary with a flux; other options that cannot work together | 1077 | 1.5 |
 | Snow pack that becomes NaN (energy budget with calm wind); full store of meltwater slugs | 1078 | 1.6 |
 | `TMAX` above 2 h (before: capped), `TMAX` or `PMAX` ≤ 0, `PALFA` < 0, end before start | 1070 | 2.4 |
@@ -122,28 +124,29 @@ with an entry below were built to show a defect.
 
 | Test | Result |
 |:-----|:-------|
-| Clean build from the commits, Release and Debug; unit tests | No new warnings; 38 of 38 |
+| Clean build from the commits, Release and Debug; unit tests with gfortran and ifx | No new warnings; 40 of 40 with both |
 | All 62 examples against the local baselines | Identical, except the text of one error message in `change-met-bad-record` (3.2) |
 | `check_hotstart.py`, gfortran and ifx 2025.2 | 24 of 24 exact with both |
 | Long restarts: `Aire_at_Kildwick_Bridge-AllOptions-withdates`, `Slapton-3D-1year-nitrate`, two snow models with nitrate (gfortran) | 8 of 8 exact |
-| Debug build with bounds checks, 38 examples; address and undefined-behaviour sanitizer, 19 examples | No errors |
+| Debug build with bounds checks, 51 examples | Last row of the balance as in Release |
+| Address and undefined-behaviour sanitizer, 19 examples | No errors |
 | ifx, 53 examples | Exit codes as expected; last row of the balance as with gfortran |
 
 ## Run times
 
-Both programs at the same time on neighbouring cores, two rounds with the cores swapped. The largest change is 2.0 %.
+Both programs at the same time on neighbouring cores, two rounds with the cores swapped. The largest change is 1.5 %.
 
 | Model | 0.3 [s] | This version [s] | Change |
 |:------|---:|---:|---:|
-| `Cobres` | 4.1 / 3.9 | 3.9 / 4.0 | 0.0 % |
-| `Slapton` | 6.0 / 5.8 | 6.0 / 5.8 | 0.0 % |
-| `Aire_at_Kildwick_Bridge-simple` | 5.4 / 5.2 | 5.4 / 5.3 | +0.8 % |
-| `dunsop` | 43.0 / 42.0 | 41.4 / 42.4 | −1.3 % |
-| `Slapton-3D-1year-nitrate` | 91.3 / 90.5 | 91.8 / 93.6 | +2.0 % |
-| `Aire_at_Kildwick_Bridge-AllOptions-withdates` | 85.4 / 85.4 | 86.2 / 83.5 | −0.6 % |
-| `reservoir-ZQmodule-example` | 126.9 / 125.1 | 124.1 / 127.3 | −0.3 % |
-| `foston100m` | 241.6 / 245.0 | 242.5 / 247.5 | +0.7 % |
-| `38014-100m-SurfaceErrors` | 338.6 / 343.7 | 341.0 / 344.8 | +0.5 % |
+| `Cobres` | 4.2 / 4.0 | 4.2 / 4.0 | +1.5 % |
+| `Slapton` | 6.3 / 6.1 | 6.3 / 6.0 | −0.3 % |
+| `Aire_at_Kildwick_Bridge-simple` | 5.4 / 5.3 | 5.5 / 5.3 | +1.1 % |
+| `dunsop` | 33.3 / 31.7 | 32.5 / 32.0 | −0.9 % |
+| `Slapton-3D-1year-nitrate` | 131.7 / 131.7 | 133.2 / 133.5 | +1.2 % |
+| `Aire_at_Kildwick_Bridge-AllOptions-withdates` | 94.3 / 95.2 | 95.1 / 94.6 | +0.2 % |
+| `reservoir-ZQmodule-example` | 125.2 / 125.5 | 124.9 / 125.1 | −0.3 % |
+| `foston100m` | 241.9 / 242.7 | 244.3 / 244.4 | +0.8 % |
+| `38014-100m-SurfaceErrors` | 362.8 / 365.8 | 364.6 / 366.2 | +0.3 % |
 
 ## Known limits
 
@@ -160,6 +163,5 @@ Both programs at the same time on neighbouring cores, two rounds with the cores 
 * No example has a lateral boundary (`LFB`, `LHB`, `LGB`) or an overland/channel boundary (`OHB`, `OFB`). These calls were checked by
   reading, and the reader by a comparison with the old routines.
 * Windows build.
-* Review by someone who did not write the code.
 * `docs/user_manual`: the changes are collected in
   [`user_manual_corrections.md`](implementation_record/user_manual_corrections.md).

@@ -18,6 +18,7 @@ Met files:
 - a dated file must start at the start of the run or earlier, otherwise the run stops with error 1079. **Files with time stamps at the end of the interval no longer run**: a time stamp is the start of the interval, so move the stamps by one interval
 - blank lines at the end of a dated file are ignored. Before, they stopped the run with error 4820
 - a missing value in a record that the run needs (`,,`) stops the run (error 1075)
+- an interval in ET3 that is not above 0 h stops the run (error 1077), if its file is used
 - without the fourth value in line ET1 (`BMETDATES`), executables built with gfortran could take a file without dates for one with dates, depending on what was in memory. The run then stopped with error 24
 - after a hotstart, the first step no longer gets the rain from before the restart time a second time
 - the nitrate component no longer changes the air temperature of the snow component
@@ -72,6 +73,10 @@ Time step:
 - `PALFA` now sets the number of steps before the step can double. The step can double when the computed values are low
 - the PRI file gives the number of repeated steps at its end
 - removed the line `DEPTH OF SURFACE WATER BELOW GROUND` after warning 1024. It printed an undefined value; the text of the warning contains the depth
+
+Visualisation:
+
+- writing to the HDF5 file read a few values behind the end of an array. The output does not change
 
 ## V4.7.5 121026
 

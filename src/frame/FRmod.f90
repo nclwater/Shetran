@@ -5058,6 +5058,7 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | Moved the four copies of the vegetation table input to [[read_vegetation_table]], which also checks the tables. |
 !> | 2026-12-23 | SvB | - | Fatal error 1077 for combinations of options that cannot work. |
 !> | 2026-12-23 | SvB | - | `BMETDATES` is no longer random if it is blank (`ET1`). |
+!> | 2026-12-27 | SvB | - | Fatal error 1077 if an interval in ET3 is not above 0 h; a dated file could end in an endless loop. |
 !> @endhistory
    SUBROUTINE INET
 
@@ -5118,6 +5119,11 @@ CONTAINS
       ! Read the breakpoint interval and the regular interpolation intervals.
       READ (ETD, *, IOSTAT=ios, IOMSG=emsg) DTMET, DTMET2, DTMET3
       CALL errstat_read(ios, location, emsg)
+      IF (MERGE(MIN(DTMET2, DTMET3), DTMET, BMETAL) <= 0.0_R8P) THEN
+         WRITE (message, '(3(A,G0.6),A)') 'The intervals of the met files (ET3) must be above 0 h: MED ', DTMET, &
+            ' h, PRD ', DTMET2, ' h, EPD ', DTMET3, ' h. Only the files that the run uses count.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END IF
 
       !-----READ WHETHER POTENTIAL EVAP IS MEASURED AND THEREFORE TO
       !     BE READ IN DIRECTLY FOR EACH MET STATION IN TURN.
