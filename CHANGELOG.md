@@ -69,6 +69,10 @@ Time step:
 - a requested cut of the step can no longer be cancelled by another message, or lengthen a very short step
 - removed the line `DEPTH OF SURFACE WATER BELOW GROUND` after warning 1024. It printed an undefined value; the text of the warning contains the depth
 
+Visualisation:
+
+- writing to the HDF5 file read a few values behind the end of an array. The output does not change
+
 ## V4.7.5 121026
 
 - replaced the `-error` command line option with `-wait-on-error`: a fatal error now waits for Enter only when it is given (dialog launches still always wait). `-error` is no longer accepted.
