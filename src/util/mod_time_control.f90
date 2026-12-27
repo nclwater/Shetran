@@ -34,9 +34,10 @@
 !>
 !> * The step may get shorter at any time. It gets longer only in
 !>   [[time_start_step]], by one level, if the longer step starts at a multiple of
-!>   its length, and after `n_wait` steps of the same level and without a repeat:
-!>   \(n = \lceil \ln 2/\ln(1 + PALFA) \rceil\). On average the step grows at most
-!>   by `1 + PALFA` per step.
+!>   its length, and if the last `n_wait` steps had no repeat:
+!>   \(n = \lceil \ln 2/\ln(1 + PALFA) \rceil\). It also needs low computed values in the
+!>   last step ([[values_are_low]]), or `n_wait` steps of the same level. Without the second
+!>   condition, values that do not shrink with the step would block it for ever.
 !> * Limits are lengths. The step is the longest one that keeps them.
 !> * A step without a valid solution is computed again with half the length. If it is
 !>   already as short as allowed, the run stops with error 1073.
@@ -54,6 +55,7 @@
 !> | 2026-12-23 | SvB | - | Initial version. State from `AL_C`, `AL_D`, [[sglobal]] and [[frmod]]; rules from [[rest:TMSTEP]]. |
 !> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k in blocks; every multiple of `TMAX` is the end of a step. |
 !> | 2026-12-23 | SvB | - | Failed steps are repeated. Replaces the cut of the next step. |
+!> | 2026-12-23 | SvB | - | The step can double earlier if the computed values are low. |
 !> @endhistory
 MODULE mod_time_control
 
@@ -124,6 +126,7 @@ MODULE mod_time_control
    INTEGER(KIND=I_P), PARAMETER :: STEP_ITERATIONS = 2 !! Iterations of the subsurface.
    INTEGER(KIND=I_P), PARAMETER :: STEP_CHANNEL_FLOW = 3 !! Channel flow as fraction of `QMAX`.
    INTEGER(KIND=I_P), PARAMETER :: STEP_LEVEL_CHANGE = 4 !! Change of the water level in a channel [m].
+   REAL(KIND=R8P), PARAMETER :: LARGEST_FOR_DOUBLING(4) = [1.0E-6_R8P, 7.0_R8P, 0.5_R8P, 0.05_R8P] !! Limits of `values_are_low`.
    REAL(KIND=R8P) :: step_values(4) = 0.0_R8P !! Largest value of each kind in the current step.
    LOGICAL :: has_failed = .FALSE. !! The current step has no valid solution.
    INTEGER(KIND=I_P) :: failed_element = 0 !! Element of the first failure; 0 if it has none.
@@ -245,6 +248,7 @@ CONTAINS
       position = BLOCK_UNITS
       level = level_for(step, TMAX)
       steps_at_level = 0
+      step_values = HUGE(1.0_R8P) ! not known if the file does not contain them
 
    END SUBROUTINE time_restore
 
@@ -289,6 +293,7 @@ CONTAINS
       CALL store%item('clock/level', level)
       CALL store%item('clock/steps_at_level', steps_at_level)
       CALL store%item('clock/steps_since_repeat', steps_since_repeat)
+      CALL store%item('clock/step_values', step_values)
 
       ! the block does not fit if TMAX has changed, or if it was cut at the end of the first run
       IF (store%is_reading() .AND. position < BLOCK_UNITS) THEN
@@ -340,7 +345,8 @@ CONTAINS
 
       ! the only place where the step can get longer
       last_level = level
-      IF (steps_at_level >= n_wait .AND. steps_since_repeat >= n_wait) level = MAX(level - 1, 0)
+      IF (PALFA > 0.0_R8P .AND. steps_since_repeat >= n_wait .AND. (values_are_low() .OR. steps_at_level >= n_wait)) &
+         level = MAX(level - 1, 0)
       DO WHILE (MOD(position, units_of(level)) /= 0)
          level = level + 1
       END DO
@@ -498,6 +504,26 @@ CONTAINS
       value = step_values(kind)
 
    END FUNCTION time_step_value
+
+   !> summary: Whether the computed values of the last step allow a longer one.
+   !>
+   !> | Value | Limit | Reason |
+   !> |:------|:------|:-------|
+   !> | Depth created by a correction of the flow | 10⁻⁶ m | 1/10 of the depth that makes a step fail |
+   !> | Iterations of the subsurface | 7 | The step fails after 10 |
+   !> | Channel flow | 0.5 `QMAX` | The step fails above `QMAX` |
+   !> | Change of the level in a channel | 0.05 m | Accuracy |
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-23 | SvB | Initial version. |
+   !> @endhistory
+   PURE LOGICAL FUNCTION values_are_low() RESULT(is_low)
+
+      is_low = ALL(step_values <= LARGEST_FOR_DOUBLING)
+
+   END FUNCTION values_are_low
 
    !> summary: Reports that the current step has no valid solution. The first report counts.
    !>

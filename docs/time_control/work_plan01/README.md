@@ -130,6 +130,6 @@ Tick when the commit is done.
 | [x] | [5.4](5.04_status_values.md) | Status values and held messages |
 | [x] | [5.5](5.05_repeat_steps.md) | Repeat failed steps |
 | [x] | [5.6](5.06_vss_trigger.md) | Repeat steps when VSS does not converge |
-| [ ] | [5.7](5.07_doubling_by_values.md) | Double the step by computed values |
+| [x] | [5.7](5.07_doubling_by_values.md) | Double the step by computed values |
 | [ ] | [5.8](5.08_fac2_docs.md) | Factor-of-two steps: documentation |
 | [ ] | [B](5.99_final_check_B.md) | Final check, second merge request |

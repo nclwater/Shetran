@@ -150,6 +150,7 @@ are compared exactly.
 | `shorten` | Shorter step for the rain; the waiting time goes on while the rain keeps the step short |
 | `blocks` | Exact ends of the blocks, also for `TMAX` = 0.29 h; shorter last block; no block for a tiny rest |
 | `repeats` | A failed step goes back to its start with half the length; the next steps wait before they double; the largest reported value counts |
+| `doubling` | Low computed values allow the step to double without the waiting time, up to the limit of each value, but not shortly after a repeat and not with `PALFA` = 0 |
 | `no_solution` | A step that fails at its shortest length stops with error 1073 |
 | `undo` | A half step that is undone changes neither the clock nor the later steps |
 | `hotstart` | Old file: clock and step continue, the soft start is off, the first block ends at a multiple of `TMAX` |

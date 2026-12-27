@@ -15,6 +15,7 @@ PROGRAM test_time_control
 
    CHARACTER(LEN=32) :: case_name
    REAL(KIND=R8P) :: step_soft_start
+   REAL(KIND=R8P) :: level_change = 1.0_R8P !! Value reported by each step (m); above the limit, so that the waiting time counts.
 
    CALL GET_COMMAND_ARGUMENT(1, case_name)
    OPEN (UNIT=FID_logfile, FILE='time_control_'//TRIM(case_name)//'.log', STATUS='REPLACE')
@@ -35,6 +36,8 @@ PROGRAM test_time_control
       CALL test_restart()
    CASE ('repeats')
       CALL test_repeats()
+   CASE ('doubling')
+      CALL test_doubling()
    CASE ('no_solution')
       CALL stop_no_solution()
    CASE ('undo')
@@ -89,6 +92,7 @@ CONTAINS
       IF (PRESENT(is_melt_possible)) is_melt = is_melt_possible
       CALL time_start_step(is_melt, step_soft_start)
       CALL time_commit_step()
+      CALL time_report_value(STEP_LEVEL_CHANGE, level_change)
       CALL time_advance_et()
       CALL time_advance()
       CALL time_finish_oc()
@@ -108,6 +112,7 @@ CONTAINS
          CALL time_report_failure('test', 0)
          CALL time_reject_step()
       END DO
+      CALL time_report_value(STEP_LEVEL_CHANGE, level_change)
       CALL time_advance_et()
       CALL time_advance()
       CALL time_finish_oc()
@@ -251,6 +256,7 @@ CONTAINS
    !> Fixes the step and moves the clock.
    SUBROUTINE finish_step()
       CALL time_commit_step()
+      CALL time_report_value(STEP_LEVEL_CHANGE, level_change)
       CALL time_advance_et()
       CALL time_advance()
       CALL time_finish_oc()
@@ -323,6 +329,7 @@ CONTAINS
          CALL assert_same(TIMEUZ, time, 'TIMEUZ is back')
          CALL assert_same(UZNEXT, EXPECTED(i), 'full step')
          CALL assert_equal_integer(NSTEP, i, 'number of the step')
+         CALL time_report_value(STEP_LEVEL_CHANGE, level_change)
          CALL time_advance_et()
          CALL time_advance()
          CALL time_finish_oc()
@@ -330,6 +337,46 @@ CONTAINS
          CALL assert_same(UZNOW, time, 'end of the step')
       END DO
    END SUBROUTINE test_undo
+
+   !> Low values allow the step to double without the waiting time, but not shortly after a repeat.
+   SUBROUTINE test_doubling()
+      REAL(KIND=R8P), PARAMETER :: LIMITS(4) = [1.0E-6_R8P, 7.0_R8P, 0.5_R8P, 0.05_R8P]
+      INTEGER(KIND=I_P), PARAMETER :: KINDS(4) = [STEP_DEPTH_CREATED, STEP_ITERATIONS, STEP_CHANNEL_FLOW, STEP_LEVEL_CHANGE]
+      INTEGER :: k, n
+
+      ! melt gives steps of 0.5 h without a repeat; they fill half a block of 2 h
+      DO k = 1, 4
+         DO n = 0, 1 ! value at the limit, value above it
+            CALL time_configure(2.0_R8P, 0.05_R8P, 5.0_R8P, .FALSE.)
+            CALL time_start_at(0.0_R8P)
+            level_change = 0.0_R8P
+            CALL do_step(is_melt_possible=.TRUE.)
+            CALL time_start_step(.TRUE., step_soft_start)
+            CALL time_commit_step()
+            CALL time_report_value(KINDS(k), LIMITS(k)*(1.0_R8P + 0.01_R8P*n))
+            CALL time_advance_et()
+            CALL time_advance()
+            CALL time_finish_oc()
+            CALL do_step()
+            CALL assert_same(UZNEXT, MERGE(1.0_R8P, 0.5_R8P, n == 0), 'doubling at the limit of a value')
+         END DO
+      END DO
+
+      ! waiting time of four steps after a repeat, then one level per step as the grid allows
+      CALL time_configure(2.0_R8P, 0.25_R8P, 5.0_R8P, .FALSE.)
+      CALL time_start_at(0.0_R8P)
+      CALL do_failing_step(4)
+      CALL do_steps(3, 0.125_R8P, 'waiting time after a repeat')
+      CALL do_steps(2, 0.25_R8P, 'first doubling')
+      CALL do_steps(2, 0.5_R8P, 'second doubling')
+      CALL do_steps(1, 2.0_R8P/2, 'third doubling')
+
+      ! without growth in the settings, low values have no effect
+      CALL time_configure(2.0_R8P, 0.0_R8P, 5.0_R8P, .FALSE.)
+      CALL time_start_at(0.0_R8P)
+      CALL do_step(is_melt_possible=.TRUE.)
+      CALL do_steps(9, 0.5_R8P, 'no growth without PALFA')
+   END SUBROUTINE test_doubling
 
    !> A failed step goes back to its start, with half the length. The next one waits before it doubles.
    SUBROUTINE test_repeats()

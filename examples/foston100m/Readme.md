@@ -20,7 +20,7 @@ serves as a performance benchmark and the base for the
 
 - Runtime and memory behaviour on a large grid.
 - Repeated time steps under real conditions, after corrections of the overland flow and without
-  convergence of the subsurface: 36 repeats in 2000 steps (commit 5.6 of `docs/time_control/work_plan01/`).
+  convergence of the subsurface: 40 repeats in 1962 steps (commit 5.7 of `docs/time_control/work_plan01/`).
 
 ## Notes
 

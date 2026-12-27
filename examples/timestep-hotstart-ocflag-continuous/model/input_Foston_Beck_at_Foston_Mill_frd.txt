@@ -49,7 +49,7 @@
 :FR24 - COMPONENT EXECUTION CONTROL PARAMETERS (SM,BK,SY,CM)                    
       F      F      F      F
 :FR26 - HOTSTART PARAMETERS                                                     
-      F      T     0.  255.5
+      F      T     0.  257.5
 :FR28 - NO. OF MET./RAINFALL STATIONS, VEG./SOIL TYPES AND SOIL LAYER CAT.      
       9      9      7      1      1
 :FR30 - RIVER LINING PARAMETERS                                                 
