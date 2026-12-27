@@ -55,7 +55,7 @@ module MNmod
 
    use sglobal, only: llee, nconee, nelee, nlfee, nlyree, npelee, npltee, nsee, nvee, nxee, nyee
 
-   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, I_P, R8P
+   USE MOD_PARAMETERS, ONLY: LENGTH_LINE, LENGTH_LINELONG, I_P, R8P
    USE mod_time_control, ONLY: sim_time => UZNOW, run_start => TIH, run_end => TTH
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, errstat_fileclose, errstat_write, RAISE_ERROR, ERRLVL_fatal, &
                         ERRLVL_warn, FID_logfile
@@ -4954,7 +4954,7 @@ CONTAINS
 
          INTEGER :: n_skipped
          REAL(KIND=R8P) :: first_date, last_date
-         CHARACTER(LEN=2*LENGTH_LINE) :: message
+         CHARACTER(LEN=LENGTH_LINELONG) :: message
 
          n_skipped = 0
          first_date = additions%next_date

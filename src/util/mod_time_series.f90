@@ -53,10 +53,11 @@
 !> | 2026-12-23 | SvB | - | The time stamps determine the times of dated records; before, they were only used to find the first record. |
 !> | 2026-12-23 | SvB | - | Blank lines at the end of a dated file are ignored. |
 !> | 2026-12-23 | SvB | - | Added the boundary series, from `FINPUT` and `HINPUT` in [[utilsmod(module)]]. Records before the start of the run no longer count in the first step. |
+!> | 2026-12-27 | SvB | - | A message with a long file name, or about a missing value in the first record of a flux, no longer ends in a run-time error. |
 !> @endhistory
 MODULE mod_time_series
 
-   USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_LINE, LENGTH_FILEPATH, LENGTH_TEXT_R8P
+   USE MOD_PARAMETERS, ONLY: I_P, R8P, LENGTH_LINE, LENGTH_LINELONG, LENGTH_FILEPATH, LENGTH_TEXT_R8P
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_warn, FID_logfile, errstat_alloc
    USE mod_time_control, ONLY: UZNOW
    USE UTILSMOD, ONLY: HOUR_FROM_DATE, DATE_FROM_HOUR, TIME_TOLERANCE
@@ -513,7 +514,8 @@ CONTAINS
       REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
       LOGICAL :: is_gap
       INTEGER :: ios
-      CHARACTER(LEN=LENGTH_LINE) :: emsg, message
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      CHARACTER(LEN=LENGTH_LINELONG) :: message
 
       emsg = ''
       record_start = self%pending_start
@@ -654,7 +656,7 @@ CONTAINS
       REAL(KIND=R8P), INTENT(IN) :: difference !! Difference from the expected time; positive for a gap [h].
 
       CHARACTER(LEN=:), ALLOCATABLE :: reaction
-      CHARACTER(LEN=LENGTH_LINE) :: message
+      CHARACTER(LEN=LENGTH_LINELONG) :: message
 
       IF (self%n_gaps + self%n_early == 0) THEN
          IF (difference < 0.0_R8P) THEN
@@ -850,7 +852,8 @@ CONTAINS
       REAL(KIND=R8P) :: stamp !! Time stamp, absolute hour count [h].
       CHARACTER(LEN=:), ALLOCATABLE :: line_before !! The line before the current one.
       INTEGER :: ios
-      CHARACTER(LEN=LENGTH_LINE) :: emsg, message
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      CHARACTER(LEN=LENGTH_LINELONG) :: message
 
       emsg = ''
       self%n_read = -1
@@ -896,12 +899,13 @@ CONTAINS
       INTEGER(KIND=I_P), INTENT(IN) :: i !! Position in the buffer.
 
       INTEGER(KIND=I_P) :: station
-      CHARACTER(LEN=LENGTH_LINE) :: message
+      CHARACTER(LEN=LENGTH_LINELONG) :: message
 
       DO station = 1, self%n_values
          IF (self%values(station, i) > MISSING_VALUE) CYCLE
+         ! a boundary record stands for its own time, and the first one of a flux has no start
          WRITE (message, '(3A,I0,A,F0.3,A,I0,A)') 'The ', self%label, ', record ', self%numbers(i), ' (', &
-            self%starts(i), ' h), has no value for station ', station, '.'
+            MERGE(self%ends(i), self%starts(i), self%is_boundary), ' h), has no value for station ', station, '.'
          CALL RAISE_ERROR(ERRLVL_fatal, 1075, FID_logfile, 0, 0, TRIM(message), UZNOW)
       END DO
 
@@ -918,7 +922,7 @@ CONTAINS
       CLASS(time_series), INTENT(INOUT) :: self
       REAL(KIND=R8P), INTENT(IN) :: record_start !! Start of the missing record [h].
 
-      CHARACTER(LEN=LENGTH_LINE) :: message
+      CHARACTER(LEN=LENGTH_LINELONG) :: message
 
       self%has_ended = .TRUE.
       IF (record_start >= self%run_end - TIME_TOLERANCE) RETURN
@@ -949,7 +953,7 @@ CONTAINS
       CLASS(time_series), INTENT(IN) :: self
       CHARACTER(LEN=*), INTENT(IN) :: emsg !! `IOMSG=` of the read.
 
-      CHARACTER(LEN=LENGTH_LINE) :: message
+      CHARACTER(LEN=LENGTH_LINELONG) :: message
       CHARACTER(LEN=:), ALLOCATABLE :: layout
 
       layout = ''

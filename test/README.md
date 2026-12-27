@@ -174,9 +174,11 @@ the given error.
 | `too_short` | The file ends before the run: 1075 |
 | `missing_value` | The run needs a record with a missing value: 1075 |
 | `flux_too_short`, `head_too_short` | A boundary series ends before the run: 1045 (the code is an argument) |
+| `flux_missing_value` | The first record of a flux has no value: 1075 |
 | `unreadable`, `dated_few_values` | Text or too few values: 24 |
 | `dated_before_run` | The file ends before the start of the run: 1075 |
 | `dated_late`, `dated_end_of_interval` | The file starts after the run: 1079 |
+| `dated_long_name` | The same with a long file name in the message: 1079 |
 | `dated_not_increasing` | A time stamp is not later than the one before: 1079 |
 | `dated_blank_line` | A blank line before a record of a dated file: 24 |
 
