@@ -1,6 +1,6 @@
 # Repeated time steps and steps in factors of two
 
-Merge request text for `time_step_fac2` (from the end of `time_step_refactor`, `e440c9e`). It needs the
+Merge request text for `time_step_fac2` (from the end of `time_step_refactor`, `25c8c37`). It needs the
 [first merge request](proposed_MR.md). Details are in [`implementation_record/`](implementation_record/), files 5.01 to 5.99.
 
 ## Purpose
@@ -24,8 +24,11 @@ Merge request text for `time_step_fac2` (from the end of `time_step_refactor`, `
 * **Growth.** The step can double if the computed values are low, or after a number of steps that follows from `PALFA`. A failed step delays it.
 * **Messages** of a rejected step are not printed. The PRI file gives the number of repeats at its end.
 * **Hot file** version 5 holds the state of the step control. Older files can still be read, with warning 1081.
-* **Output:** a row of the balance is written by the step that reaches its time, not by the next one.
-* 8 new unit tests (46 in total). With `SHETRAN_TEST_UNDO=1`, each step is computed, undone and computed again. This finds state that is not restored.
+* **Output:** a row of the balance is written by the step that reaches its time, not by the next one. The nitrate budgets still come every 24 h after the
+  first step with nitrate. This step is now shorter, so their times move, and there may be one budget less at the end of the run.
+* **Dates** are rounded like the ends of the steps (`time_since_start`). Otherwise the daily balance could have the storages of the day before, or the last
+  row could be missing, in runs over certain dates (for example 1979-11-27).
+* 9 new unit tests (49 in total). With `SHETRAN_TEST_UNDO=1`, each step is computed, undone and computed again. This finds state that is not restored.
 
 ## What can stop a run now
 
@@ -38,17 +41,29 @@ No example stops with 1073.
 
 ## Accuracy
 
-NSE of discharge against runs with 1/10 of `TMAX` and `PMAX`:
+NSE of discharge against runs of the new version with a fraction of `TMAX` and `PMAX`:
 
-| Model | Before | After |
-|:------|---:|---:|
-| `Cobres` | 0.99932 | 0.99956 |
-| `Slapton` | 0.99483 | 0.99555 |
-| `Aire_at_Kildwick_Bridge-simple` | 0.99929 | 0.99931 |
-| `foston100m`, first 312 h | 0.99995 | 0.99998 |
+| Model | Fraction | Before | After | Steps |
+|:------|:--|---:|---:|---:|
+| `Cobres` | 1/10 | 0.99932 | 0.99956 | +1 % |
+| `Slapton` | 1/10 | 0.99483 | 0.99555 | +2 % |
+| `Aire_at_Kildwick_Bridge-simple` | 1/10 | 0.99929 | 0.99931 | +3 % |
+| `timestep-hotstart-ocflag-continuous` | 1/10 | 0.99993 | 0.99998 | +9 % |
+| `38014-100m-SurfaceErrors` | 1/4 | 0.99994 | 0.99996 | −20 % |
+| `change-cm-history` | 1/4 | 0.99920 | 0.99928 | +17 % |
+| `foston100m` | 1/4 | 0.99999 | 0.99999 | −18 % |
+| `change-zq-interpolation` | 1/4 | 0.773 | 0.775 | +1 % |
+| `Slapton-3D-1year-nitrate` | 1/4 | 0.99994 | 0.99993 | 0 % |
+| `Aire_at_Kildwick_Bridge-AllOptions-withdates` | 1/10 | 0.99975 | 0.99969 | +31 % |
+| **`reservoir-ZQmodule-example`** | 1/4 | 0.99793 | 0.99731 | +7 % |
+| **`dunsop`** | 1/10 | 0.99898 | 0.99770 | −10 % |
 
-`change-zq-derivative` and `timestep-hotstart-sluice` have a sluice with a coarse table, and their discharge depends on the step in every version (record 5.7). An
-agreement with fine steps cannot be expected there, before or after.
+**`dunsop` and `reservoir-ZQmodule-example` become less accurate.** The reason is the doubling by computed values (5.7). The peak of `dunsop` is 9.42 m³/s (before 9.46,
+with fine steps 9.56). A lower limit for the change of the level in a channel (now 0.05 m per step) wins back most of it, see
+[record B](implementation_record/5.99_final_check_B.md). This would change all results again and is not part of this merge request.
+
+`change-zq-derivative`, `change-zq-interpolation` and `timestep-hotstart-sluice` have a sluice with a coarse table, and their discharge depends on the step in every
+version (record 5.7). An agreement with fine steps cannot be expected there, before or after.
 
 ## Results of all models
 
@@ -114,7 +129,7 @@ The large residuals of `foston100m` and `reservoir-ZQmodule-example` are not new
 
 ## Run times
 
-Both programs at the same time on neighbouring cores, two rounds with the cores swapped:
+Both programs at the same time on neighbouring cores, two rounds with the cores swapped. A second measurement gave the same changes within 2 %:
 
 | Model | Before [s] | After [s] | Change |
 |:------|---:|---:|---:|
@@ -136,13 +151,13 @@ costs at most 3 % (`Slapton`, `Aire_at_Kildwick_Bridge-simple`, with 2 and 3 % m
 
 | Test | Result |
 |:-----|:-------|
-| Clean build, gfortran and ifx; unit tests | No new warnings; 46 of 46 with both |
+| Clean build, gfortran and ifx; unit tests | No new warnings; 49 of 49 with both |
 | All 62 examples | Expected exit codes. No accepted step with 1024, 1030, 1060 or 1039 |
-| Each step undone once, 59 examples | 56 identical. The other three stop by design, already in the undone step; one line of the message differs |
-| `check_hotstart.py`, gfortran and ifx | 24 of 24 exact with both |
-| ifx, 53 examples | Exit codes, steps, discharge and balance as with gfortran |
-| Debug build with bounds checks, 34 examples | No errors |
-| Address and undefined-behaviour sanitizer, 29 examples | No errors in the new code. One old one, see below |
+| Each step undone once, all 62 examples | 59 identical. The other three stop by design, already in the undone step; one line of the message differs |
+| `check_hotstart.py`, gfortran and ifx | 24 of 24 exact with both. Also `foston100m` (40 repeats), restarts at 240 h and 960 h |
+| ifx, all 62 examples | Exit codes as with gfortran. Steps, discharge and balance too, except `reservoir-ZQmodule-example`, see below |
+| Debug build with bounds checks, 60 examples | No errors, results as in Release |
+| Address and undefined-behaviour sanitizer, 59 examples | No errors, results as in Release |
 
 ## Known limits
 
@@ -154,12 +169,12 @@ costs at most 3 % (`Slapton`, `Aire_at_Kildwick_Bridge-simple`, with 2 and 3 % m
 * The overland and channel flow is still solved once per step, without iteration.
 * Eight errors 1036 are left in `reservoir-ZQmodule-example`: one column reached its limit of iterations, but the whole subsurface converged. The step is therefore
   accepted.
+* **Results depend more on the compiler.** The length of a step now depends on computed values, so a rounding difference can change it. In
+  `reservoir-ZQmodule-example`, ifx takes 172874 steps and gfortran 172099, and the NSE between them is 0.9997 (end of A: same steps, 0.99999). gfortran with
+  fused multiply-add differs from the normal build in the same way, from the same step on.
 
 ## Open checks
 
-* Review by someone who did not write the code.
 * Windows build.
 * No example has flow above `QMAX`. This was tested on copies of `Cobres` (record 5.5).
-* Old defect, found by the sanitizer, not fixed here: `visualisation_hdf5:write_mn` passes the sizes of a dataset with fewer than six values, but the HDF5 routine reads
-  six. The values are not used to address data, so the output is right.
 * `docs/user_manual`: the changes are collected in [`user_manual_corrections.md`](implementation_record/user_manual_corrections.md).
