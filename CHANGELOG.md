@@ -78,6 +78,10 @@ Visualisation:
 
 - writing to the HDF5 file read a few values behind the end of an array. The output does not change
 
+Build:
+
+- `--test` of `build.sh` and `build.bat` builds and runs all unit tests (target `shetran_tests`). Before, it built and ran only the visualisation parser tests
+
 ## V4.7.5 121026
 
 - replaced the `-error` command line option with `-wait-on-error`: a fatal error now waits for Enter only when it is given (dialog launches still always wait). `-error` is no longer accepted.

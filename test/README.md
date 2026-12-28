@@ -6,6 +6,9 @@ the visualisation parser tests, the open-channel row-width test described under
 series*, those of the time step described under *Time control*, those of the met
 and boundary series described under *Time series*, those of the hotstart file described under
 *State store tests*, and those of held messages described under *Message tests*.
+The target `shetran_tests` builds all of them; `--test` of the build scripts
+builds it and runs `ctest`. A new test program must be added to this target at
+the end of `test/CMakeLists.txt`.
 
 # Visualisation parser tests
 

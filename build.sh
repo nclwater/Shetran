@@ -31,7 +31,7 @@ Options:
   -j, --jobs N            Number of parallel jobs (default: ${JOBS})
   --ford                  Generate FORD documentation after a successful build
   --docs-only             Generate FORD documentation only (no compile)
-  --test                  Build and run the visualisation parser tests
+  --test                  Build and run all unit tests
   -h, --help              Show this help message
 
 With gfortran, a C compiler of the same GCC major version is selected
@@ -274,7 +274,7 @@ esac
 echo "INFO: Build type:      $BUILD_TYPE"
 echo "INFO: Compiler:        $COMPILER"
 echo "INFO: Build directory: $BUILD_DIR"
-echo "INFO: Parser tests:    $RUN_TESTS"
+echo "INFO: Unit tests:      $RUN_TESTS"
 
 # Clean build directory if requested
 if $CLEAN_BUILD; then
@@ -288,8 +288,8 @@ if $CLEAN_APP_ONLY; then
         echo "INFO: Cleaning SHETRAN artifacts in: $BUILD_DIR"
         rm -f "$BUILD_DIR/bin/shetran"
         rm -rf "$BUILD_DIR/CMakeFiles/SHETRAN.dir"
-        rm -f "$BUILD_DIR/test/bin/visualisation_read_tests"
-        rm -rf "$BUILD_DIR/test/CMakeFiles/visualisation_read_tests.dir"
+        rm -rf "$BUILD_DIR/test/bin"
+        rm -rf "$BUILD_DIR"/test/CMakeFiles/*_tests.dir
         find "$BUILD_DIR" -maxdepth 1 -type f \( -name "*.mod" -o -name "*.smod" \) -delete
     else
         echo "INFO: Build directory does not exist yet. --clean-app has nothing to clean."
@@ -321,15 +321,15 @@ fi
 cmake "${BUILD_ARGS[@]}"
 
 if $RUN_TESTS; then
-    echo "INFO: Building visualisation parser tests..."
-    TEST_BUILD_ARGS=(--build . --target visualisation_read_tests --parallel "$JOBS")
+    echo "INFO: Building unit tests..."
+    TEST_BUILD_ARGS=(--build . --target shetran_tests --parallel "$JOBS")
     if $VERBOSE; then
         TEST_BUILD_ARGS+=(--verbose)
     fi
     cmake "${TEST_BUILD_ARGS[@]}"
 
-    echo "INFO: Running visualisation parser tests..."
-    ctest --output-on-failure -R '^visualisation_read\.'
+    echo "INFO: Running unit tests..."
+    ctest --output-on-failure
 fi
 
 popd >/dev/null
@@ -341,7 +341,7 @@ echo "  Compiler:     $COMPILER"
 echo "  Build type:   $BUILD_TYPE"
 echo "  Build dir:    $BUILD_DIR"
 echo "  Executable:   $BUILD_DIR/bin/shetran"
-echo "  Parser tests: $RUN_TESTS"
+echo "  Unit tests:   $RUN_TESTS"
 echo
 
 if $GENERATE_FORD; then

@@ -79,7 +79,7 @@ On Windows, CMake also generates and compiles a version resource into `shetran.e
 * `-v, --verbose`   : Enable verbose build output.
 * `--ford`          : Generate FORD documentation after a successful build.
 * `--docs-only`     : Generate FORD documentation only (no compile).
-* `--test`          : Build and run the visualisation parser CTest suite.
+* `--test`          : Build and run all unit tests (CTest).
 * `-h, --help`      : Show help message.
 
 **Examples:**
@@ -92,7 +92,7 @@ build.bat -t Release -v        :: Verbose Release build
 build.bat -t ReleaseNative     :: Max local optimization (may be non-portable)
 build.bat --ford               :: Build and generate FORD docs
 build.bat --docs-only          :: Generate FORD docs without compiling
-build.bat -t Debug --test      :: Build Debug and run parser tests
+build.bat -t Debug --test      :: Build Debug and run unit tests
 ```
 
 `--clean` and `--clean-app` are mutually exclusive.
@@ -432,7 +432,7 @@ Important options:
 * `-v, --verbose`: verbose build output.
 * `--ford`: generate FORD docs after a successful build.
 * `--docs-only`: generate FORD docs only.
-* `--test`: build and run the visualisation parser CTest suite.
+* `--test`: build and run all unit tests (CTest).
 
 Examples:
 

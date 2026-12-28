@@ -401,3 +401,16 @@ set_tests_properties(visualisation_read.examples PROPERTIES
     WORKING_DIRECTORY "${VISUALISATION_TEST_SCRATCH_DIR}"
     LABELS "visualisation;examples"
 )
+
+# All test programs, built by `build.sh --test` and `build.bat --test`. A new
+# test program must be added here.
+add_custom_target(shetran_tests)
+add_dependencies(shetran_tests
+    visualisation_read_tests
+    oc_row_width_tests
+    input_series_tests
+    time_control_tests
+    state_store_tests
+    messages_tests
+    time_series_tests
+)
