@@ -80,7 +80,9 @@ It does not prove that a reference points to the right place; step 4 checks that
 - Records use the six columns of the Word tables. The column titles repeat at the top of every landscape
   page, so no table header is needed in the text.
 - Escape a leading equals sign: `[\= 1 gives ...]`. Otherwise it becomes a heading.
-- "Start of loop" and "End of loop" lines use `#loop-marker[...]`.
+- "Start of loop" and "End of loop" lines use `#loop-start[...]` and `#loop-end[...]`.
+- Text directly before a record goes into `#between[...]`; a plain paragraph would touch the record.
+- The contents of a text file are shown with `listing(read("..."))` inside a figure with `kind: image`.
 - Long formats wrap after a comma or slash.
 
 ## Other content

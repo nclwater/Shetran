@@ -49,7 +49,8 @@
   // vars is a dictionary, or an array of (name, description) if a name needs markup.
   let vars = if type(r.vars) == dictionary { r.vars.pairs() } else { r.vars }
   grid(columns: columns, column-gutter: _gutter, row-gutter: 7pt, align: horizon,
-    if r.format != none { _format(r.format) }, r.items,
+    if r.format != none { _format(r.format) },
+    { show ",": it => it + sym.zws; r.items },  // lists without spaces may wrap, too
     ..for (name, description) in vars {
       (if type(name) == str { raw(name) } else { name }, description)
     })
@@ -63,23 +64,34 @@
   let layout = if rows.first().variable == none { "standard" } else { "variable" }
   let (first, format-column, ..rest) = _layouts.at(layout).columns
   let size = rows.map(r => 1 + r.vars.len()).sum()
+  let long = size > 14
   let body = {
     _records.step()
     // Every second record is shaded. Records of normal length stay on one page, and a title
     // line stays with the line that follows it.
     context block(width: 100%, above: 0pt, below: 0pt,
-      breakable: size > 14, sticky: size == 1 and layout == "standard",
+      breakable: long, sticky: size == 1 and layout == "standard",
       fill: if calc.even(_records.get().first()) { band },
       stroke: (y: 0.4pt + luma(150)), inset: (x: 4pt, y: 5pt), {
         set text(size: 9.5pt)
         set par(justify: false)
-        grid(columns: (first, ..rest), column-gutter: _gutter, row-gutter: 7pt,
-          align: horizon,
-          grid.cell(rowspan: rows.len(), if code != none { strong(code) }),
-          ..for r in rows {
-            ([#metadata(layout)<record-layout>] + _description(r, (format-column, 1fr)),
-              ..if layout == "standard" { (r.repeat, r.only-if, r.notes) } else { (r.variable, r.only-if) })
-          })
+        [#metadata(none)<record-start>]
+        let align = if long { top } else { horizon }  // a long record may run over several pages
+        let style = (column-gutter: _gutter, row-gutter: 7pt, align: align)
+        // The rows, without the code. A single note is centred beside all rows.
+        let notes = rows.filter(r => r.notes != none)
+        let beside = layout == "standard" and notes.len() == 1
+        let columns = if beside { rest.slice(0, -1) } else { rest }
+        let body = grid(columns: columns, ..style, ..for r in rows {
+          ([#metadata(layout)<record-layout>] + _description(r, (format-column, 1fr)),
+            ..if beside { (r.repeat, r.only-if) }
+              else if layout == "standard" { (r.repeat, r.only-if, r.notes) }
+              else { (r.variable, r.only-if) })
+        })
+        let title = if code != none { strong(code) }
+        if beside { grid(columns: (first, 1fr, rest.last()), ..style, title, body, notes.first().notes) }
+        else { grid(columns: (first, 1fr), ..style, title, body) }
+        [#metadata(none)<record-end>]
       })
   }
   if code == none { return body }  // a few files have lines without a code
@@ -88,7 +100,11 @@
 }
 
 // "START OF LOOP ..." and "END OF LOOP ..."
-#let loop-marker(body) = block(above: 1.2em, below: 1.2em, strong(body))
+#let loop-start(body) = block(above: 1.2em, below: 1.2em, sticky: true, strong(body))
+#let loop-end(body) = block(above: 1.2em, below: 1.2em, strong(body))
+
+// A remark or condition between two records; it stays with the record that follows.
+#let between(body) = block(above: 1.2em, below: 0.9em, sticky: true, body)
 
 // Show rules that records need; applied by the template.
 #let record-rules(doc) = {
@@ -97,9 +113,24 @@
   doc
 }
 
+// Contents of a text file, shown as a figure.
+#let listing(content) = block(width: 100%, stroke: 0.5pt + luma(150), inset: 7pt, {
+  set align(left)
+  set par(leading: 0.42em)
+  text(size: 8.5pt, raw(content, block: true))
+})
+
 // Landscape pages. Where records appear, their column titles are repeated in the page header.
 #let landscape(doc) = page(flipped: true, header: context {
-  let found = query(<record-layout>).filter(m => m.location().page() == here().page())
+  let current = here().page()
+  let found = query(<record-layout>).filter(m => m.location().page() == current)
+  // A page may also hold only the continuation of a long record.
+  if found.len() == 0 {
+    let earlier = query(<record-layout>).filter(m => m.location().page() < current)
+    let ended = query(<record-end>).filter(m => m.location().page() < current)
+    let started = query(<record-start>).filter(m => m.location().page() < current)
+    if started.len() > ended.len() { found = (earlier.last(),) }
+  }
   if found.len() > 0 {
     let layout = _layouts.at(found.first().value)
     set text(size: 9pt, weight: "bold")

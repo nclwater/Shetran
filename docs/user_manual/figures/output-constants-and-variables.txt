@@ -1,0 +1,34 @@
+Full list of constants recorded in the HDF5 file
+E-varies with subsurface elevation
+soil_typ     E   -        -       Soil type
+surf_elv         m        -       Elevation of surface
+vert_thk     E   m        -       Cell vertical thickness
+r_span           m       faces    radial spans, measured along radial
+                         from gridsquare centroid
+number           -        -       Index number
+centroid         m        X_Y     coordinates of cell centroid
+grid_dxy         m        X_Y     Grid thicknesses
+--------------------------------------------------------------------
+Full list of variables that can be recorded in the HDF5 file
+E-varies with subsurface elevation; C-varies with contaminant no
+S-varies with sediment fraction no
+net_rain         mm/hour  -       Net rainfall
+pot_evap         mm/hour  -       Potential Evapotranspiration
+trnsp            mm/hour  -       Transpiration
+srf_evap         mm/hour  -       Evaporation from soil surface
+int_evap         mm/hour  -       Evaporation from intercepted storage
+drainage         mm/hour  -       Drainage from intercepted storage
+can_stor         mm       -       Canopy storage
+v_flow     E     m/s      -       Vertical flows
+snow_dep         mm        -      Snow pack depth
+ph_depth         m        -       Phreatic depth below surface
+ovr_flow         m3/s     faces   Overland flow
+srf_dep          m        -       Surface water depth
+psi        E     m        -       Soil water potential
+theta      E     m3/m3    -       Soil water content
+s_t_dp           mm       -       Total depth of sediment
+s_v_er           mm/day   -       Rate of ground surface erosion
+s_dis      S     kg/s     faces   Sediment discharge rate
+c_c_dr     E C   -        -       Rel. conc. in soil dynamic region
+c_c_ds     E C   -        -       Rel. conc. in soil dead-space
+bal_err          m        -       Water mass balance error

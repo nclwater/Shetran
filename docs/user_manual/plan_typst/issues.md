@@ -23,6 +23,21 @@ Tick an item when it is corrected in the Typst source.
 - [ ] 3.1: "see section 2.12" for the visualisation plan → section 2.13.
 - [ ] 3.2: "three parent directories", but four are listed.
 - [ ] Appendix A: "defintions", "identifer", "subscipt".
+- [ ] 2.3, ET14: "specified on record ET" → `ET8`, where CSTCAP is read.
+- [ ] 2.4, OC21, OC27: "polynominal" → "polynomial".
+- [ ] 2.5.1, VS03: "from from the VS". VS04: item list `NSZMAX` → `VSZMAX`. VS05: "Sprecific".
+      VS08: "defintions". VS16b: "fir each".
+- [ ] 2.5.1, VS12a note: "the water from the spring" → "from the well".
+- [ ] 2.5.1, VS13a: the item list `IEL,NVSWLC,IWT` is copied from VS12a; the description has `NVSSPT`.
+- [ ] 2.7, BK10: closing bracket missing in the format.
+- [ ] 2.9: `NINIT` → `NINT`, the Fortran function named in the same sentences.
+- [ ] 2.11: "six types of boundary data files", but Table 2.2 lists eight.
+- [ ] 2.12.1, MN13, MN14: units without superscripts.
+- [ ] 2.13, Table 2.5: "when a variables with" (twice).
+- [ ] 3.1: "INITYP in VS03: in the vsd file": stray colon. 3.3: `soil_type` → `soil_typ`, as in Figure 2.3.
+- [ ] 3.4: "HDView", "looking a small set", "Further dataset".
+- [ ] Appendix A: "Analygous"; the item list of format FG names the array `IG`.
+- [ ] Appendix B: "size group I" → i, as in the formula.
 
 ## Decide (user / Steve Birkinshaw)
 
@@ -49,3 +64,8 @@ Tick an item when it is corrected in the Typst source.
 - [ ] 1.6.6: "Note: this needs updating" about the `helpmessages` folder. Does the folder still exist?
 - [ ] 2.9, CM17: a known bug is described, and the text mixes `DBDI` and `DBI`. Is it still there?
 - [ ] 3.1: links to HDFView differ between 1.1 and 3.1, and the second may be out of date.
+- [ ] 2.3, ET18: refers to `DDZ(I,L)` in "the UZ data file (line UZ21)", which no longer exists. VS08a?
+- [ ] 2.5.2: `ZVSPSL` is the "initial phreatic surface *element*". Elevation, or depth as in 2.7?
+- [ ] 2.9, CM51: the symbol `kd#1` looks like a lost special character.
+- [ ] Appendix A, format FA: components b and c are both "present only if NCAT=0". For c, the values for each
+      category, it should probably be NCAT>0.

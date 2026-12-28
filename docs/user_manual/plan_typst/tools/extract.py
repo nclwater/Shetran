@@ -299,7 +299,8 @@ def main():
                 if el.find(W + 'pPr/' + W + 'numPr') is not None:
                     mark = '- '
                 if re.match(r'(START|END|Start|End) of (LOOP|Loop|CHANNEL)', text, re.I) and mark == '':
-                    buf.append(f'#loop-marker[{inline(el)}]\n')
+                    text = inline(el)
+                    buf.append(f'#loop-{"end" if text.upper().startswith("END") else "start"}[{text}]\n')
                     continue
                 buf.append(mark + inline(el) + '\n')
         elif el.tag == W + 'tbl' and started:

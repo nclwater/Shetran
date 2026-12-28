@@ -13,7 +13,7 @@
     inset: 5pt,
     fill: (_, y) => if y == 0 { luma(215) } else if calc.even(y) { band },
   )
-  set table.cell(align: horizon)
+  set table.cell(align: horizon, breakable: false)
   show table.cell.where(y: 0): strong
   show table: set par(justify: false)
   show link: set text(fill: rgb("#1a4f8a"))

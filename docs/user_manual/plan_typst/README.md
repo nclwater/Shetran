@@ -32,7 +32,7 @@ Never mark a step `done` if its check failed or was skipped.
 | 1 | Extract the Word manual | done |
 | 2 | Template, record function and pilot section | done |
 | 2a | **User approves the look of the pilot** | done, with changes |
-| 3.01–3.20 | Convert the sections (checklist in `steps.md`) | not started |
+| 3.01–3.20 | Convert the sections (checklist in `steps.md`) | done |
 | 4 | Internal references | not started |
 | 5 | Full check against the Word manual | not started |
 | 6 | Fix obvious text errors | not started |
@@ -77,3 +77,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 1 | `CMakeLists.txt` raised to 4.7.5.0, as approved. 297 input lines extracted, both text boxes present. `compare.py` finds a deliberately deleted line. |
 | 2026-12-28 | 2 | 2.2 Frame (3.03) and 2.8 Sediment (3.10) converted. No words missing against Word; the extra words in 2.2 are the labels of the redrawn figure and two table headings. All other sections are stubs marked "Not converted yet". |
 | 2026-12-28 | 2a | User asked for a larger Figure 2.1 with clear labels, banded tables and vertical centring. Done; further rows of an input line are now `row()` inside `record()`. |
+| 2026-12-28 | 3 | All sections converted. `compare.py`: nothing missing except typed heading numbers and a stray "NY" in SM11, which repeats the repeat count. Added words are new table headings, `°C` for "oC", and INTYPE repeated for its real-variable cases. The 297 input lines are in Word's order. Names and descriptions compared with the Word pages; word order checked in chapters 1 and 3, 2.13 and Appendix A. Strict compile (no missing link targets): 74 pages, all looked at. |

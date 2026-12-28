@@ -29,7 +29,7 @@ missing words when a line is deliberately deleted from a test copy.
 ## 2. Template, record function and pilot
 
 1. Copy `prototype/` to the layout in `design.md`; add the title page, contents, lists of tables and
-   figures, and `loop-marker`. Pass the version on to `summary.typ`.
+   figures, and the loop lines. Pass the version on to `summary.typ`.
 2. Convert two pilot sections: 2.2 Frame (3.03) and 2.8 Sediment (3.10). They cover both table layouts,
    Figure 2.1, Table 2.1 and the term-list notes.
 3. Redraw Figure 2.1 as a clean SVG from the PDF page (page 17 of the manual's own numbering).
@@ -55,26 +55,26 @@ including errors; add those to `issues.md`. Tick a section only when all of thes
 
 | Done | Step | Section | Input lines | Notes |
 |:--|:--|:--|:--|:--|
-| [ ] | 3.01 | Summary, 1 Introduction | – | Tables 1.1, 1.2; Figure 1.1 |
-| [ ] | 3.02 | 2.1 Introduction | – | FR40 and FR42 are named as removed lines: plain text, no link |
+| [x] | 3.01 | Summary, 1 Introduction | – | Tables 1.1, 1.2; Figure 1.1 |
+| [x] | 3.02 | 2.1 Introduction | – | FR40 and FR42 are named as removed lines: plain text, no link |
 | [x] | 3.03 | 2.2 Frame | 48 | Pilot. Table 2.1, Figure 2.1 |
-| [ ] | 3.04 | 2.3 Evapotranspiration | 18 | Loop ET7–ET18; `BMETDATES` has no line code |
-| [ ] | 3.05 | 2.4 Overland/channel | 38 | Boundary types 7–11 are subheadings in the text |
-| [ ] | 3.06 | 2.5.1 Subsurface data (VSD) | 31 | Many symbols and subscripts |
-| [ ] | 3.07 | 2.5.2 Initial conditions (VSI) | 0 | Has format rows but no line codes |
-| [ ] | 3.08 | 2.6 Snowmelt | 16 | |
-| [ ] | 3.09 | 2.7 Bank elements | 8 | Loop over 13 array variables; INTYPE cases |
+| [x] | 3.04 | 2.3 Evapotranspiration | 18 | Loop ET7–ET18; `BMETDATES` has no line code |
+| [x] | 3.05 | 2.4 Overland/channel | 38 | Boundary types 7–11 are subheadings in the text |
+| [x] | 3.06 | 2.5.1 Subsurface data (VSD) | 31 | Many symbols and subscripts |
+| [x] | 3.07 | 2.5.2 Initial conditions (VSI) | 0 | Has format rows but no line codes |
+| [x] | 3.08 | 2.6 Snowmelt | 16 | |
+| [x] | 3.09 | 2.7 Bank elements | 8 | Loop over 13 array variables; INTYPE cases |
 | [x] | 3.10 | 2.8 Sediment | 20 | Pilot. Five columns; long notes |
-| [ ] | 3.11 | 2.9 Contaminants | 37 | Code and format in separate rows; loop CM25–CM26 |
-| [ ] | 3.12 | 2.10 Meteorology | 11 | `ME1` twice; `TA`/`DEL` and `NM` misaligned |
-| [ ] | 3.13 | 2.11 Boundary conditions | 2 | Table 2.2 |
-| [ ] | 3.14 | 2.12.1 Nitrogen and carbon | 54 | Mostly seven columns |
-| [ ] | 3.15 | 2.12.2–2.12.4 Nitrate inputs | 14 | |
-| [ ] | 3.16 | 2.13 Output specification | – | Tables 2.3–2.5; Figures 2.2, 2.3 as listings |
-| [ ] | 3.17 | 3.1–3.3 Results | – | Tables 3.1, 3.2; Figures 3.1–3.4 |
-| [ ] | 3.18 | 3.4 Variables | – | Not styled as a heading in Word; Figures 3.5–3.7 |
-| [ ] | 3.19 | Appendix A | – | Definitions as term lists |
-| [ ] | 3.20 | Appendix B | – | One displayed formula |
+| [x] | 3.11 | 2.9 Contaminants | 37 | Code and format in separate rows; loop CM25–CM26 |
+| [x] | 3.12 | 2.10 Meteorology | 11 | `ME1` twice; `TA`/`DEL` and `NM` misaligned |
+| [x] | 3.13 | 2.11 Boundary conditions | 2 | Table 2.2 |
+| [x] | 3.14 | 2.12.1 Nitrogen and carbon | 54 | Mostly seven columns |
+| [x] | 3.15 | 2.12.2–2.12.4 Nitrate inputs | 14 | |
+| [x] | 3.16 | 2.13 Output specification | – | Tables 2.3–2.5; Figures 2.2, 2.3 as listings |
+| [x] | 3.17 | 3.1–3.3 Results | – | Tables 3.1, 3.2; Figures 3.1–3.4 |
+| [x] | 3.18 | 3.4 Variables | – | Not styled as a heading in Word; Figures 3.5–3.7 |
+| [x] | 3.19 | Appendix A | – | Definitions as term lists |
+| [x] | 3.20 | Appendix B | – | One displayed formula |
 
 Commands, from the repository root (`X=build/manual_work/docx/word/document.xml`):
 
