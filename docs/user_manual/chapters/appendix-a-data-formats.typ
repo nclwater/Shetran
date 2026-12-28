@@ -6,11 +6,11 @@ The definitions should be interpreted within the context of FORTRAN 77 (ANSI X3.
 Each format corresponds to a sequence of formatted records within a data file.
 The first record of each format is always a title (or header).
 On input the contents of this record are transferred to a character variable of length 80, and are expected to contain some identifying code.
-Subsequent records within a format conform to the defintions below.
+Subsequent records within a format conform to the definitions below.
 
 In the following the “format name” is the name by which the given format may be referred to; and the “format identifier” and “input/output list” are as defined in the FORTRAN 77 Standard.
 The definition of “input/output list items” is extended here to include those embedded within an implied-DO list.
-Wherever practical, list-directed input/output is specified (in which case the format identifer is simply an asterisk).
+Wherever practical, list-directed input/output is specified (in which case the format identifier is simply an asterisk).
 
 Some of the following data input formats are rather complex; these are best interpreted with the help of example data sets.
 
@@ -52,7 +52,7 @@ Some of the following data input formats are rather complex; these are best inte
 
 / Format name: FG
 / Format identifier: \*
-/ Input/output list: IY,(IG(IX,IY),IX=1,nnnn) Analogous to the input/output list for format IG above.
+/ Input/output list: IY,(FG(IX,IY),IX=1,nnnn) Analogous to the input/output list for format IG above.
   FG is an array of type real or double precision.
 
 == Floating-point Element-array
@@ -68,7 +68,7 @@ Some of the following data input formats are rather complex; these are best inte
   \=0 no categories – use direct values; \
   \<0 special option (eg values derived from data defined elsewhere).
 
-*Note:* The following two components (where present) are repeated as a pair N2 times, with subscipt n increasing from 1 to N2.
+*Note:* The following two components (where present) are repeated as a pair N2 times, with subscript n increasing from 1 to N2.
 
 *Component a:* Link element values (present only if NCAT=0 and the number of link elements is non-zero).
 
@@ -82,7 +82,7 @@ Some of the following data input formats are rather complex; these are best inte
 
 Grid-element values for the array FA (with second subscript fixed at n) are defined in terms of FG values via SHETRAN’s grid-to-element conversion array.
 
-*Component c:* Values for each category (present only if NCAT=0).
+*Component c:* Values for each category (present only if NCAT\>0).
 
 / Format: F
 / Input/output list: ((FC(n,cat),n=1,N2),cat=1,NCAT) where FC is used temporarily to hold the values.
@@ -96,7 +96,7 @@ Grid-element values for the array FA (with second subscript fixed at n) are defi
 
 / Format: IG with FLAG=NCAT
 / Input/output list: IY,(IG(IX,IY),IX=1,nnnn), See format IG above.
-  Analygous to component d above, except that associations are made via the grid-to-element index array.
+  Analogous to component d above, except that associations are made via the grid-to-element index array.
 
 *NB:* Bank element values are defined by association with their neighbouring grid elements, provided such a neighbour exists; otherwise an association is made with the opposite bank.
 

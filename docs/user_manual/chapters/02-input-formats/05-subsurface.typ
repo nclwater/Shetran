@@ -30,7 +30,7 @@
     NCRBED: [Number of cells below the river bed],
     INITYP: [Type of initial conditions \
       \= 1 equilibrium profile of potentials, with uniform phreatic surface depth below ground, given by VSIPSD (#line-ref("VS04")) \
-      \= 2 equilibrium profile of potentials, with phreatic surface elevations for each element from from the VS initial conditions file (VSI) \
+      \= 2 equilibrium profile of potentials, with phreatic surface elevations for each element from the VS initial conditions file (VSI) \
       \= 3 potentials for each cell in each column read from the VS initial conditions file (VSI)],
   ))[NS,NCSZON,NCRBED,INITYP],
 )
@@ -44,7 +44,7 @@
     VSZMAX: [Maximum depth of a cell (m)],
     VSWV: [Value for w in the w-mean averaging of vertical hydraulic conductivity],
     VSWL: [Value for w in the w-mean averaging of lateral hydraulic conductivity],
-  ))[VSIPSD,VSZMIN,NSZMAX,VSWV,VSWL],
+  ))[VSIPSD,VSZMIN,VSZMAX,VSWV,VSWL],
 )
 
 #record(":VS05",
@@ -66,7 +66,7 @@
     ([K#sub[z]], [Saturated hydraulic conductivity in the z direction (m/day)]),
     ([θ#sub[sat]], [Volumetric saturated soil water content (porosity)]),
     ([θ#sub[res]], [Volumetric residual water content]),
-    ([S#sub[s]], [Sprecific storage (m#super[-1])]),
+    ([S#sub[s]], [Specific storage (m#super[-1])]),
     (`n`, [Van Genuchten n parameter]),
     ([α], [Van Genuchten α parameter (cm#super[-1])]),
   ))[K#sub[x],K#sub[y],K#sub[z], θ#sub[sat], θ#sub[res], S#sub[s], n, α],
@@ -105,7 +105,7 @@
   row(format: "(C80)")[Aquifer zone layer definitions],
   row(format: "(*)",
   vars: (
-    NCAT: [Number of categories for aquifer zone layer defintions],
+    NCAT: [Number of categories for aquifer zone layer definitions],
     NELEM: [Number of individual elements, for aquifer zone layer definitions],
   ))[NCAT,NELEM],
 )
@@ -214,7 +214,7 @@
 
 #record(":VS12a",
   row(format: "(C80)", only-if: [NVSWL \> 0])[Well element data],
-  row(format: "(*)", repeat: [NW], only-if: [NVSWL \> 0], notes: [If IWT is less than or equal to zero the water from the spring is removed from the catchment],
+  row(format: "(*)", repeat: [NW], only-if: [NVSWL \> 0], notes: [If IWT is less than or equal to zero the water from the well is removed from the catchment],
   vars: (
     IEL: [Element number of the well],
     NVSWLC: [Well element category number],
@@ -242,7 +242,7 @@
   vars: (
     IEL: [Element number of the spring],
     NVSSPT: [Target element for the water from the spring],
-  ))[IEL,NVSWLC,IWT],
+  ))[IEL,NVSSPT],
 )
 
 #record(":VS13b",
@@ -290,7 +290,7 @@
   row(format: "(C80)", repeat: [NLB], only-if: [( NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0 ) and NLB \> 0])[Layer numbers for each category],
   row(format: "(*)", repeat: [NLB], only-if: [( NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0 ) and NLB \> 0],
   vars: (
-    NVSL: [Layer numbers fir each boundary condition and category type],
+    NVSL: [Layer numbers for each boundary condition and category type],
   ))[NVSL(I),I=1,NLDUM],
 )
 
@@ -315,7 +315,7 @@
 
 #record(none, format: "(*)", only-if: [INITYP = 2 (#line-ref("VS03"))],
   vars: (
-    ZVSPSL: [Initial phreatic surface element for each element],
+    ZVSPSL: [Initial phreatic surface elevation for each element],
   ))[ZVSPSL(IEL),IEL=1,NEL]
 
 #record(none, format: "(*)", repeat: [NEL], only-if: [INITYP = 3 (#line-ref("VS03"))],

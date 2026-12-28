@@ -33,7 +33,7 @@ The sediment input parameters are organized into groups:
   row(variable: [NFINE], only-if: [NLF \> 0])[Number of fine sediment size groups],
 )
 #record(":SY12",
-  row(format: "F", variable: [FRCRIT])[Upper limit in mobile sediment concentration],
+  row(format: "F", variable: [FPCRIT])[Upper limit in mobile sediment concentration],
   row(variable: [DLSMAX])[Threshold depth of loose sediment above which erosion is zero (m)],
   row(variable: [ALPHA], only-if: [NLF \> 0])[Ratio of settling to re-suspension critical shear stress for fines],
   row(variable: [CONCOB], only-if: [NLF \> 0])[Mobile sediment concentration threshold for over bank flow],
@@ -42,7 +42,7 @@ The sediment input parameters are organized into groups:
   row(variable: [FICRIT], only-if: [NLF \> 0])[Mobile fine sediment concentration threshold for infiltration],
 )
 
-#record(":SY21", format: "F", variable: [(DRSED(sed),sed=1,NSED])[Particle diameters representing each sediment size group (m)]
+#record(":SY21", format: "F", variable: [(DRSED(sed),sed=1,NSED)])[Particle diameters representing each sediment size group (m)]
 
 #record(":SY22",
   row(format: "F", variable: [(GKR(soil),])[Raindrop and drip soil erodibility coefficient (J#super[-1])],
@@ -91,11 +91,11 @@ The sediment input parameters are organized into groups:
 
 / ISGSED: Enter 0 to instruct SHETRAN to use the Yalin formula to calculate the overland flow sediment transport capacity, or 1 for the Engelund-Hansen formula. (Any other value gives rise to a transport capacity of zero).
 
-  Note a) both formulae were derived for noncohesive sediment transport in channels, and their appropriatness for overland flow is in question, especially during rainfall when they are expected to under-predict concentrations, & b) both formulae are bounded by FPCRIT (see below).
+  Note a) both formulae were derived for noncohesive sediment transport in channels, and their appropriateness for overland flow is in question, especially during rainfall when they are expected to under-predict concentrations, & b) both formulae are bounded by FPCRIT (see below).
 
 / ISTEC: Enter 1 to instruct SHETRAN to use a simple formulae based on fractional clay content to calculate critical shear stress for flow erosion, or any other number for the Shields formula.
 
-/ ISSYOK: The first check is on the first non-initilization call to the SY component.
+/ ISSYOK: The first check is on the first non-initialization call to the SY component.
   Values less than 1 give no checking
 
 / ISACKW: Enter 0 to instruct SHETRAN to use the Engelund-Hansen formula to calculate channel flow sediment transport capacity, 1 for Ackers-White, or 2 for Ackers-White-Day.
@@ -135,16 +135,16 @@ The sediment input parameters are organized into groups:
 / DRSED: This should be a list of representative sediment diameters (in meters) for each sediment size group.
   The list should be in increasing order beginning with a maximum of one diameter representing fine material.
 
-/ RHOSO: This should be set to equal (1-THSAT)\*ρ#sub[sed] , where )ρ#sub[sed] is the density of the sediment particles, usually 2650 kg m#super[-3], and THSAT is the saturated soil moisture content and is specified by the user in the .uzd file.
+/ RHOSO: This should be set to equal (1-THSAT)\*ρ#sub[sed], where ρ#sub[sed] is the density of the sediment particles, usually 2650 kg m#super[-3], and THSAT is the saturated soil moisture content and is specified by the user in the .uzd file.
   There is a general note about the densities used by the sediment code in @app-sediment-concentration.
 
 / FPCLAY: This parameter is not used if the critical shear stress is calculated using the Shields formula.
 
 / SOSDFN: This represents the composition of soil before it is eroded.
   It should be a list of NSED numbers, some of which can be 0.0.
-  The first number is the fraction by mass of soil in the smallest size group, the last is the fraction in the largesr size group, and the sum of the numbers in each row should be 1.0. each fraction should correspond to a representative sediment particle diameter given for DRSED.
+  The first number is the fraction by mass of soil in the smallest size group, the last is the fraction in the largest size group, and the sum of the numbers in each row should be 1.0. Each fraction should correspond to a representative sediment particle diameter given for DRSED.
 
-/ DRDRIP: Note that all values of DRDRIP must be non-zero, even for a vegetation type representating bare soil or rock.
+/ DRDRIP: Note that all values of DRDRIP must be non-zero, even for a vegetation type representing bare soil or rock.
 
 / PBSED: This number is of relevance to all the sediment in the channel link elements, since sediment in suspension is quantified by the volume it would occupy were it to settle on the bed such that its porosity was PBSED.
 

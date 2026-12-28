@@ -8,7 +8,7 @@ Head data are interpolated to give the value at the computational time.
 
 Each file contains data for several categories.
 The elements associated with each category are input in the data files for the relevant component.
-The six types of boundary data files are given in @tab-boundary-files.
+The eight types of boundary data files are given in @tab-boundary-files.
 
 #figure(
   caption: [Time-varying boundary data files],
@@ -21,7 +21,7 @@ The six types of boundary data files are given in @tab-boundary-files.
     [Lateral subsurface head boundary], [metres above datum], [NVSLH \* NLB(I), I=1,NVSLH (#line-ref("VS11") and #line-ref("VS16"))], [NVSLH \>0],
     [Lateral subsurface head gradient boundary], [\-], [NVSLG \* NLB(I), I=1,NVSLG (#line-ref("VS11") and #line-ref("VS16"))], [NVSLG \>0],
     [Bottom flow boundary], [m/s], [NVSBF (#line-ref("VS11"))], [NVSBF \>0],
-    [Bottom head boundary], [metres above datum], [NVSBG (#line-ref("VS11"))], [NVSBG \>0],
+    [Bottom head boundary], [metres above datum], [NVSBH (#line-ref("VS11"))], [NVSBH \>0],
     [Overland/channel flow boundary], [m#super[3]/s], [NOCFB (#line-ref("OC21"))], [NOCFB\>0],
     [Overland/channel head boundary], [metres above ground], [NOCHB (#line-ref("OC21"))], [NOCHB\>0],
   ),

@@ -83,7 +83,7 @@
 
 #record("ET14", format: "(2G7.3)", repeat: [NV, NUMCST (#line-ref("FR29"), #line-ref("ET12"))], notes: [The last value of TIMCST must exceed the length of the simulation period and the differences between successive values of TIMCST must exceed the difference between successive values of METIME. \ Lines #line-ref("ET11")-#line-ref("ET14") may be repeated for other time-varying parameters.],
   vars: (
-    RELCST: [Ratio of value of CSTCAP at time TIMCST to the initial value of CSTCAP at time zero (specified on record ET).],
+    RELCST: [Ratio of value of CSTCAP at time TIMCST to the initial value of CSTCAP at time zero (specified in line #line-ref("ET8")).],
     TIMCST: [Specified time (days).],
     J: [Row index.],
   ))[RELCST(I,J), TIMCST(I,J)]

@@ -13,7 +13,7 @@ Four ASCII data files are also written during or at the end of the simulation.
 - Hourly discharge at the outlet
 - Daily mass balance data averaged over the entire catchment
 - Phreatic surface levels and head data for each finite difference cell at the end of the simulation.
-  This can be used for hot start data by copying the data to a vsi file, adding a line to the rundata file and changing INITYP in #line-ref("VS03"): in the vsd file.
+  This can be used for hot start data by copying the data to a vsi file, adding a line to the rundata file and changing INITYP in #line-ref("VS03") in the vsd file.
 - Discharge at the outlet every timestep
 
 The main advantage of HDF5 is that it is an open and widely-used format, so there are dozens of applications which can open HDF5 files and display, edit and plot the data they contain.
@@ -29,7 +29,7 @@ The frequency of recording can vary through time, following complex patterns spe
 
 == Catchment_Map and Catchment_Spreadsheet <sec-catchment-map>
 
-There are three parent directories: CATCHMENT_MAP, CATCHMENT_SPREADSHEET, CONSTANTS and VARIABLES in a shegraph.h5 file.
+There are four parent directories: CATCHMENT_MAP, CATCHMENT_SPREADSHEET, CONSTANTS and VARIABLES in a shegraph.h5 file.
 
 Double-clicking on _Catchment_map_ brings up the _SV4_elevations_ heading.
 Right clicking on the name and selecting _open as_ from the drop-down menu brings up a map of the elevations.
@@ -42,7 +42,7 @@ In the Image window selecting _image_ and _show_value_ from the drop down menu e
 
 #figure(
   image("../figures/hdfview-catchment-map-numbering.png", width: 100%),
-  caption: [Shegrpah.h5 file showing the _SV4_numbering_ in _Catchment_Map_],
+  caption: [Shegraph.h5 file showing the _SV4_numbering_ in _Catchment_Map_],
 ) <fig-catchment-map>
 
 == Constants <sec-constants>
@@ -61,7 +61,7 @@ So element type 1 is the grid square, types 2, 3, 4 and 5 are the banks on the n
     [grid_dxy], [Grid size (m) in the x and y direction],
     [number], [SHETRAN element number],
     [r_span], [Length of grid square (m) from the grid centroid to the edge of the grid square. Takes into account link and bank elements],
-    [soil_type], [Soil type in each cell],
+    [soil_typ], [Soil type in each cell],
     [surf_elv], [Ground surface elevation],
     [vert_thk], [Vertical height of each cell],
   ),
@@ -77,7 +77,7 @@ The three dimensions are defined by the dataset's attributes (to see these, clic
 
 #figure(
   image("../figures/hdfview-element-numbers.png", width: 100%),
-  caption: [Shegrpah.h5 file showing SHETRAN element numbers],
+  caption: [Shegraph.h5 file showing SHETRAN element numbers],
 ) <fig-element-numbers>
 
 #figure(
@@ -159,9 +159,9 @@ Also on the toolbar there is the word _Table_, clicking on this brings up a menu
 
 @fig-theta-image shows a 2-dimensional plot in an _ImageView_ window (make sure that _image_ is selected in the _Data Selection_ window if you want an image and not a spreadsheet).
 Several options, including options for contouring, colour palettes and animation, can be accessed by clicking on the word _image_ on the toolbar in the _ImageView_ window.
-The image size in HDView depends on the size of the dataset (a big set gives a big image).
-Magnification in HDFView has a limited range (x0.125 to x8), which is a bit annoying when looking a small set, as it gives a small image even when x8 is used. *Note*, that this has nothing to do with the HDF5 files. _Catchment_map_ has a simple form of magnification, so that a big image is seen in HDFView.
-Further dataset could be added in a similar manner.
+The image size in HDFView depends on the size of the dataset (a big set gives a big image).
+Magnification in HDFView has a limited range (x0.125 to x8), which is a bit annoying when looking at a small set, as it gives a small image even when x8 is used. *Note*, that this has nothing to do with the HDF5 files. _Catchment_map_ has a simple form of magnification, so that a big image is seen in HDFView.
+Further datasets could be added in a similar manner.
 
 #figure(
   image("../figures/hdfview-theta-image-view.png", width: 100%),

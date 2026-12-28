@@ -69,7 +69,7 @@ The following are rules for writing items:
     [BASIS], [word], [*_grid_as_grid_* - a grid has been entered and should be used \
       *_grid_as_list_* - a grid has been entered and should be used to create a list that holds all the elements in the grid \
       *_list_as_list_* - a list has been entered and should be used], [*_grid_as_grid_*],
-    [CONTAMINANT_NO], [integer], [A simulation can have several contaminants, numbered 1,2,3, ... It is a limitation of the output that data for only one contaminant is recorded per item. The contaminant number must be specified when a variables with 'C' against its name in @fig-output-items is specified in an item.], [0],
+    [CONTAMINANT_NO], [integer], [A simulation can have several contaminants, numbered 1,2,3, ... It is a limitation of the output that data for only one contaminant is recorded per item. The contaminant number must be specified when a variable with 'C' against its name in @fig-output-items is specified in an item.], [0],
     [EXTRA_DIMENSIONS], [word], [*-*: 0 values \
       *_left_right_*: 2 values \
       *_faces_*: 4 values in compass order: N, E, S, W \
@@ -82,7 +82,7 @@ The following are rules for writing items:
       *_squares_*: squares only \
       *_banks_*: banks only \
       *_rivers_*: rivers only], [*_all_*],
-    [SEDIMENT_NO], [integer], [Sediment fraction number. Sediment is simulated as a set of fractions, numbered 1,2,3, ... It is a limitation of the output that data for only one fraction is recorded per item. The sediment number must be specified when a variables with 'S' against its name in @fig-output-items is specified in an item. Sediment variables in @fig-output-items which do not have 'S' against their name apply to the total sediment (i.e. all fractions combined).], [0],
+    [SEDIMENT_NO], [integer], [Sediment fraction number. Sediment is simulated as a set of fractions, numbered 1,2,3, ... It is a limitation of the output that data for only one fraction is recorded per item. The sediment number must be specified when a variable with 'S' against its name in @fig-output-items is specified in an item. Sediment variables in @fig-output-items which do not have 'S' against their name apply to the total sediment (i.e. all fractions combined).], [0],
     [TIMES], [integer], [If, say, times is set at 9, the file should contain a set of times numbered 9, and this set will be used to control when data are recorded to the item's _time_ and _value_ datasets.], [0],
   ),
 ) <tab-plan-properties>
@@ -106,7 +106,7 @@ Lists, masks and time sets can be entered in any order.
 A mask is a logical array which covers a rectangular region of the catchment's SV4 grid (a mask may cover the whole grid).
 It shows which gridsquares in the region are to be switched on for data recording.
 The rectangular region for a mask is specified by its lowest and highest row and column numbers.
-All characters except '=' and'.' represent on.
+All characters except '=' and '.' represent on.
 For example, in @fig-plan-example, row 17 of mask 8 is `==11p...111111===`, so for this row of the catchment's grid, data will be recorded only for the 9 gridsquares marked with the characters '1' or 'p'.
 
 A list is simply a list of SHETRAN element numbers.

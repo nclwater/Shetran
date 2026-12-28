@@ -86,7 +86,7 @@ These are controlled by an input type, INTYPE:
 
 #between[*INTYPE = 4* (real variable)]
 
-#record("BK10", format: "(5(I7,F7.0)", only-if: [INTYPE=4 (#line-ref("BK4"))],
+#record("BK10", format: "(5(I7,F7.0))", only-if: [INTYPE=4 (#line-ref("BK4"))],
   vars: (
     IELEM: [Bank element number.],
     VALUE: [Value to be used for bank element IELEM.],

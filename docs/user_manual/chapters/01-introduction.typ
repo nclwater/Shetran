@@ -21,9 +21,9 @@ To run SHETRAN do the following:
   To run Shetran double-click Shetran.exe in the Shetran-Model folder.
   This opens a window (@fig-rundata-dialog).
   Use this to find the catchment's rundata directory, then double-click on the catchment's rundata file. \[Note, if Shetran immediately stops and the window disappears then run from a command prompt window, the error message will then remain in the window\]
-+ Look for a file named #emph[output\_CATCHMENT-NAME\_shegrpah.h5].
++ Look for a file named #emph[output\_CATCHMENT-NAME\_shegraph.h5].
 + Examine the output using any HDF5 application.
-  If, for example, HDFView is the default HDF5 application (it will be, if it is the only HDF5 application you have installed), double-clicking on #emph[\_CATCHMENT-NAME\_shegrpah.h5] will automatically open HDFView and load #emph[shegraph.h5].
+  If, for example, HDFView is the default HDF5 application (it will be, if it is the only HDF5 application you have installed), double-clicking on #emph[\_CATCHMENT-NAME\_shegraph.h5] will automatically open HDFView and load #emph[shegraph.h5].
   HDFView is freely available software that can be downloaded from https://www.hdfgroup.org/download-hdfview/ and Panoply from https://www.giss.nasa.gov/tools/panoply/download/
 
 #figure(
@@ -33,7 +33,7 @@ To run SHETRAN do the following:
 
 == Command line options <sec-command-line>
 
-The standard method of running SHETRAN is to double click on the shetran.exe in the progam directory.
+The standard method of running SHETRAN is to double click on the shetran.exe in the program directory.
 However there are other command line options that can be seen below:
 
 Syntax:
@@ -76,7 +76,7 @@ Then the outcome is as follows:
 
 A `-wait-on-error` option is available at the end of the command line entry.
 This means "Enter" is required if there is an error.
-E.g `Shetran -f C:\ouse\rundata\rundata.ouse --wait-on-error`
+E.g `Shetran -f C:\ouse\rundata\rundata.ouse -wait-on-error`
 
 == SHETRAN modules <sec-modules>
 
@@ -220,7 +220,7 @@ The catchment geometry and basic simulation control parameters are set up in the
 Logical flags (line #line-ref("FR25")) are used to control execution of the optional bank (BK), snowmelt (SM), sediment (SY) and contaminant (CM) modules.
 Parameter data are read in from the appropriate data file for each component or module selected.
 The frame and the basic flow components are all mutually inter-dependent and are automatically used in every simulation (evapotranspiration (ET), overland/channel (OC), variably saturated subsurface (VS)).
-The visulisation\_plan.txt file is used in every simulation and specifies the items to be recorded, when they are to be recorded, and for which locations in the catchment.
+The visualisation\_plan.txt file is used in every simulation and specifies the items to be recorded, when they are to be recorded, and for which locations in the catchment.
 
 Meteorological data are read in throughout the simulation.
 Two methods of reading in the meteorological data are available, controlled by a logical flag in the ET data file (line #line-ref("ET2")): full sets of meteorological data at regular intervals (MED file); or precipitation (PRD file) and potential evapotranspiration (EPD file), also read in at regular intervals.
@@ -258,7 +258,7 @@ The elevation of the impermeable bed at each bank element must be at least 0.5 m
 
 === Output <sec-output>
 
-The standard method of obtaining results from SHETRAN is via HDF files, with the type of output specified in the visulisation\_plan.txt file.
+The standard method of obtaining results from SHETRAN is via HDF files, with the type of output specified in the visualisation\_plan.txt file.
 When SV4 is run, an echo file is written automatically in the catchment's #emph[output] sub-directory as a file named check\_visualisation\_plan.txt.
 ASCII print output is held in a separate file for flow (PRI), sediment (SPR), contaminants (CPR) and nitrate (MNPR).
 These contain initialisation phase information, diagnostic warning and error messages, some further data output and summary statistics.

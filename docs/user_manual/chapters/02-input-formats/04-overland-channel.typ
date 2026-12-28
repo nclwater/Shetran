@@ -81,7 +81,7 @@
   vars: (
     NOCHB: [Number of head boundary categories.],
     NOCFB: [Number of flux boundary categories.],
-    NOCPB: [Number of polynominal function boundary categories.],
+    NOCPB: [Number of polynomial function boundary categories.],
   ))[NOCHB, NOCFB, NOCPB]
 
 #record("OC22", format: "(20A4)")[TITLE]
@@ -104,7 +104,7 @@
 
 #record("OC27", format: "(I7,1X,72I1)", repeat: [NY], only-if: [NOCPB \> 0 (#line-ref("OC21"))],
   vars: (
-    IDUM: [Array of polynominal function boundary categories for each grid element.],
+    IDUM: [Array of polynomial function boundary categories for each grid element.],
   ))[IY, (IDUM(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 

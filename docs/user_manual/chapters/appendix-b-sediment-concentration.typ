@@ -7,4 +7,4 @@ The mobile sediment concentration in the surface water of an element can thus be
 
 $ c_i = "FDEL"_i times rho $
 
-where c is the concentration of sediment in size group I (mass of sediment per unit water volume), FDEL is the non-dimensional concentration of sediment in size group I, and ρ is the bulk density of bed sediment in the case of channel link, or the bulk density of loose sediment in the case of a hillslope element.
+where c is the concentration of sediment in size group i (mass of sediment per unit water volume), FDEL is the non-dimensional concentration of sediment in size group i, and ρ is the bulk density of bed sediment in the case of channel link, or the bulk density of loose sediment in the case of a hillslope element.

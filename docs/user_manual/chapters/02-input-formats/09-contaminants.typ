@@ -113,7 +113,7 @@
 
 #record(":CM31",
   row()[Numbers of those columns, and concentrations in the flows],
-  row(format: "F", repeat: [NFEX (#line-ref("CM29"))], notes: [NCL=NINIT(FNCL); NINT is a FORTRAN77 intrinsic function])[(FNCL, (CCAPE(NCL,JCONT), JCONT=1, NCONCM))],
+  row(format: "F", repeat: [NFEX (#line-ref("CM29"))], notes: [NCL=NINT(FNCL); NINT is a FORTRAN77 intrinsic function])[(FNCL, (CCAPE(NCL,JCONT), JCONT=1, NCONCM))],
 )
 
 #record(":CM33",
@@ -127,7 +127,7 @@
 )
 
 #record(":CM37",
-  row(notes: [Reads into variable CCAPB or CCAPR corresponding to C#sub[b] or C#sub[R] (see line #line-ref("CM33")). \ NCL=NINIT(FNCL); NINT is a FORTRAN77 intrinsic function])[Numbers and concentrations for those columns],
+  row(notes: [Reads into variable CCAPB or CCAPR corresponding to C#sub[b] or C#sub[R] (see line #line-ref("CM33")). \ NCL=NINT(FNCL); NINT is a FORTRAN77 intrinsic function])[Numbers and concentrations for those columns],
   row(format: "F", repeat: [NCBC (#line-ref("CM35"))])[(FNCL, (CCAPB{or R} (NCL,JCONT), JCONT=1, NCONCM))],
 )
 
@@ -138,7 +138,7 @@
 
 #record(":CM41",
   row()[Three size fractions for each soil (used only if sediment component is not included in the simulation)],
-  row(format: "F", repeat: [NSCM (#line-ref("CM21"))], notes: [JSOIL=NINIT(FJSOIL); NINT is a FORTRAN77 intrinsic function])[(FJSOIL, (SOFN(JSOIL,JFN), JFN=1, 3))],
+  row(format: "F", repeat: [NSCM (#line-ref("CM21"))], notes: [JSOIL=NINT(FJSOIL); NINT is a FORTRAN77 intrinsic function])[(FJSOIL, (SOFN(JSOIL,JFN), JFN=1, 3))],
 )
 
 #record(":CM43",
@@ -163,17 +163,17 @@
 
 #record(":CM51",
   row()[Reference Kd for each particle size, for each contaminant (kd\##sub[1])],
-  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINIT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (KDDLS(JSEDS,JCONT), JSEDS=1, NSEDCM))],
+  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (KDDLS(JSEDS,JCONT), JSEDS=1, NSEDCM))],
 )
 
 #record(":CM53",
   row()[Coefficients for exchange between soil regions, for each contaminant (α#sub[0])],
-  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINIT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (ALPHA(JSOIL,JCONT), JSOIL=1, NSCM))],
+  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (ALPHA(JSOIL,JCONT), JSOIL=1, NSCM))],
 )
 
 #record(":CM55",
   row()[Fraction of adsorption sites in dynamic region, for each contaminant (f)],
-  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINIT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (FADS(JSOIL,JCONT), JSOIL=1, NSCM))],
+  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (FADS(JSOIL,JCONT), JSOIL=1, NSCM))],
 )
 
 #record(":CM57",
@@ -188,5 +188,5 @@
 
 #record(":CM61",
   row()[Dispersivity for each contaminant, and each soil type],
-  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINIT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (DISPDT(JSOIL, JCONT), JSOIL=1, NSCM))],
+  row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (DISPDT(JSOIL, JCONT), JSOIL=1, NSCM))],
 )

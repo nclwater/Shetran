@@ -38,7 +38,7 @@
   ))[IEYEAR, IEMTH, IEDAY, IEHOUR, IEMIN]
 
 #record("FR7a")[TITLE]
-#record("FR7b", format: "(*)", notes: [If the sediment or contaminant components are not included (see line #line-ref("FR25"), lines #line-ref("FR7a")-#line-ref("FR7d") are ignored.],
+#record("FR7b", format: "(*)", notes: [If the sediment or contaminant components are not included (see line #line-ref("FR25")), lines #line-ref("FR7a")-#line-ref("FR7d") are ignored.],
   vars: (
     JSYEAR: [Start year for sediment simulation.],
     JSMTH: [Start month for sediment simulation.],
@@ -88,14 +88,14 @@
   ))[DTAO, IAOUT, BINFRP, BFRTS1, BFRTS2, BSTORE, PSTART]
 
 #record("FR20", format: "(20A4)")[TITLE]
-#record("FR21", format: "(4F7.0,0L7)", notes: [Parameters PMAX and PALFA are hardcoded; \ PMAX = 1.0 \ PALFA = 0.15 \ Values entered into the frd file are ignored. The maximum allowable value for TMAX is 2 hours. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, the enable the system to cope with imbalances in initial conditions],
+#record("FR21", format: "(4F7.0,L7)", notes: [Parameters PMAX and PALFA are hardcoded; \ PMAX = 1.0 \ PALFA = 0.15 \ Values entered into the frd file are ignored. The maximum allowable value for TMAX is 2 hours. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, to enable the system to cope with imbalances in initial conditions],
   vars: (
     PMAX: [Maximum rainfall volume (mm) allowed in one timestep (hours).],
     PALFA: [Rate of increase of timestep after reduction. The timestep is increased until the basic timestep TMAX is reached.],
     QMAX: [Maximum river discharge (m#super[3]/s) allowed in one timestep.],
     TMAX: [Basic timestep (hours).],
     BSOFT: [=TRUE to activate ‘soft start’ facility],
-  ))[PMAX, PALFA, QMAX, TMAX]
+  ))[PMAX, PALFA, QMAX, TMAX, BSOFT]
 
 #record("FR22", format: "(20A4)")[TITLE]
 #record("FR23", format: "(10L7)",
@@ -230,12 +230,12 @@
 #record("FR50", format: "(I7,1X,72I1)", repeat: [NY],
   vars: (
     NVC: [Vegetation type code at all elements on the model line IY.],
-  ))[IY, (NVC,J,IY), J=1, NX) \
+  ))[IY, (NVC(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 
 #record("FR52", format: "(20A4)")[TITLE]
 #record("FR53", format: "(*)", notes: [Optional – Default is 24 hours],
   vars: (
-    FROUTPUT: [.Simulated discharge is averaged over this value.],
+    FROUTPUT: [Simulated discharge is averaged over this value.],
   ))[]
 

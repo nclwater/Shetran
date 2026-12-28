@@ -20,13 +20,13 @@
 )
 
 #record(":MN13",
-  row()[Dry and wet deposition rates of ammonium and nitrate (DDR=KG N M-2 sec-1,WDR=KG N MM-1)],
+  row()[Dry and wet deposition rates of ammonium and nitrate (DDR=kg N m#super[-2] sec#super[-1], WDR=kg N mm#super[-1])],
   row(format: "F")[AMMDDR, AMMWDR, NITDDR, NITWDR],
 )
 
 #record(":MN14",
-  row()[Reference Contaminant Concentration (Kg m-3).],
-  row(format: "I", notes: [The MNCREF value is usually set to 0.01 (i.e a concentration of 1 has a value of 0.01 kg m#super[-3] = 10 mg/l)])[MNCREF],
+  row()[Reference Contaminant Concentration (kg m#super[-3]).],
+  row(format: "F", notes: [The MNCREF value is usually set to 0.01 (i.e a concentration of 1 has a value of 0.01 kg m#super[-3] = 10 mg/l)])[MNCREF],
 )
 
 #record(":MN15a",
