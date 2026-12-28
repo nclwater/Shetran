@@ -1,0 +1,72 @@
+# Plan: move the SHETRAN user manual from Word to Typst
+
+Goal: replace `docs/user_manual/SHETRAN V4.7 User Guide.doc` with a Typst manual that is split
+into sensible files, has working internal references, and is built by the project's build scripts.
+
+| File | Contents |
+|:--|:--|
+| `README.md` | Status, decisions, how to resume (this file) |
+| `steps.md` | The steps in order, each with its own completion check |
+| `design.md` | File layout, naming, record function, conversion rules |
+| `analysis.md` | What is in the Word file and what goes wrong when converting it |
+| `issues.md` | Errors found in the manual's text: to fix, or to decide |
+| `prototype/` | Small multi-file manual and build script, both tested; starting point for steps 2 and 7 |
+| `tools/inventory.py` | Lists every input-line code per section of the Word manual |
+
+## How to resume
+
+1. Read this file and `design.md`. Read `analysis.md` before working on extraction or tables.
+2. Run `git status` and `git log --oneline -10`, and compare them with the status table below.
+3. Take the first step not marked `done`. Its section in `steps.md` stands on its own.
+4. When its check passes, update the status table and add a line to the log.
+   Mark a partly finished step `in progress` and write what is left in the log.
+
+Never mark a step `done` if its check failed or was skipped.
+
+## Status
+
+| Step | Title | Status |
+|:--|:--|:--|
+| 1 | Extract the Word manual | not started |
+| 2 | Template, record function and pilot section | not started |
+| 2a | **User approves the look of the pilot** | not started |
+| 3.01–3.20 | Convert the sections (checklist in `steps.md`) | not started |
+| 4 | Internal references | not started |
+| 5 | Full check against the Word manual | not started |
+| 6 | Fix obvious text errors | not started |
+| 7 | Build scripts and CMake target | not started |
+| 8 | Readme and other project documents | not started |
+| 9 | Hand over for removal of the Word manual, clean up | not started |
+
+## Decisions (user, 2026-12-28)
+
+| Topic | Decision |
+|:--|:--|
+| Input-format tables | Structured records: one function call per input line, every line code a link target |
+| Errors in the text | Fix obvious ones, in commits separate from the conversion. Log technical doubts in `issues.md` for the user and Steve Birkinshaw |
+| Word manual | To be removed once the Typst version is checked. **The user deletes the `.doc` personally**; never delete it |
+| PDF | Build only, never committed; attached to releases |
+| Page layout | Landscape for 2.2–2.12, as in Word; portrait elsewhere |
+| Version | Taken from `project(SHETRAN VERSION ...)` in `CMakeLists.txt`; commit id shown on the title page |
+
+Defaults chosen in planning, open to change:
+
+- Script options `--manual` (after a build) and `--manual-only` (no Fortran compile), like
+  `--ford` and `--docs-only`. `--docs-only` keeps its present meaning. CMake: `ENABLE_USER_MANUAL`.
+- Output: `build/manual/shetran_user_guide.pdf`. `build/` is already ignored by git.
+- One CMake script, `cmake/BuildUserManual.cmake`, builds the PDF for `build.sh`, `build.bat` and the CMake target.
+- Only fonts built into Typst, so Windows and Linux give the same PDF.
+
+## Rules
+
+- The Word file is the source for all wording. `test.typ` comes from an older version: do not copy from it.
+- Do not edit the Word file. If its checksum differs from the one in `analysis.md`, see step 1.
+- Work on the branch `manual_to_typst`. Ask the user once, at the start, whether to commit after each step.
+- Do not touch other untracked files in the repository. Those in `docs/user_manual/` are handled in step 9.
+
+## Log
+
+| Date | Step | Note |
+|:--|:--|:--|
+| 2026-12-28 | – | Analysis, prototype and plan written. No manual files changed. |
+| 2026-12-28 | – | Plan changed at the user's request: landscape, version and commit id, user deletes the `.doc`. Prototype updated and tested. |
