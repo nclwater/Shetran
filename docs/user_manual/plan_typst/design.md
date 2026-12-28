@@ -60,11 +60,9 @@ It does not prove that a reference points to the right place; step 4 checks that
   vars: (
     JSYEAR: [Start year for sediment simulation.],
     "KX, KY": [Names that are not plain words go in quotes.],
-    ISACKW: (desc: [Flag for ...], only-if: [NLF > 0]),
   ))[JSYEAR, JSMTH, JSDAY, JSHOUR, JSMIN]
 ```
 
-(The per-variable `only-if` shown for ISACKW was dropped in step 2: sediment rows use `record-more`.)
 
 - `record-more(...)` is a further row of the same input line, for the many lines where Word has the title in
   one row and the format and variables in the next. It takes the same arguments, without a code.
