@@ -52,16 +52,25 @@
   format: format, repeat: repeat, only-if: only-if, notes: notes, variable: variable, vars: vars, items: items,
 )
 
-// Format and description side by side, followed by the variables with their descriptions.
+// Fine lines separate the entries within a record; cells that belong to all of them are joined.
+#let _fine = 0.4pt + luma(205)
+#let _entry = (y: 3.5pt)  // space above and below an entry
+
+#let _items(body) = {
+  show ",": it => it + sym.zws  // lists without spaces may wrap, too
+  body
+}
+
+// Format and description side by side, followed by one row for each variable.
 #let _description(r, columns) = {
   // vars is a dictionary, or an array of (name, description) if a name needs markup.
   let vars = if type(r.vars) == dictionary { r.vars.pairs() } else { r.vars }
-  grid(columns: columns, column-gutter: _gutter, row-gutter: 7pt,
-    align: (center + horizon, horizon),  // the format column is centred
+  grid(columns: columns, column-gutter: _gutter, inset: _entry,
+    align: (center + horizon, left + horizon),
     if r.format != none { _format(r.format) },
-    { show ",": it => it + sym.zws; r.items },  // lists without spaces may wrap, too
+    _items(r.items),
     ..for (name, description) in vars {
-      (if type(name) == str { raw(name) } else { name }, description)
+      (grid.hline(stroke: _fine), if type(name) == str { raw(name) } else { name }, description)
     })
 }
 
@@ -81,27 +90,43 @@
     context block(width: 100%, above: 0pt, below: 0pt,
       breakable: long, sticky: size == 1 and layout == "standard",
       fill: if calc.even(_records.get().first()) { band },
-      stroke: (y: 0.4pt + luma(150)), inset: (x: 4pt, y: 5pt), {
+      stroke: (y: 0.4pt + luma(150)), inset: (x: 4pt, y: 1.5pt), {
         set text(size: 9.5pt)
         set par(justify: false)
         [#metadata(none)<record-start>]
         let align = if long { top } else { horizon }  // a long record may run over several pages
-        let style = (column-gutter: _gutter, row-gutter: 7pt, align: align)
-        // The rows, without the code. A single note is centred beside all rows.
-        let notes = rows.filter(r => r.notes != none)
-        let beside = layout == "standard" and notes.len() == 1
-        let columns = if beside { rest.slice(0, -1) } else { rest }
-        // Repeat count and condition are centred; notes and variable names are not.
-        let aligns = if layout == "standard" { (left, center, center, left) } else { (left, left, center) }
-        let body = grid(columns: columns, ..style, align: aligns.map(a => a + align), ..for r in rows {
-          ([#metadata(layout)<record-layout>] + _description(r, (format-column, 1fr)),
-            ..if beside { (_side(r.repeat), _side(r.only-if)) }
-              else if layout == "standard" { (_side(r.repeat), _side(r.only-if), _side(r.notes)) }
-              else { (r.variable, _side(r.only-if)) })
-        })
         let title = if code != none { strong(code) }
-        if beside { grid(columns: (first, 1fr, rest.last()), ..style, title, body, _side(notes.first().notes)) }
-        else { grid(columns: (first, 1fr), ..style, title, body) }
+        [#metadata(layout)<record-layout>]
+        if layout == "variable" {
+          // One entry per row; a format is joined over the rows it applies to.
+          let starts = rows.enumerate().filter(((i, r)) => i == 0 or r.format != none).map(((i, r)) => i)
+          grid(columns: (first, format-column, ..rest), column-gutter: _gutter, inset: _entry,
+            align: (center + align, center + align, left + align, left + align, center + align),
+            grid.cell(rowspan: rows.len(), title),
+            ..for (i, r) in rows.enumerate() {
+              if i > 0 { (grid.hline(start: if i in starts { 1 } else { 2 }, stroke: _fine),) }
+              if i in starts {
+                let next = starts.find(k => k > i)
+                (grid.cell(rowspan: (if next == none { rows.len() } else { next }) - i,
+                  if r.format != none { _format(r.format) }),)
+              }
+              (_items(r.items), r.variable, _side(r.only-if))
+            })
+        } else {
+          // A single note is centred beside all rows.
+          let notes = rows.filter(r => r.notes != none)
+          let beside = notes.len() == 1
+          let body = grid(columns: if beside { rest.slice(0, -1) } else { rest }, column-gutter: _gutter,
+            align: (left + align, center + align, center + align, left + align),
+            ..for (i, r) in rows.enumerate() {
+              if i > 0 { (grid.hline(stroke: _fine),) }
+              (_description(r, (format-column, 1fr)),
+                ..(r.repeat, r.only-if, ..if not beside { (r.notes,) }).map(c => pad(.._entry, _side(c))))
+            })
+          grid(columns: (first, 1fr, ..if beside { (rest.last(),) }), column-gutter: _gutter,
+            align: (center + align, left + align, left + align),
+            pad(.._entry, title), body, ..if beside { (pad(.._entry, _side(notes.first().notes)),) })
+        }
         [#metadata(none)<record-end>]
       })
   }

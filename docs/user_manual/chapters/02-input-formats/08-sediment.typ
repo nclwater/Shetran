@@ -5,7 +5,7 @@
 The sediment input parameters are organized into groups:
 
 #grid(
-  columns: 2, column-gutter: 1cm, row-gutter: 6pt,
+  columns: 2, column-gutter: 1cm, row-gutter: 6pt, align: (center, left),
   [#line-ref("SY01")-#line-ref("SY02", shown: "02")], [preliminary parameters],
   [#line-ref("SY11")-#line-ref("SY12", shown: "12")], [static variables],
   [#line-ref("SY21")-#line-ref("SY24", shown: "24")], [sediment soil and vegetation properties],
