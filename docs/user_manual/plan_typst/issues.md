@@ -45,8 +45,8 @@ Tick an item when it is corrected in the Typst source.
 
 - [x] Version: `CMakeLists.txt` raised to 4.7.5.0, as approved.
 - [ ] Should the title page name authors, Newcastle University or a licence? The Word file does not.
-- [ ] The rundata table lists a weir file (`ZQD`) and 1.3 lists the ZQ reservoir module, but no section
-      describes the file format. `docs/module_docs/ZQ module.md` could be the basis.
+- [x] The rundata table lists a weir file (`ZQD`) and 1.3 lists the ZQ reservoir module, but no section
+      describes the file format. `docs/module_docs/ZQ module.md` could be the basis. Short description added in 2.14, marked "To be done".
 - [x] 2.2, FR21: the manual says `PMAX` and `PALFA` are hardcoded and the file's values ignored. The code reads
       them (`FRmod.f90:5453`) and uses them in the timestep control (`rest.f90:1127`, `1340`); the lines that
       would overwrite them are commented out. Which is intended?

@@ -60,7 +60,7 @@
       4 – user defined table for θ(ψ), and Averjanov function for K(θ(ψ)) (not available in the current version: the program stops)],
     IVSNTB: [Number of values in soil property tables (only used for IVSFLG=2 or 4)],
   ))[IS,IVSFLG,IVSNTB],
-  row(format: "(*)", repeat: [NS], notes: [IF IVSFLG = 2 then n and α are not used. IF IVSFLG = 3 then α is the exponent for the exponential function and n is not used. IF IVSFLG = 4 then n is the exponent for the Averjanov function and α is not used],
+  row(format: "(*)", repeat: [NS], notes: [*In the current version the relative conductivity of all soil types below saturation is calculated as ((θ-θ#sub[res])/(θ#sub[sat]-θ#sub[res]))#super[2], whatever the value of IVSFLG. The van Genuchten, tabulated and exponential relative conductivities are not used.* \ IF IVSFLG = 2 then n and α are not used. IF IVSFLG = 3 then α is the exponent for the exponential function and n is not used. IF IVSFLG = 4 then n is the exponent for the Averjanov function and α is not used],
   vars: (
     ([K#sub[x]], [Saturated hydraulic conductivity in the x direction (m/day)]),
     ([K#sub[y]], [Saturated hydraulic conductivity in the y direction (m/day)]),
@@ -253,7 +253,7 @@
 
 #record(":VS14",
   row(format: "(C80)", only-if: [NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0])[Distribution grid for types of lateral boundary conditions],
-  row(format: "(IG)", only-if: [NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0], notes: [The FLAG for the format of the input is the maximum of (NVSLF, NVSLH, NVSLG). Each element in the catchment can be given only a single lateral boundary condition])[Integer Grid (see @app-data-formats) for NLBTYP . The following codes are used in the integer grid: \
+  row(format: "(IG)", only-if: [NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0], notes: [Code 5 is not implemented in the current version and has no effect. \ The FLAG for the format of the input is the maximum of (NVSLF, NVSLH, NVSLG). Each element in the catchment can be given only a single lateral boundary condition])[Integer Grid (see @app-data-formats) for NLBTYP . The following codes are used in the integer grid: \
       3 - lateral flow boundary condition \
       4 - lateral head boundary condition \
       5 - lateral head gradient boundary condition],
@@ -300,7 +300,7 @@
 
 #record(":VS17",
   row(format: "(C80)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0])[Distribution grid for types of bottom boundary conditions],
-  row(format: "(IG)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0], notes: [The FLAG for the format of the input is the maximum of (NVSBF, NVSBH, NVSBD). Each element in the catchment can be given only a single bottom boundary condition])[Integer Grid (see @app-data-formats) for NBBTYP . The following codes are used in the integer grid: \
+  row(format: "(IG)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0], notes: [Code 8 is not implemented in the current version and is treated as no flow. \ The FLAG for the format of the input is the maximum of (NVSBF, NVSBH, NVSBD). Each element in the catchment can be given only a single bottom boundary condition])[Integer Grid (see @app-data-formats) for NBBTYP . The following codes are used in the integer grid: \
       6 - bottom flow boundary condition \
       7 - bottom head boundary condition \
       8 - bottom free drainage boundary condition],

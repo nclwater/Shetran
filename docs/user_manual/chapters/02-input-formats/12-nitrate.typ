@@ -353,6 +353,6 @@ The first depth must be zero and the depths must increase.
 )
 
 #record(":MNP11",
-  row(repeat: [NV])[Pairs of values of density function and times(days from the start of the simulation)],
+  row(repeat: [NV], notes: [*The current version keeps only the table of the last vegetation type. The tables of the other types are read in but not used correctly.* \ After the last time in the table the density function is 1.])[Pairs of values of density function and times(days from the start of the simulation)],
   row(format: "F")[CDI(JTAB),CDIT(JTAB) JTAB=1,IVAL],
 )

@@ -19,7 +19,7 @@ The eight types of boundary data files are given in @tab-boundary-files.
     [Pumping well], [m#super[3]/s], [NVSWL (#line-ref("VS11"))], [NVSWL \>0],
     [Lateral subsurface flow boundary], [m#super[3]/s], [NVSLF (#line-ref("VS11"))†], [NVSLF \>0],
     [Lateral subsurface head boundary], [metres above datum], [NVSLH (#line-ref("VS11"))†], [NVSLH \>0],
-    [Lateral subsurface head gradient boundary], [\-], [NVSLG (#line-ref("VS11"))†], [NVSLG \>0],
+    [Lateral subsurface head gradient boundary (not implemented)], [\-], [NVSLG (#line-ref("VS11"))†], [NVSLG \>0],
     [Bottom flow boundary], [m/s], [NVSBF (#line-ref("VS11"))], [NVSBF \>0],
     [Bottom head boundary], [metres above datum], [NVSBH (#line-ref("VS11"))], [NVSBH \>0],
     [Overland/channel flow boundary], [m#super[3]/s], [NOCFB (#line-ref("OC21")) plus the number of channel links of type 10(F)], [NOCFB\>0 or such links],

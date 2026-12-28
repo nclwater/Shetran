@@ -6,11 +6,12 @@ with the data sets in `examples/`. Nothing else was tested by running the progra
 
 ## Possible errors in the code (for the user / Steve Birkinshaw)
 
-The manual was not changed for these, except where noted.
+Items 1 to 3 have a comment in the manual, item 1 also in the source, as decided by the user on 2026-12-28.
+The manual was not changed for the others, except where noted.
 
 1. **Relative conductivity.** At the end of `VSSOIL` (`VSmod.f90`, "DSATG-specific code") the relative conductivity of
    all soil types is replaced by ((θ-θr)/(θs-θr))². The van Genuchten, tabulated and exponential curves chosen in VS05
-   therefore do not affect conductivity. Intended? If so, VS05 should say it.
+   therefore do not affect conductivity. Intended?
 2. **Nitrate plant uptake.** `MNPLANTINITIALISE` (`MNmod.f90:4194`) stores the MNP11 table of every vegetation type in
    row `NV` instead of row `I`. Only the last type gets a table, the others seem to use a factor of 1.
 3. **Boundary types that do nothing.** Free drainage (type 8) gives no flow (`VSLOWR`), lateral head gradient (type 5)
@@ -31,7 +32,9 @@ The manual was not changed for these, except where noted.
 - 2.9, CM17: the restriction "DBDI must not equal 2*DBI" cannot be traced in the code.
 - 2.4: a negative Strickler coefficient is used as a surface storage depth in mm (`OCQDQMOD.F90:223`); not described.
 
-## Files without a description in the manual
+## Files without a description in the Word manual
+
+Now in section 2.14 with a short description, marked "To be done".
 
 - Maximum and minimum temperature (units 45, 46): title line, then one value per meteorological station every DTMET3,
   with a date first if BMETDATES is true.
