@@ -1,0 +1,63 @@
+<?xml version=1.0?><ShetranInput>
+<ProjectFile>cockeratscalehill-500m</ProjectFile>
+<CatchmentName>cockeratscalehill-500m</CatchmentName>
+<DEMMeanFileName>sh500_demmen_tidy.txt</DEMMeanFileName> This is used to calculate the elevations of the grid squares
+<DEMminFileName>sh500_demmin_tidy.txt</DEMMinFileName> This is used to calculate the location and elevations of the river channels. If unavailable, use mean DEM
+<MaskFileName>sh500_mask.txt</MaskFileName>
+<VegMap>sh500_veg.txt</VegMap> Vegetation / land-use map. The number of categories must correspond to those in Vegetation details
+<SoilMap>sh500_veg.txt</SoilMap> Soil category map. The number of categories must correspond to those in Soil details
+<LakeMap>sh500_lake.txt</LakeMap>  Lakes are derived from LCM_Reclass layer
+<PrecipMap>sh500_precip.txt</PrecipMap> Spatial distribution of precipitation stations
+<PeMap>sh500_pe.txt</PeMap> Spatial distribution of PE stations
+<VegetationDetails><VegetationDetail>Veg Type #, Vegetation Type, Canopy storage capacity (mm), Leaf area index, Maximum rooting depth(m), AE/PE at field capacity,Strickler overland flow coefficient</VegetationDetail>
+<VegetationDetail>1, Arable, 1.5, 1, 0.8, 0.6, 2.0</VegetationDetail> 
+<VegetationDetail>2, Water, 0, 0, 0.1, 0.6, 5.0</VegetationDetail>
+<VegetationDetail>3, Grass, 4.0, 1, 1.0, 0.6, 1.0</VegetationDetail>
+<VegetationDetail>4, DeciduousForest, 8, 1, 1.6, 0.8, 0.5</VegetationDetail> Avoid spaces in the land use names
+<VegetationDetail>5, EvergreenForest, 8, 1, 2.0, 0.8, 0.5</VegetationDetail>
+<VegetationDetail>6, Shrub, 1.5, 1, 1.0, 0.6, 1.0</VegetationDetail>
+<VegetationDetail>7, Urban, 0.01, 1.0, 0.8, 0.05, 20.0</VegetationDetail>
+</VegetationDetails>
+<SoilProperties>
+<SoilProperty>Soil Number,Soil Type, Saturated Water Content, Residual Water Content, Saturated Conductivity (m/day), vanGenuchten- alpha (cm-1), vanGenuchten-n</SoilProperty>
+<SoilProperty>1,Coarse(18%:clayAnd:65%sand), 0.403, 0.025, 30.000, 0.0383, 1.3774</SoilProperty> Avoid spaces in the Soil type names
+<SoilProperty>2,LowProductivityAquiferThroughPores, 0.3, 0.2, 1.000, 0.01, 5</SoilProperty>
+<SoilProperty>3,urban, 0.430, 0.400, 0.001, 0.0383, 1.3774</SoilProperty>
+<SoilProperty>4,banks, 0.43, 0.4, 0.0001, 0.0383, 1.3774</SoilProperty>
+</SoilProperties>
+<SoilDetails>
+<SoilDetail>Soil Category, Soil Layer, Soil Type, Depth at base of layer (m)</SoilDetail>
+<SoilDetail>1, 1, 1, 0.4 </SoilDetail>
+<SoilDetail>1, 2, 2, 2.0 </SoilDetail>
+<SoilDetail>2, 1, 1, 0.4 </SoilDetail>
+<SoilDetail>2, 2, 2, 2.0 </SoilDetail>
+<SoilDetail>3, 1, 1, 0.4 </SoilDetail>
+<SoilDetail>3, 2, 2, 2.0 </SoilDetail>
+<SoilDetail>4, 1, 1, 0.4 </SoilDetail>
+<SoilDetail>4, 2, 2, 2.0 </SoilDetail>
+<SoilDetail>5, 1, 1, 0.4 </SoilDetail>
+<SoilDetail>5, 2, 2, 2.0 </SoilDetail>
+<SoilDetail>6, 1, 1, 0.4 </SoilDetail>
+<SoilDetail>6, 2, 2, 2.0 </SoilDetail>
+<SoilDetail>7, 1, 3, 0.3 </SoilDetail>
+</SoilDetails>
+<InitialConditions>0</InitialConditions> Initial water table depth below ground
+<PrecipitationTimeSeriesData>timeseries-P.csv</PrecipitationTimeSeriesData> Precipitation time series. Units are in mm in the timestep length in PrecipitationTimeStep. In this case mm/day 
+<PrecipitationTimeStep>1</PrecipitationTimeStep> >  Timestep in hours
+<EvaporationTimeSeriesData>timeseries-PE.csv</EvaporationTimeSeriesData> PE  time series. Units are in mm in the timestep length in EvaporationTimeStep. In this case mmm/day 
+<EvaporationTimeStep>24</EvaporationTimeStep> >  Timestep in hours
+<StartDay>01</StartDay>
+<StartMonth>01</StartMonth>
+<StartYear>2010</StartYear>
+<EndDay>01</EndDay>
+<EndMonth>10</EndMonth>
+<EndYear>2016</EndYear>
+<RiverGridSquaresAccumulated>10</RiverGridSquaresAccumulated> Number of upstream grid squares needed to produce a river channel. A larger number will have fewer river channels
+<DropFromGridToChannelDepth>2</DropFromGridToChannelDepth> The standard and minimum value is 2 if there are numerical problems with error 1060 this can be increased
+<MinimumDropBetweenChannels>0.2</MinimumDropBetweenChannels> This depends on the grid size and how steep the catchment is. A value of 1 is a sensible starting point but more gently sloping catchments it can be reduced.
+<RegularTimestep>1.0</RegularTimestep> This is the standard Shetran timestep, it is automatically reduced in rain. The standard value is 1 hour. The maximum allowed value is 2 hours
+<IncreasingTimestep>0.05</IncreasingTimestep> speed of increase in timestep after rainfall back to the standard timestep. The standard value is 0.05. If if there are numerical problems with error 1060 it can be reduced to 0.01 but the simulation will take longer.
+<SimulatedDischargeTimestep>1.0</SimulatedDischargeTimestep> This should be the same as the measured discharge
+</ShetranInput>
+
+

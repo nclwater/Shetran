@@ -36,6 +36,8 @@ list_long_running = [
     # "dunsop-hot2",
     # "foston100m",
     # "reservoir-ZQmodule-example",
+    # "reservoir-step1-standard",
+    # "reservoir-step2-lakes",
     # "Slapton",
     # "Slapton-1D-1year-nitrate",
     # "Slapton-3D-1year-nitrate"
@@ -54,6 +56,8 @@ list_medium_runtime = [
     # "dunsop-hot2",
     "foston100m",
     "reservoir-ZQmodule-example",
+    # "reservoir-step1-standard",
+    # "reservoir-step2-lakes",
     # "Slapton",
     # "Slapton-1D-1year-nitrate",
     # "Slapton-3D-1year-nitrate"
@@ -72,6 +76,8 @@ list_short_runtime = [
     "dunsop-hot2",
     # "foston100m",
     # "reservoir-ZQmodule-example",
+    "reservoir-step1-standard",
+    "reservoir-step2-lakes",
     "Slapton",
     "Slapton-1D-1year-nitrate",
     "Slapton-3D-1year-nitrate",
