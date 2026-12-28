@@ -21,6 +21,7 @@
   show heading: set block(above: 1.6em, below: 0.9em)
   show figure.caption: set text(size: 10pt)
   show figure.where(kind: table): set figure.caption(position: top)
+  show figure.caption.where(kind: table): it => block(sticky: true, it)  // stays with its table
   show figure.where(kind: table): set block(above: 1.6em, below: 1.6em)
   show figure.where(kind: image): set block(above: 1.6em, below: 1.6em)
   show terms: set block(below: 1.2em)
@@ -67,6 +68,7 @@
 #let appendices(doc) = {
   counter(heading).update(0)
   set heading(numbering: "A.1", supplement: [Appendix])
+  show heading.where(level: 2): set heading(outlined: false)  // as in the contents of the Word manual
   set figure(numbering: n => numbering("A.1", counter(heading).get().first(), n))
   doc
 }
