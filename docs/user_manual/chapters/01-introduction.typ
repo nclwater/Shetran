@@ -46,7 +46,8 @@ Where
 / _option_: is -c or -f (standing for 'catchment' and 'file')
 / _name_: is a filename or catchment name
 
-For option -c, the file 'catchments.txt' is searched for the catchment name.
+For option -c, the file 'catchments.txt' in the current directory is searched for the catchment name.
+File names that contain a forward slash, as on Linux, must be in quotes in this file.
 
 #strong[Examples]
 
@@ -66,15 +67,15 @@ Then the outcome is as follows:
 #table(
   columns: (auto, 1fr),
   table.header[Command Line Entry][Outcome],
-  [`Shetran.exe`], [brings up a popup window, which asks for the rundata filename],
+  [`Shetran.exe`], [brings up a popup window, which asks for the rundata filename (Windows version only; other versions stop with an error message)],
   [`Shetran.exe -c`], [runs the default (i.e. valsa)],
   [`Shetran.exe -c slapton`], [runs slapton],
   [`Shetran.exe -c valsa`], [runs valsa],
-  [`Shetran.exe c:\slapton\rundata\rundata.sla`], [runs slapton],
+  [`Shetran.exe -f c:\slapton\rundata\rundata.sla`], [runs slapton],
   [`Shetran -f C:\ouse\rundata\rundata.ouse`], [runs ouse (Note: filename for -f option does not need to be listed in catchments.txt file)],
 )
 
-A `-wait-on-error` option is available at the end of the command line entry.
+A `-wait-on-error` option can be added to the command line entry.
 This means "Enter" is required if there is an error.
 E.g `Shetran -f C:\ouse\rundata\rundata.ouse -wait-on-error`
 
@@ -120,8 +121,7 @@ These are now set to be very large and the main issue will be long run times rat
     [NVSEE], [Size of tables used in VS module], [20],
     [NVBP], [Number of time varying vegetation breakpoints], [140],
     [NUZTAB], [Size of tables used in ET module], [20],
-    [NLYREE], [Maximum number of soil layers at any element], [20],
-    [NXOCEE], [Maximum number of elements (grids, banks and links) in any row, including E-W links and banks on the southern edge of the row. Used for OC component matrix coefficients], [4000],
+    [NLYREE], [Maximum number of soil layers at any element, plus one], [20],
     [NOCTAB], [Size of tables in OC component (Maximum of number roughness categories, number of channel cross-section categories)], [20],
     [NSEDEE], [Number of sediment size fractions], [7],
     [NCONEE], [Number of contaminants], [3],
@@ -143,7 +143,8 @@ File pathname
 ...
 ```
 
-If any file is omitted, the subtitle must still be included, with a blank line replacing the filename.
+If any file is omitted, the subtitle must still be included, with a blank line (or the number 0) replacing the filename.
+The list must run at least to unit 50; units 51 to 60 can be left out if they are not needed.
 Example of rundata files can be seen in the SHETRAN example datasets document.
 The order of the files and the file unit number correspond to those in @tab-file-units below.
 
@@ -173,8 +174,8 @@ The order of the files and the file unit number correspond to those in @tab-file
     [24], [SPR], [Formatted sediment yield output], [ASCII output],
     [25], [CPR], [Formatted contaminant output], [ASCII output],
     [26], [BUG], [Debug output (for code develop. only)], [ASCII output],
-    [27], [RES], [\*], [\*],
-    [28], [HOT], [Hotstart file], [unformatted input / output],
+    [27], [RES], [Results of the old output method (BSTORE, line #line-ref("FR13"))], [unformatted output],
+    [28], [HOT], [Hotstart file], [ASCII input / output],
     [29], [VSI], [VSS initial conditions], [input initial conditions],
     [30], [VED], [\*], [\*],
     [31], [WLD], [Well abstraction], [input (optional time-varying)],
@@ -190,7 +191,7 @@ The order of the files and the file unit number correspond to those in @tab-file
     [41], [DIS], [Regular discharge at outlet], [ASCII output],
     [42], [VSE], [Data for hotstart], [ASCII output],
     [43], [MAS], [Mass balance data], [ASCII output],
-    [44], [DIS], [Discharge at outlet every timestep], [ASCII output],
+    [44], [DIS2], [Discharge at outlet every timestep], [ASCII output],
     [45], [TAH], [Max temperature], [input (optional time-varying)],
     [46], [TAL], [Min temperature], [input (optional time-varying)],
     [47], [DISEXTRA], [Extra output discharge points], [input],

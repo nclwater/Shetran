@@ -38,7 +38,7 @@
   ))[IEYEAR, IEMTH, IEDAY, IEHOUR, IEMIN]
 
 #record("FR7a")[TITLE]
-#record("FR7b", format: "(*)", notes: [If the sediment or contaminant components are not included (see line #line-ref("FR25")), lines #line-ref("FR7a")-#line-ref("FR7d") are ignored.],
+#record("FR7b", format: "(*)", notes: [If the sediment or contaminant components are not included (see line #line-ref("FR25")), lines #line-ref("FR7a")-#line-ref("FR7d") are ignored. \ If both are included, the sediment simulation must not start later than the contaminant simulation.],
   vars: (
     JSYEAR: [Start year for sediment simulation.],
     JSMTH: [Start month for sediment simulation.],
@@ -75,7 +75,7 @@
 ) <fig-grid-size>
 
 #record("FR12", format: "(20A4)")[TITLE]
-#record("FR13", format: "(F7.0,I7,4L7,F7.0)",
+#record("FR13", format: "(F7.0,I7,4L7,F7.0)", notes: [DTAO, BFRTS1, BFRTS2 and PSTART are read in but have no effect in the current version. The only effect of IAOUT is that lines #line-ref("FR22")-#line-ref("FR23") are read if it is 2.],
   vars: (
     DTAO: [Timestep (hours) between print output of results. This applies only to the end results of the computations in each component as described below.],
     IAOUT: [\= 1 gives a "molecular" print at DTAO intervals where all results for each point are printed together. Results at all model points are obtained. \
@@ -88,17 +88,17 @@
   ))[DTAO, IAOUT, BINFRP, BFRTS1, BFRTS2, BSTORE, PSTART]
 
 #record("FR20", format: "(20A4)")[TITLE]
-#record("FR21", format: "(4F7.0,L7)", notes: [Parameters PMAX and PALFA are hardcoded; \ PMAX = 1.0 \ PALFA = 0.15 \ Values entered into the frd file are ignored. The maximum allowable value for TMAX is 2 hours. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, to enable the system to cope with imbalances in initial conditions],
+#record("FR21", format: "(4F7.0,L7)", notes: [The maximum allowable value for TMAX is 2 hours; larger values are reduced to this. \ With QMAX greater than zero, the simulation stops if the flow in a channel link exceeds QMAX. With zero there is no check. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, to enable the system to cope with imbalances in initial conditions],
   vars: (
     PMAX: [Maximum rainfall volume (mm) allowed in one timestep (hours).],
     PALFA: [Rate of increase of timestep after reduction. The timestep is increased until the basic timestep TMAX is reached.],
-    QMAX: [Maximum river discharge (m#super[3]/s) allowed in one timestep.],
+    QMAX: [Maximum river discharge (m#super[3]/s) allowed.],
     TMAX: [Basic timestep (hours).],
-    BSOFT: [=TRUE to activate ‘soft start’ facility],
+    BSOFT: [=TRUE to activate ‘soft start’ facility. Ignored if the simulation starts from a hotstart file.],
   ))[PMAX, PALFA, QMAX, TMAX, BSOFT]
 
-#record("FR22", format: "(20A4)")[TITLE]
-#record("FR23", format: "(10L7)",
+#record("FR22", format: "(20A4)", only-if: [IAOUT=2 (#line-ref("FR13"))])[TITLE]
+#record("FR23", format: "(10L7)", notes: [The values are read in but have no effect in the current version.],
   vars: (
     BPPNET: [\= .TRUE. for net rainfall.],
     BPEPOT: [\= .TRUE. for potential evapotranspiration.],
@@ -128,8 +128,8 @@
   vars: (
     BHOTRD: [\= .TRUE. for reading of initial conditions from hotstart file.],
     BHOTPR: [\= .TRUE. for printing of relevant variables on hotstart file.],
-    BHOTTI: [Time for hotstart of simulation.],
-    BHOTST: [Timestep for storing data on hotstart file.],
+    BHOTTI: [Time (hours) for hotstart of simulation.],
+    BHOTST: [Timestep (hours) for storing data on hotstart file.],
   ))[BHOTRD, BHOTPR, BHOTTI, BHOTST]
 
 #record("FR28")[TITLE]
@@ -143,7 +143,7 @@
   ))[NM, NRAIN, NV, NDUM1, NDUM2]
 
 #record("FR30", format: "(20A4)")[TITLE]
-#record("FR31", format: "(L7, 2F7.0, L7)",
+#record("FR31", format: "(L7, 2F7.0, L7)", notes: [The whole line is skipped. It must be present.],
   vars: (
     LDUM1: [Value read in but not used],
     DUM1: [Value read in but not used],
@@ -157,12 +157,12 @@
     IDMC: [Default meteorological grid code.],
     IDRA: [Default rainfall grid code.],
     IDVE: [Default vegetation type grid code.],
-    IDUM: [Value read in but the value 1 is used],
+    IDLYR: [Value read in but not used],
   ))[IDMC, IDRA, IDVE, IDLYR \
     Default values for meteorological, rain, vegetation and soil codes.]
 
 #record("FR34", format: "(20A4)")[TITLE]
-#record("FR35", format: "(I7, 1X, 72I1)", repeat: [NY (#line-ref("FR3"))], notes: [In the current version, the size of the grid is limited to 72 elements in the x direction.],
+#record("FR35", format: "(I7, 1X, 500I1)", repeat: [NY (#line-ref("FR3"))], notes: [This format limits the size of the grid to 500 elements in the x direction. \ The rows are entered from the top (IY=NY) to the bottom (IY=1).],
   vars: (
     IY: [Model grid line IY (used for checking the data).],
     NGRID: [Computation grid code. It can be given the following values: \
@@ -172,13 +172,13 @@
     (Integer array, see introduction)]
 
 #record("FR35a", format: "(20A4)")[TITLE]
-#record("FR35b", format: "(I7, 1X, 72A1)", repeat: [NY],
+#record("FR35b", format: "(I7, 1X, 500A1)", repeat: [NY],
   vars: (
     LCODEX: [The flow code, which defines the boundaries between grid overland elements in the West-East direction, or river links running North-South, for model line IY (see @tab-flow-codes).],
   ))[(IY, LCODEX(J,IY), J=1, NX+1)]
 
 #record("FR35c", format: "(20A4)")[TITLE]
-#record("FR35d", format: "(I7, 1X, 72A1)", repeat: [NY+1],
+#record("FR35d", format: "(I7, 1X, 500A1)", repeat: [NY+1],
   vars: (
     LCODEY: [The flow code, which defines the boundaries between grid overland elements in the North-South direction, or river links running West-East, for model boundaries below line IY (see @tab-flow-codes).],
   ))[(IY, LCODEY(J,IY), J=1, NX)]
@@ -213,21 +213,21 @@
   ))[(ZGRUND(J,IY), J=1, NX)]
 
 #record("FR43", format: "(20A4)", only-if: [IDMC=0 (#line-ref("FR33"))])[TITLE]
-#record("FR44", format: "(I7,1X,72I1)", repeat: [NY],
+#record("FR44", format: "(I7,1X,500I1)", repeat: [NY],
   vars: (
     NMC: [Meteorological grid codes at all elements on the model line IY.],
   ))[IY, (NMC(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 
 #record("FR46", format: "(20A4)", only-if: [IDRA=0 (#line-ref("FR33"))])[TITLE]
-#record("FR47", format: "(I7,1X,72I1)", repeat: [NY],
+#record("FR47", format: "(I7,1X,500I1)", repeat: [NY],
   vars: (
     NRAINC: [Rainfall station grid codes at all elements on the model line IY.],
-  ))[IY, (NRAIN(J,IY), J=1, NX) \
+  ))[IY, (NRAINC(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 
 #record("FR49", format: "(20A4)", only-if: [IDVE=0 (#line-ref("FR33"))])[TITLE]
-#record("FR50", format: "(I7,1X,72I1)", repeat: [NY],
+#record("FR50", format: "(I7,1X,500I1)", repeat: [NY],
   vars: (
     NVC: [Vegetation type code at all elements on the model line IY.],
   ))[IY, (NVC(J,IY), J=1, NX) \
@@ -236,6 +236,6 @@
 #record("FR52", format: "(20A4)")[TITLE]
 #record("FR53", format: "(*)", notes: [Optional – Default is 24 hours],
   vars: (
-    FROUTPUT: [Simulated discharge is averaged over this value.],
-  ))[]
+    TOUTPUT: [Interval (hours) of the regular output of discharge, sediment and contaminant at the outlet. The simulated values are averaged over this interval.],
+  ))[TOUTPUT]
 

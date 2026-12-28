@@ -13,11 +13,12 @@
   row(format: "(C80)")[Logical Flags],
   row(format: "(*)",
   vars: (
-    BFAST: [\= .TRUE. set up simulation (cell sizes and numerical parameters) for fast simulation \
-      \= .FALSE. set up for slow accurate simulation],
+    BFAST: [\= .TRUE. soil property tables with 100 values, for fast simulation \
+      \= .FALSE. soil property tables with 500 values, for slow accurate simulation],
     BSOILP: [\= .TRUE. print soil hydraulic tables],
     BHELEV: [\= .TRUE. boundary condition head data are elevations \
-      \= .FALSE. boundary condition head data are depths below ground],
+      \= .FALSE. boundary condition head data are depths below ground \
+      This applies to lateral head boundaries only.],
   ))[BFAST, BSOILP, BHELEV],
 )
 
@@ -56,7 +57,7 @@
       1 – van Genuchten \
       2 – user defined tables ( θ(ψ) and K(ψ) ) \
       3 – exponential functions \
-      4 – user defined table for θ(ψ), and Averjanov function for K(θ(ψ))],
+      4 – user defined table for θ(ψ), and Averjanov function for K(θ(ψ)) (not available in the current version: the program stops)],
     IVSNTB: [Number of values in soil property tables (only used for IVSFLG=2 or 4)],
   ))[IS,IVSFLG,IVSNTB],
   row(format: "(*)", repeat: [NS], notes: [IF IVSFLG = 2 then n and α are not used. IF IVSFLG = 3 then α is the exponent for the exponential function and n is not used. IF IVSFLG = 4 then n is the exponent for the Averjanov function and α is not used],
@@ -68,7 +69,7 @@
     ([θ#sub[res]], [Volumetric residual water content]),
     ([S#sub[s]], [Specific storage (m#super[-1])]),
     (`n`, [Van Genuchten n parameter]),
-    ([α], [Van Genuchten α parameter (cm#super[-1])]),
+    ([α], [Van Genuchten α parameter (cm#super[-1]), or exponent of the exponential function (m#super[-1]) for IVSFLG = 3]),
   ))[K#sub[x],K#sub[y],K#sub[z], θ#sub[sat], θ#sub[res], S#sub[s], n, α],
 )
 
@@ -77,10 +78,10 @@
   vars: (
     IS: [Soil type],
   ))[IS],
-  row(format: "(*)", repeat: [IVSNTB (IS) for each soil type IS for which IVSFLG = 2 or 4], notes: [For IVSFLG = 4 the values for K#sub[r] are not used (although they must still be entered)],
+  row(format: "(*)", repeat: [IVSNTB (IS) for each soil type IS for which IVSFLG = 2 or 4], notes: [The rows must run from wet to dry and cover potentials from -0.01 m to -10#super[4] m. At most 20 rows are allowed. \ For IVSFLG = 4 the values for K#sub[r] are not used (although they must still be entered)],
   vars: (
-    ([Ψ], [Soil water potential (m)]),
-    ([θ], [Volumetric soil moisture content]),
+    ([Ψ], [Soil water potential (m), less than zero]),
+    ([θ], [Soil moisture content relative to saturation (0 to 1). The program multiplies it by θ#sub[sat]]),
     ([K#sub[r]], [Relative hydraulic conductivity]),
   ))[Ψ, θ, K#sub[r]],
 )
@@ -89,7 +90,7 @@
   row(format: "(C80)", only-if: [NCSZON \>0])[Soil zone cell sizes],
   row(format: "(*)", only-if: [NCSZON \>0],
   vars: (
-    DCSZON: [Depths to the bottom of cells in the soil zone (starting at the ground surface)],
+    DCSZON: [Thickness (m) of each cell in the soil zone (starting at the ground surface)],
   ))[DCSZON(I),I=1,NCSZON],
 )
 
@@ -97,7 +98,7 @@
   row(format: "(C80)", only-if: [NCRBED \>0])[River bed cell sizes],
   row(format: "(*)", only-if: [NCRBED \>0],
   vars: (
-    DCRBED: [Depths to the bottom of cells in the river bed (starting at the ground surface)],
+    DCRBED: [Thickness (m) of each cell in the river bed (starting at the bed surface)],
   ))[DCRBED(I),I=1,NCRBED],
 )
 
@@ -106,7 +107,7 @@
   row(format: "(*)",
   vars: (
     NCAT: [Number of categories for aquifer zone layer definitions],
-    NELEM: [Number of individual elements, for aquifer zone layer definitions],
+    NELEM: [Number of individual elements, for aquifer zone layer definitions. It must equal the number of zero category codes in #line-ref(":VS08b") and #line-ref(":VS08c"), or the number of all elements if NCAT = 0 (without bank elements, and without links if BEXBK = .FALSE.)],
   ))[NCAT,NELEM],
 )
 
@@ -141,17 +142,17 @@
 )
 
 #record(":VS08d",
-  row(format: "(C80)", only-if: [IVSCAT(I) = 0 for any element])[Individual elements for aquifer zone layer definitions],
-  row(format: "(*)", repeat: [NELEM], only-if: [IVSCAT(I) = 0 for any element],
+  row(format: "(C80)", only-if: [NELEM \> 0])[Individual elements for aquifer zone layer definitions],
+  row(format: "(*)", repeat: [NELEM], only-if: [NELEM \> 0],
   vars: (
     IELEM: [Element number],
     NLAYER: [Number of layers],
   ))[IELEM,NLAYER],
-  row(format: "(*)", repeat: [NELEM], only-if: [IVSCAT(I) = 0 for any element],
+  row(format: "(*)", repeat: [NELEM], only-if: [NELEM \> 0],
   vars: (
     IVSDUM: [Soil / lithology type of each layer],
   ))[IVSDUM(I),I=1,NLAYER],
-  row(format: "(*)", repeat: [NELEM], only-if: [IVSCAT(I) = 0 for any element],
+  row(format: "(*)", repeat: [NELEM], only-if: [NELEM \> 0],
   vars: (
     RVSDUM: [Depth to the bottom of layer I, starting at the bottom layer],
   ))[RVSDUM(I),I=1,NLAYER],
@@ -197,10 +198,10 @@
     NVSSP: [Number of spring elements],
     NVSLF: [Number of categories for lateral flow boundary conditions],
     NVSLH: [Number of categories for lateral head boundary conditions],
-    NVSLG: [Number of categories for lateral head gradient boundary conditions],
+    NVSLG: [Number of categories for lateral head gradient boundary conditions (not implemented in the current version; has no effect)],
     NVSBF: [Number of categories for bottom flow boundary conditions],
     NVSBH: [Number of categories for bottom head boundary conditions],
-    NVSBD: [Number of categories for bottom free drainage boundary conditions],
+    NVSBD: [Number of categories for bottom free drainage boundary conditions (not implemented in the current version; treated as no flow)],
   ))[NVSWL,NVSSP,NVSLF,NVSLH,NVSLG,NVSBF,NVSBH,NVSBD],
 )
 
@@ -231,11 +232,6 @@
   ))[VSZWLB,VSZWLT],
 )
 
-#record(":VS13",
-  row(format: "(C80)", only-if: [NVSSP \> 0])[Number of spring elements],
-  row(format: "(*)", only-if: [NVSSP \> 0])[Dummy],
-)
-
 #record(":VS13a",
   row(format: "(C80)", only-if: [NVSSP \> 0])[Spring element data],
   row(format: "(*)", repeat: [NVSSP], only-if: [NVSSP \> 0], notes: [If NVSSPT is less than or equal to zero the water from the spring is removed from the catchment],
@@ -251,7 +247,7 @@
   vars: (
     VSSPD: [Depth of the spring source below ground (m)],
     VSSPZ: [Elevation of discharge point (m)],
-    VSSPCO: [Spring coefficient],
+    VSSPCO: [Spring coefficient (m#super[2]/s)],
   ))[VSSPD,VSSPZ,VSSPCO],
 )
 
@@ -294,12 +290,28 @@
   ))[NVSL(I),I=1,NLDUM],
 )
 
+#record(":VS17", id: "VS17-links",
+  row(format: "(C80)", only-if: [(NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0), BEXBK = .TRUE. and NLF \> 0], notes: [This line and the grid that follows have the same code])[Types of bottom boundary conditions for river links],
+  row(format: "(*)", only-if: [(NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0), BEXBK = .TRUE. and NLF \> 0],
+  vars: (
+    NBBTYP: [Type for each channel link, with the codes given below],
+  ))[NBBTYP(I),I=1,NLF],
+)
+
 #record(":VS17",
   row(format: "(C80)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0])[Distribution grid for types of bottom boundary conditions],
   row(format: "(IG)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0], notes: [The FLAG for the format of the input is the maximum of (NVSBF, NVSBH, NVSBD). Each element in the catchment can be given only a single bottom boundary condition])[Integer Grid (see @app-data-formats) for NBBTYP . The following codes are used in the integer grid: \
       6 - bottom flow boundary condition \
       7 - bottom head boundary condition \
       8 - bottom free drainage boundary condition],
+)
+
+#record(":VS18", id: "VS18-links",
+  row(format: "(C80)", only-if: [(NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0), BEXBK = .TRUE. and NLF \> 0], notes: [This line and the grid that follows have the same code])[Category numbers for bottom boundary conditions for river links],
+  row(format: "(*)", only-if: [(NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0), BEXBK = .TRUE. and NLF \> 0],
+  vars: (
+    NBBCAT: [Category number for each channel link],
+  ))[NBBCAT(I),I=1,NLF],
 )
 
 #record(":VS18",
@@ -315,7 +327,7 @@
 
 #record(none, format: "(*)", only-if: [INITYP = 2 (#line-ref("VS03"))],
   vars: (
-    ZVSPSL: [Initial phreatic surface elevation for each element],
+    ZVSPSL: [Initial phreatic surface elevation (metres above datum) for each element. If banks are not used, the values start at the first grid element (NLF+1)],
   ))[ZVSPSL(IEL),IEL=1,NEL]
 
 #record(none, format: "(*)", repeat: [NEL], only-if: [INITYP = 3 (#line-ref("VS03"))],

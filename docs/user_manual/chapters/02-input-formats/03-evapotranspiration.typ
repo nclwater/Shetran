@@ -12,8 +12,8 @@
     BMETP: [If .TRUE., the meteorological input data are printed once they have been read in.],
     BINETP: [If .TRUE., the ET input data are printed once they have been read in.],
     BMETAL: [If .TRUE., the reading procedure for the PRD and EPD data files is used.],
-    BMETDATES: [Optional. If .TRUE., the first column in PRD and EPD data files must have dates in ISO8601 format. The default is no dates are present. The use of “T” in the ISO8601 format is optional],
-  ))[BMETP, BINETP, BMETAL]
+    BMETDATES: [Optional. If .TRUE., the first column in PRD and EPD data files must have dates in ISO8601 format. The default is no dates are present. The use of “T” in the ISO8601 format is optional. The setting also applies to the maximum and minimum temperature files. Data before the start of the simulation are skipped; the simulation stops if the data start later than the simulation.],
+  ))[BMETP, BINETP, BMETAL, BMETDATES]
 
 #record("ET3")[TITLE]
 
@@ -58,7 +58,7 @@
     NRD: [Number of UZ node points which lie in the root zone.],
     CLAI: [The canopy leaf area index, defined as the ratio of total projected leaf area to area of ground covered by vegetation. It can exceed unity.],
     VHT: [Vegetation height (m). At present this is required for the snowmelt calculations only.],
-    RDL: [Proportion of roots that take water from the channel (bank elements only). If greater than zero, the total of the root distribution function (RDF in line #line-ref("ET18")) is reduced to (1-RDL).],
+    RDL: [Proportion of roots that take water from the channel (bank elements only). Read in but has no effect in the current version.],
   ))[BAR(I), RA(I), ZU(I), ZD(I), ZO(I), RC(I), MODE(I), NF(I), PLAI(I), CSTCAP(I), CK(I), CB(I), NRD(I), CLAI(I), VHT(I), RDL(I)]
 
 #record("ET9", format: "(20A4)", repeat: [NV])[TITLE]
@@ -81,7 +81,7 @@
 
 #record("ET13", format: "(20A4)", repeat: [NV])[TITLE]
 
-#record("ET14", format: "(2G7.3)", repeat: [NV, NUMCST (#line-ref("FR29"), #line-ref("ET12"))], notes: [The last value of TIMCST must exceed the length of the simulation period and the differences between successive values of TIMCST must exceed the difference between successive values of METIME. \ Lines #line-ref("ET11")-#line-ref("ET14") may be repeated for other time-varying parameters.],
+#record("ET14", format: "(*)", repeat: [NV, NUMCST (#line-ref("FR29"), #line-ref("ET12"))], notes: [The last value of TIMCST must exceed the length of the simulation period and the differences between successive values of TIMCST must exceed the difference between successive values of METIME. \ Lines #line-ref("ET11")-#line-ref("ET14") may be repeated for other time-varying parameters.],
   vars: (
     RELCST: [Ratio of value of CSTCAP at time TIMCST to the initial value of CSTCAP at time zero (specified in line #line-ref("ET8")).],
     TIMCST: [Specified time (days).],
@@ -92,7 +92,7 @@
 
 #record("ET16", format: "(3F7.2)", repeat: [NV], notes: [This method (as well as MODE 1) can be adapted to give actual evapotranspiration as a quantity independent of soil moisture. If only one row is entered in the table (NF=1) then the one value of RCF is used for canopy resistance if MODE=2 and the one value of FET is used for the ratio of actual to potential evapotranspiration if MODE=3. This holds as long as the current value of soil moisture tension is negative. If it is zero or positive, RC takes the default value of RCF and FE takes the value 1.0.],
   vars: (
-    PS1: [Soil moisture tension (m).],
+    PS1: [Soil moisture tension (m). The rows must be in ascending order, starting with the most negative value.],
     RCF: [Canopy resistance (s/m).],
     FET: [Actual/potential evapotranspiration.],
     N1: [NF(I) see line #line-ref("ET8").],
@@ -100,7 +100,7 @@
 
 #record("ET17", format: "(20A4)", repeat: [NV])[TITLE]
 
-#record("ET18", format: "(2F7.4)", repeat: [NV, NRD (#line-ref("FR29"), #line-ref("ET8"))], notes: [#line-ref("ET18") is repeated NRD(I) times, see #line-ref("ET8"). \ #strong[The distances of DEPTH are for reference only]. The RDF values correspond to the depth of each UZ node, so the values of DEPTH should correspond to the vertical distance steps DDZ(I,L) read in the UZ data file (line UZ21).],
+#record("ET18", format: "(2F7.4)", repeat: [NV, NRD (#line-ref("FR29"), #line-ref("ET8"))], notes: [#line-ref("ET18") is repeated NRD(I) times, see #line-ref("ET8"). \ #strong[The distances of DEPTH are for reference only]. The RDF values correspond to the depth of each UZ node, starting with the top cell, so the values of DEPTH should correspond to the cell sizes in the VS data file (line #line-ref("VS06")).],
   vars: (
     DEPTH: [Depth below ground surface.],
     RDF: [The proportion of the roots at DEPTH. The sum of RDF over the root zone should be one.],

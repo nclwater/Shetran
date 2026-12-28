@@ -8,13 +8,15 @@ During a simulation, SHETRAN records selected simulation results to an HDF5 file
 SHEGRAPH HDF5 files are self-contained and include all the information required to analyse and visualise the data they contain.
 The HDF5 file is written in a compressed form.
 
-Four ASCII data files are also written during or at the end of the simulation.
+ASCII data files are also written during or at the end of the simulation.
 
-- Hourly discharge at the outlet
+- Discharge at the outlet at regular intervals (set in line #line-ref("FR53"), default 24 hours)
 - Daily mass balance data averaged over the entire catchment
 - Phreatic surface levels and head data for each finite difference cell at the end of the simulation.
   This can be used for hot start data by copying the data to a vsi file, adding a line to the rundata file and changing INITYP in #line-ref("VS03") in the vsd file.
 - Discharge at the outlet every timestep
+- Sediment discharge (all sediment, and fine sediment) and the relative concentration of the first contaminant at the outlet at the same regular intervals, if these components are used
+- Water table depth at selected elements, if these are given in the file with unit number 52 (@tab-file-units)
 
 The main advantage of HDF5 is that it is an open and widely-used format, so there are dozens of applications which can open HDF5 files and display, edit and plot the data they contain.
 Some of these applications are free to obtain and use, such as the Windows java-based application HDFView (available from http://www.hdfgroup.org/hdf-java-html/hdfview/) and it is assumed that HDFView is being used. *Note that HDFView comes with a built-in electronic manual which describes its full capabilities.*
@@ -27,14 +29,14 @@ It can also be specified that a list be created to contain all the elements in a
 For each item, a limited scope can be specified, to limit the recording to gridsquares, streambanks or river sections.
 The frequency of recording can vary through time, following complex patterns specified using pairs of time steps and end times.
 
-== Catchment_Map and Catchment_Spreadsheet <sec-catchment-map>
+== Catchment_Maps and Catchment_Spreadsheets <sec-catchment-map>
 
-There are four parent directories: CATCHMENT_MAP, CATCHMENT_SPREADSHEET, CONSTANTS and VARIABLES in a shegraph.h5 file.
+There are four parent directories: CATCHMENT_MAPS, CATCHMENT_SPREADSHEETS, CONSTANTS and VARIABLES in a shegraph.h5 file.
 
-Double-clicking on _Catchment_map_ brings up the _SV4_elevations_ heading.
+Double-clicking on _Catchment_maps_ brings up the _SV4_elevation_ heading.
 Right clicking on the name and selecting _open as_ from the drop-down menu brings up a map of the elevations.
 
-Double-clicking on _Catchment_map_ brings up the _SV4_numbering_ heading.
+Double-clicking on _Catchment_spreadsheets_ brings up the _SV4_numbering_ heading.
 Right clicking on the name and selecting _open as_ from the drop-down menu brings up a _Dataset Selection_ window.
 The main choice to be made is then whether to view the data on a spreadsheet or as a 2-dimensional plot (clicking either the _spreadsheet_ or _image_ button).
 Select the _image_ button and a _Rainbow_ palette and a Figure similar to #ref(<fig-catchment-map>, supplement: none) should be visible.
@@ -62,6 +64,7 @@ So element type 1 is the grid square, types 2, 3, 4 and 5 are the banks on the n
     [number], [SHETRAN element number],
     [r_span], [Length of grid square (m) from the grid centroid to the edge of the grid square. Takes into account link and bank elements],
     [soil_typ], [Soil type in each cell],
+    [spatial1], [Not used; contains no data],
     [surf_elv], [Ground surface elevation],
     [vert_thk], [Vertical height of each cell],
   ),
@@ -71,7 +74,7 @@ The Constant _number_ has been selected in @fig-element-numbers (by double-click
 Each dataset has general properties.
 Right-clicking on the _number_ dataset and selecting _show properties_ brings up the _Properties_ window (@fig-number-properties).
 The _number_ dataset is three-dimensional with an extent 29x17x9.
-The dataset has been compressed to level 9 (this is the maximum compression possible, and is the default level for SHEGRAPH HDF5 files).
+The dataset in the figure has been compressed to level 9; the current version uses level 6.
 Chunking is to do with the way the data are stored, for efficiency of storage and retrieval.
 The three dimensions are defined by the dataset's attributes (to see these, click the _attributes_ tab on the _Properties_ window).
 
@@ -91,7 +94,7 @@ The first two dimensions in the dataset are for the location in the catchment's 
 To give an example, the value at location 1,3,5 in the dataset will be for the west bank (because element type 5 is W-bank) for the gridsquare at row 1 and column 3 in the catchment's grid.
 Had, for example, the dataset been for a grid section, with, say, row and column limits of 4 29 and 5 17, then the value at location 1,3,5 would have been for the west bank for row 4 and column 7 in the catchment's grid.
 Datasets for grids can have up to 6 dimensions and these can be seen in @tab-dimensions.
-For lists, the maximum number of dimensions is 5: Element-list, Element type, Layer, Extra, and Time.
+For lists, the maximum number of dimensions is 4: Element-list, Layer, Extra, and Time.
 
 #figure(
   image("../figures/hdfview-number-attributes.png", width: 80%),

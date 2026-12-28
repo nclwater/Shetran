@@ -4,7 +4,10 @@
 
 === Nitrogen and Carbon Data
 
-#record(":MN1",
+The depth tables in this file can have up to 10 pairs of values for each of up to 9 categories.
+The first depth must be zero and the depths must increase.
+
+#record(":MN01",
   row()[Title for nitrate component],
   row(format: "C80")[TITLE],
 )
@@ -171,7 +174,7 @@
 
 #record(":MN30",
   row()[Kd factor for ammonium adsorption],
-  row(format: "F")[KDDSOL (JSOIL), JSOIL=1, NSCM],
+  row(format: "F")[KDDSOL (JSOIL), JSOIL=1, NS],
 )
 
 #record(":MN31",
@@ -201,7 +204,7 @@
 
 #record(":MN42",
   row(only-if: [If ISICCD = TRUE])[Depth at which carbon conc. reduced by half],
-  row()[DCHLF(iel),iel=NLF+1,NEL],
+  row(format: "FC")[DCHLF(iel),iel=NLF+1,NEL],
 )
 
 #record(":MN43a",
@@ -276,7 +279,7 @@
 
 === External Carbon Inputs
 
-#between[The following are repeated for each external carbon (which includes organic nitrogen) input]
+#between[The following are repeated for each external carbon (which includes organic nitrogen) input. The file must end with one more line #line-ref("MNFC01") and a time after the end of the simulation. The minutes are ignored.]
 
 #record(":MNFC01",
   row()[Time for Carbon Inputs],
@@ -284,12 +287,12 @@
 )
 
 #record(":MNFC11",
-  row()[Total Carbon additions],
+  row()[Total Carbon additions (kg C m#super[-2])],
   row(format: "FC")[CTOT(iel),iel=NLF+1,NEL],
 )
 
 #record(":MNFC21",
-  row()[Total depth addition is banded over],
+  row()[Total depth addition is banded over (m)],
   row(format: "FC")[CDPTHB(iel),iel=NLF+1,NEL],
 )
 
@@ -300,22 +303,22 @@
 
 #record(":MNFC32",
   row()[Carbon/nitrogen ratio of litter],
-  row(format: "I")[CNRLIT (iel),iel=NLF+1,NEL],
+  row(format: "FC")[CNRLIT (iel),iel=NLF+1,NEL],
 )
 
 #record(":MNFC41",
   row()[Carbon Manure Fraction],
-  row(format: "I")[CMNFCT (iel),iel=NLF+1,NEL],
+  row(format: "FC")[CMNFCT (iel),iel=NLF+1,NEL],
 )
 
 #record(":MNFC42",
   row()[Carbon/nitrogen ratio of manure],
-  row(format: "I")[CNRMAN (iel),iel=NLF+1,NEL],
+  row(format: "FC")[CNRMAN (iel),iel=NLF+1,NEL],
 )
 
 === External Nitrogen Inputs
 
-#between[The following are repeated for each external inorganic nitrogen (fertilizer) input]
+#between[The following are repeated for each external inorganic nitrogen (fertilizer) input. The file must end with one more line #line-ref("MNFN01") and a time after the end of the simulation. The minutes are ignored.]
 
 #record(":MNFN01",
   row()[Time for Fertilizer Inputs],
@@ -323,12 +326,12 @@
 )
 
 #record(":MNFN11",
-  row()[Total Nitrogen additions],
+  row()[Total Nitrogen additions (kg N m#super[-2])],
   row(format: "FC")[NTOT(iel),iel=NLF+1,NEL],
 )
 
 #record(":MNFN21",
-  row()[Total depth addition is banded over],
+  row()[Total depth addition is banded over (m)],
   row(format: "FC")[NDPTHB(iel),iel=NLF+1,NEL],
 )
 
@@ -345,7 +348,7 @@
 )
 
 #record(":MNP10",
-  row(repeat: [NV])[Number of data values for each plant type],
+  row(repeat: [NV])[Number of data values for each plant type (at most 30)],
   row(format: "I")[IVAL],
 )
 

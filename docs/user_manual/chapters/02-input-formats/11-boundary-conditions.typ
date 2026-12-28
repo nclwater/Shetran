@@ -17,15 +17,22 @@ The eight types of boundary data files are given in @tab-boundary-files.
     align: (left + horizon, center + horizon, center + horizon, center + horizon),
     table.header[Description][Units][Number of Categories][File Only Read If],
     [Pumping well], [m#super[3]/s], [NVSWL (#line-ref("VS11"))], [NVSWL \>0],
-    [Lateral subsurface flow boundary], [m#super[3]/s], [NVSLF \* NLB(I), I=1,NVSLF (#line-ref("VS11") and #line-ref("VS16"))], [NVSLF \>0],
-    [Lateral subsurface head boundary], [metres above datum], [NVSLH \* NLB(I), I=1,NVSLH (#line-ref("VS11") and #line-ref("VS16"))], [NVSLH \>0],
-    [Lateral subsurface head gradient boundary], [\-], [NVSLG \* NLB(I), I=1,NVSLG (#line-ref("VS11") and #line-ref("VS16"))], [NVSLG \>0],
+    [Lateral subsurface flow boundary], [m#super[3]/s], [NVSLF (#line-ref("VS11"))†], [NVSLF \>0],
+    [Lateral subsurface head boundary], [metres above datum], [NVSLH (#line-ref("VS11"))†], [NVSLH \>0],
+    [Lateral subsurface head gradient boundary], [\-], [NVSLG (#line-ref("VS11"))†], [NVSLG \>0],
     [Bottom flow boundary], [m/s], [NVSBF (#line-ref("VS11"))], [NVSBF \>0],
     [Bottom head boundary], [metres above datum], [NVSBH (#line-ref("VS11"))], [NVSBH \>0],
-    [Overland/channel flow boundary], [m#super[3]/s], [NOCFB (#line-ref("OC21"))], [NOCFB\>0],
-    [Overland/channel head boundary], [metres above ground], [NOCHB (#line-ref("OC21"))], [NOCHB\>0],
+    [Overland/channel flow boundary], [m#super[3]/s], [NOCFB (#line-ref("OC21")) plus the number of channel links of type 10(F)], [NOCFB\>0 or such links],
+    [Overland/channel head boundary], [metres above datum], [NOCHB (#line-ref("OC21")) plus the number of channel links of type 9(H)], [NOCHB\>0 or such links],
   ),
 ) <tab-boundary-files>
+
+† A category that applies only to selected layers (lines #line-ref("VS16a")-#line-ref("VS16b")) has one value for each of its NLDUM layers.
+
+Positive flows are into the catchment, except for wells.
+The data must cover the whole simulation; the program stops if a file ends too early.
+Lateral subsurface head data are depths below ground if BHELEV = .FALSE. (#line-ref("VS02")).
+#v(6pt)
 
 #record("BC1", format: "(A80)")[TITLE]
 

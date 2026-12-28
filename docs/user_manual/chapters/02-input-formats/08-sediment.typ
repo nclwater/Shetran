@@ -52,7 +52,7 @@ The sediment input parameters are organized into groups:
   row(variable: [BKB(soil),soil=1 to NS)])[Channel bank erodibility coefficient (kg m#super[-2] s#super[-1])],
 )
 
-#record(":SY23", format: "F", variable: [(SOSDFN(soil),soil=1 to NS)])[Fraction by mass of sediment in each particle size group]
+#record(":SY23", format: "F", variable: [((SOSDFN(soil,sed), sed=1,NSED), soil=1,NS)])[Fraction by mass of sediment in each particle size group]
 
 #record(":SY24",
   row(format: "F", variable: [(XDRIP(veg),])[Average height that drips fall from canopy to ground (m)],
@@ -62,13 +62,13 @@ The sediment input parameters are organized into groups:
 
 #record(":SY31", format: "I", variable: [(NTSOBK(link),link=1,NLF)], only-if: [NLF \> 0])[Bank soil type]
 
-#record(":SY32", format: "I", variable: [(PBSED(link),link=1,NLF)], only-if: [NLF \> 0])[Porosity of bed sediment]
+#record(":SY32", format: "F", variable: [(PBSED(link),link=1,NLF)], only-if: [NLF \> 0])[Porosity of bed sediment]
 
-#record(":SY41", format: "FC", variable: [(FCG(iel),iel=NLF+1,NEL)], only-if: [NLF \> 0])[Ground cover fraction]
+#record(":SY41", format: "FC", variable: [(FCG(iel),iel=NLF+1,NEL)])[Ground cover fraction]
 
-#record(":SY42", format: "FC", variable: [(FCROCK(iel),iel=NLF+1, NEL)], only-if: [NLF \> 0])[Rock cover fraction]
+#record(":SY42", format: "FC", variable: [(FCROCK(iel),iel=NLF+1, NEL)])[Rock cover fraction]
 
-#record(":SY43", format: "FC", variable: [(PLS(iel),iel=NLF+1,NEL)], only-if: [NLF \> 0])[Porosity of loose sediment]
+#record(":SY43", format: "FC", variable: [(PLS(iel),iel=NLF+1,NEL)])[Porosity of loose sediment]
 
 #record(":SY51", format: "FA", variable: [(DLS(iel),iel=1,NEL)])[Initial depth of loose/bed sediment (m)]
 
@@ -105,6 +105,7 @@ The sediment input parameters are organized into groups:
   Note that fine particles always travel at the speed of the water.
 
 / NFINE: NFINE is strictly 0 or 1.
+  It must be 0 if NSED is 1.
   If NFINE is 1, then the smallest sediment size fraction is treated as fine material.
 
   The transport calculations applied to the fine material are assumed to be appropriate for sediment particles with a diameter of less than 0.25mm.
@@ -135,7 +136,7 @@ The sediment input parameters are organized into groups:
 / DRSED: This should be a list of representative sediment diameters (in meters) for each sediment size group.
   The list should be in increasing order beginning with a maximum of one diameter representing fine material.
 
-/ RHOSO: This should be set to equal (1-THSAT)\*ρ#sub[sed], where ρ#sub[sed] is the density of the sediment particles, usually 2650 kg m#super[-3], and THSAT is the saturated soil moisture content and is specified by the user in the .uzd file.
+/ RHOSO: This should be set to equal (1-THSAT)\*ρ#sub[sed], where ρ#sub[sed] is the density of the sediment particles, usually 2650 kg m#super[-3], and THSAT is the saturated soil moisture content and is specified by the user in the VS data file (line #line-ref(":VS05")).
   There is a general note about the densities used by the sediment code in @app-sediment-concentration.
 
 / FPCLAY: This parameter is not used if the critical shear stress is calculated using the Shields formula.

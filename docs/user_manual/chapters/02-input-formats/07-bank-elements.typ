@@ -18,9 +18,9 @@ There are 13 array types, each of which must be assigned values or dummy values,
   [7], [STRY], [R], [Strickler coefficient in y-direction (#line-ref("OC2"), #line-ref("OC3a"), #line-ref("OC4"), #line-ref("OC19"))],
   [8], [DUMMY], [I], [no longer used data must still be input],
   [9], [DUMMY], [I], [no longer used data must still be input],
-  [10], [SD], [R], [initial snowpack depth (m) (#line-ref("SM8"), #line-ref("SM11"))],
-  [11], [RHOSAR], [R], [specific gravity of snowpack (#line-ref("SM8"), #line-ref("SM14"))],
-  [12], [ZVSPSL], [R], [initial phreatic surface level (#line-ref("VS03"), #line-ref("VS04"), VSI file), given as depth below ground level (m)],
+  [10], [SD], [R], [initial snowpack depth (mm) (#line-ref("SM8"), #line-ref("SM11"))],
+  [11], [RHOSAR], [R], [specific gravity of snowpack (#line-ref("SM4"), #line-ref("SM14"))],
+  [12], [ZVSPSL], [R], [initial phreatic surface level (#line-ref("VS03"), #line-ref("VS04"), VSI file), given as depth below ground level (m). Data must be input but have no effect: the initial conditions of the VS module replace them],
   [13], [HRF], [R], [initial surface water depth (#line-ref("OC1a"), #line-ref("OC7")), given as depth above ground level (m)],
 )
 
@@ -34,7 +34,8 @@ These are controlled by an input type, INTYPE:
   The only exception to this is that ZGRUND is set to the bank-full elevation of the adjacent channel link (#line-ref("OC33")).
   ZVSPSL is set to the depth below ground, and HRF set to the depth above ground, of the adjacent grid element (rather than the absolute elevations).
 / Type 2: a default value is input for all bank elements.
-/ Type 3: no longer used
+  For ZGRUND this value is added to the bank-full elevation of the adjacent channel link.
+/ Type 3: no longer used (the program stops)
 / Type 4: a value is given for each individual bank element.
 
 #record("BK1", format: "(A80)")[TITLE]

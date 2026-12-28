@@ -13,9 +13,9 @@
 
 #record("SM4", format: "(2F7.5,F7.2,2I7)", notes: [Initial snowpack temperature TSIN not used if degree-day calculation method (MSM=1) is selected],
   vars: (
-    DDF: [Degree-day factor.],
+    DDF: [Degree-day factor (mm s#super[-1] °C#super[-1]).],
     RHOS: [Default specific gravity of snow.],
-    TSIN: [Initial snow temperature.],
+    TSIN: [Initial snow temperature (°C).],
     NSD: [\= 0 for uniform initial snowpack depth and specific gravity. \
       \= 1 for spatially-varying initial depth and specific gravity.],
     MSM: [Calculation method. \
@@ -27,9 +27,9 @@
 
 #record("SM6", format: "(3F7.5)",
   vars: (
-    ZO: [Aerodynamic roughness of snow.],
-    ZD: [Zero plane displacement.],
-    ZU: [Height of anemometer above ground.],
+    ZO: [Aerodynamic roughness of snow (m).],
+    ZD: [Zero plane displacement (m).],
+    ZU: [Height of anemometer above ground (m).],
   ))[ZO, ZD, ZU]
 
 #record("SM6a", format: "(20A4)", only-if: [MSM=2 (#line-ref("SM4"))], notes: [The location of each meteorological station within the catchment is required to allow for the effect of snowpack depth on the sampling of windspeed.])[TITLE]

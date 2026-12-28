@@ -11,7 +11,7 @@ An example of a file can be seen below
   listing(read("../../figures/visualisation-plan-example.txt")),
 ) <fig-plan-example>
 
-When a _visualisation_plan.txt_ file is read, its values are echoed in the file _check_visualisation_plan.txt_, which is written to the _output_ directory for the catchment.
+When a _visualisation_plan.txt_ file is read, its values are echoed in the file _check_visualisation_plan.txt_, the name of which is set in the rundata file (unit 49, @tab-file-units).
 A _visualisation_plan.txt_ file is an ASCII file containing lines of information.
 The plan lists items, each of which causes a pair of _time_ and _value_ datasets to be created in a _shegraph.h5_ file.
 There can be any number of items.
@@ -37,7 +37,7 @@ The special lines seen in @tab-plan-lines should be used
     columns: (auto, 1fr),
     align: left + horizon,
     table.header[Line][Meaning],
-    [`'visualisation plan'`], [*Essential* first line in every _visualisation_plan.txt_ file (note, quotes must be used because the text includes a space character)],
+    [`'visualisation plan'`], [*Essential* first line in every _visualisation_plan.txt_ file (the quotes are optional)],
     [`diag`], [*Optional* second line. It causes extra information to be output to the echo file, to help in diagnosing any problems that SV4 has in reading and interpreting the _visualisation_plan.txt_ file.],
     [`item`], [Introduces lines which define an item.],
     [`list`], [Introduces lines which define a list of SV4 elements.],
@@ -50,12 +50,15 @@ The special lines seen in @tab-plan-lines should be used
 
 The following are rules for writing items:
 
+- Tab characters are not allowed anywhere in the file
 - Each item must start with "item" and end with "ENDITEM"
 - Only one property (e.g. NAME) can appear on a line
 - The value of a property is specified by ^_value_, where _value_ is the value assigned to the property
 - The properties can be entered in any order
+- SEDIMENT_NO and CONTAMINANT_NO must be left out for variables without an 'S' or 'C' in @fig-output-items
 - Missing properties take the default values (@tab-plan-properties)
 - The entry "as_above" clones the properties from the previous item.
+  NAME and NUMBER are not cloned if they come before this entry.
   Any properties specified after an "as above" entry take precedence over the cloned values, but do not affect the properties of the previous item.
 
 #[
@@ -70,11 +73,12 @@ The following are rules for writing items:
       *_grid_as_list_* - a grid has been entered and should be used to create a list that holds all the elements in the grid \
       *_list_as_list_* - a list has been entered and should be used], [*_grid_as_grid_*],
     [CONTAMINANT_NO], [integer], [A simulation can have several contaminants, numbered 1,2,3, ... It is a limitation of the output that data for only one contaminant is recorded per item. The contaminant number must be specified when a variable with 'C' against its name in @fig-output-items is specified in an item.], [0],
-    [EXTRA_DIMENSIONS], [word], [*-*: 0 values \
+    [EXTRA_DIMENSIONS], [word], [Can be left out: the program always uses the value of the variable (@fig-output-items) \
+      *-*: 0 values \
       *_left_right_*: 2 values \
       *_faces_*: 4 values in compass order: N, E, S, W \
       *_X_Y_*: 2 values], [*-*],
-    [GRID_OR_LIST], [integer], [If, say, the basis is grid_as_grid and grid_or_list is set at 17, the file should contain a mask numbered 17 and this mask will be used.], [0],
+    [GRID_OR_LIST_NO], [integer], [If, say, the basis is grid_as_grid and grid_or_list_no is set at 17, the file should contain a mask numbered 17 and this mask will be used.], [0],
     [LAYERS], [pair of integers], [Gives limits (in any order) of range of SV4 layer numbers - if layer numbers are not relevant for the variable, the layer numbers should be left at the default values.], [0 0],
     [NAME], [word], [variable name (@fig-output-items)], [null string],
     [NUMBER], [integer], [it is sensible (but not essential) to number the first item as 1, the second item as 2, etc.], [0],

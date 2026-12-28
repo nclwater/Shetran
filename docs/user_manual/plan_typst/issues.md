@@ -47,24 +47,26 @@ Tick an item when it is corrected in the Typst source.
 - [ ] Should the title page name authors, Newcastle University or a licence? The Word file does not.
 - [ ] The rundata table lists a weir file (`ZQD`) and 1.3 lists the ZQ reservoir module, but no section
       describes the file format. `docs/module_docs/ZQ module.md` could be the basis.
-- [ ] 2.2, FR21: the manual says `PMAX` and `PALFA` are hardcoded and the file's values ignored. The code reads
+- [x] 2.2, FR21: the manual says `PMAX` and `PALFA` are hardcoded and the file's values ignored. The code reads
       them (`FRmod.f90:5453`) and uses them in the timestep control (`rest.f90:1127`, `1340`); the lines that
       would overwrite them are commented out. Which is intended?
-- [ ] 2.2, FR22–FR23 are read only if `IAOUT` = 2 (`FRmod.f90`, after FR21). The manual does not say so.
-- [ ] 2.2, FR33: the item list has `IDLYR`, the description `IDUM`. FR47: the list has `NRAIN`, the
+- [x] 2.2, FR22–FR23 are read only if `IAOUT` = 2 (`FRmod.f90`, after FR21). The manual does not say so.
+- [x] 2.2, FR33: the item list has `IDLYR`, the description `IDUM`. FR47: the list has `NRAIN`, the
       description `NRAINC`.
-- [ ] 2.2, FR35: "limited to 72 elements in the x direction", while Table 1.1 gives 1000 and the
+- [x] 2.2, FR35: "limited to 72 elements in the x direction", while Table 1.1 gives 1000 and the
       code reads this array with `500I1` (`FRmod.f90:5593`). What is the real limit?
-- [ ] 2.8, SY32: porosity has format `I`; the code reads it into the real array `PBSED`
+- [x] 2.8, SY32: porosity has format `I`; the code reads it into the real array `PBSED`
       (`SYmod.f90:4201`). Probably `F`.
-- [ ] 2.12.1, MN42 has no format; the code uses the same reader as MNFC32 (`ALALLF`). Probably `FC`.
-- [ ] 2.12.2, MNFC32, 41 and 42 have format `I`, but the code reads them with `ALALLF`. Probably `FC`.
-- [ ] 2.3: `BMETDATES` has no line code or format. Where exactly does it go in the file?
+- [x] 2.12.1, MN42 has no format; the code uses the same reader as MNFC32 (`ALALLF`). Probably `FC`.
+- [x] 2.12.2, MNFC32, 41 and 42 have format `I`, but the code reads them with `ALALLF`. Probably `FC`.
+- [x] 2.3: `BMETDATES` has no line code or format. Where exactly does it go in the file?
 - [ ] 1.6.6: "Note: this needs updating" about the `helpmessages` folder. The repository has no such folder
       (`src/util/mod_error.f90:493`). Remove the sentence?
 - [ ] 2.9, CM17: a known bug is described, and the text mixes `DBDI` and `DBI`. Is it still there?
 - [ ] 3.1: links to HDFView differ between 1.1 and 3.1, and the second may be out of date.
-- [ ] 2.3, ET18: refers to `DDZ(I,L)` in "the UZ data file (line UZ21)", which no longer exists. VS08a?
+- [x] 2.3, ET18: refers to `DDZ(I,L)` in "the UZ data file (line UZ21)", which no longer exists. VS08a?
 - [ ] 2.9, CM51: the symbol `kd#1` looks like a lost special character.
 - [ ] Two texts are red in the Word file, now black: `BMETDATES` with its description (2.3, ET2) and the unit
       "m/s" of the bottom flow boundary (Table 2.2). Marks for something unfinished, or just recent changes?
+
+Ticked items above were settled by the code; see `code_check.md`, which also lists new questions.

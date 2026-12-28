@@ -19,7 +19,7 @@
 
 #record(":CM7",
   row()[Default cell number at base of columns],
-  row(format: "I", notes: [If NCED=-1, the default cell number at base of columns is set to cell number at base of modelled region (NLYRBT (IEL,1))])[NCED],
+  row(format: "I", notes: [If NCED=-1, the default cell number at base of columns is set to cell number at base of modelled region])[NCED],
 )
 
 #record(":CM9",
@@ -48,7 +48,7 @@
 )
 
 #record(":CM19",
-  row(notes: [Maximum of 6 allowed.])[Number of contaminants for which there are property data],
+  row(notes: [At least NCON (#line-ref("CM3")). Maximum of 3 allowed (NCONEE, @tab-array-sizes).])[Number of contaminants for which there are property data],
   row(format: "I")[NCONCM],
 )
 
@@ -62,7 +62,7 @@
   row(format: "I")[NSEDCM],
 )
 
-#loop-start[Start of Loop over each contaminant (NCON); lines #line-ref("CM25")-#line-ref("CM26")]
+#loop-start[Start of Loop over each contaminant (NCONCM); lines #line-ref("CM25")-#line-ref("CM26")]
 
 #record(":CM25",
   row()[Is the contaminant spatially variable],
@@ -99,7 +99,7 @@
   row(format: "F", repeat: [NCAT])[(DTAB(JTAB),CTAB(JTAB), JTAB=1,NTAB)],
 )
 
-#loop-end[End of Loop over each contaminant (NCON); lines #line-ref("CM25")-#line-ref("CM26")]
+#loop-end[End of Loop over each contaminant (NCONCM); lines #line-ref("CM25")-#line-ref("CM26")]
 
 #record(":CM27",
   row()[Concentrations in rainfall (C#sub[I])],
@@ -113,7 +113,7 @@
 
 #record(":CM31",
   row()[Numbers of those columns, and concentrations in the flows],
-  row(format: "F", repeat: [NFEX (#line-ref("CM29"))], notes: [NCL=NINT(FNCL); NINT is a FORTRAN77 intrinsic function])[(FNCL, (CCAPE(NCL,JCONT), JCONT=1, NCONCM))],
+  row(format: "F", repeat: [NFEX (#line-ref("CM29"))], only-if: [NFEX \> 0], notes: [NCL=NINT(FNCL); NINT is a FORTRAN77 intrinsic function])[(FNCL, (CCAPE(NCL,JCONT), JCONT=1, NCONCM))],
 )
 
 #record(":CM33",
@@ -128,7 +128,7 @@
 
 #record(":CM37",
   row(notes: [Reads into variable CCAPB or CCAPR corresponding to C#sub[b] or C#sub[R] (see line #line-ref("CM33")). \ NCL=NINT(FNCL); NINT is a FORTRAN77 intrinsic function])[Numbers and concentrations for those columns],
-  row(format: "F", repeat: [NCBC (#line-ref("CM35"))])[(FNCL, (CCAPB{or R} (NCL,JCONT), JCONT=1, NCONCM))],
+  row(format: "F", repeat: [NCBC (#line-ref("CM35"))], only-if: [NCBC \> 0])[(FNCL, (CCAPB{or R} (NCL,JCONT), JCONT=1, NCONCM))],
 )
 
 #record(":CM39",
@@ -177,16 +177,16 @@
 )
 
 #record(":CM57",
-  row()[Fraction of pore water in dynamic region, for each soil (φ)],
+  row(notes: [Read in but has no effect in the current version: the program uses 0.5])[Fraction of pore water in dynamic region, for each soil (φ)],
   row(format: "F")[(PHIDAT(JSOIL), JSOIL=1, NSCM)],
 )
 
 #record(":CM59",
-  row()[Diffusion coefficient, for each contaminant],
+  row(notes: [Read in but has no effect in the current version])[Diffusion coefficient, for each contaminant],
   row(format: "F")[(DIFDAT(JCONT), JCONT=1, NCONCM)],
 )
 
 #record(":CM61",
-  row()[Dispersivity for each contaminant, and each soil type],
+  row(notes: [Read in but has no effect in the current version: the program uses a dispersion coefficient of 3·10#super[-8] m#super[2] s#super[-1]])[Dispersivity for each contaminant, and each soil type],
   row(format: "F", repeat: [NCONCM (#line-ref("CM19"))], notes: [JCONT=NINT(FJCONT); NINT is a FORTRAN77 intrinsic function])[(FJCONT, (DISPDT(JSOIL, JCONT), JSOIL=1, NSCM))],
 )

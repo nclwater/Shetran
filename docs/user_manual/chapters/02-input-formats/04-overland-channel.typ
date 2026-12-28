@@ -2,11 +2,14 @@
 
 == Overland/Channel Module <sec-overland-channel>
 
+Apart from the grid arrays, the program reads the lines of this file in free format, so every value must be present and values must be separated by spaces.
+The formats below show the usual layout.
+
 #record("OC1", format: "(A80)")[TITLE]
 
 #record("OC1a", format: "(3I7,L7)", notes: [KONT determines only output from the OC routines; the output of results from the FRAME are often sufficient during the simulation phase.],
   vars: (
-    NT: [Number of different timesteps used in the simulation.],
+    NT: [Number of different timesteps used in the simulation (not used).],
     NCATR: [Number of different categories of roughness parameters in the grid squares. \
       \> 0 the roughness parameter distribution across the model area is defined by the distribution of the categories read in STRX and STRY (#line-ref("OC14")-#line-ref("OC19", shown: "19")) and CATR (#line-ref("OC4")). \
       \= 0 the roughness parameter distribution across the model area is defined directly by the values read in STRX and STRY if CDRS = 0 (#line-ref("OC3a")), or by the value of CDRS if it is greater than zero.],
@@ -20,7 +23,7 @@
 
 #record("OC2", format: "(20A4)")[TITLE]
 
-#record("OC2a", format: "(10F7.0)", notes: [The values of PT and TEMPS in line #line-ref("OC2a") are presently not used, as the timestep specification is made in the FRAME dataset.],
+#record("OC2a", format: "(10F7.0)", notes: [The values of PT and TEMPS in line #line-ref("OC2a") are presently not used, as the timestep specification is made in the FRAME dataset. Exactly one line must be present, whatever the value of NT.],
   vars: (
     PT: [Timestep (hours) for the OC-computations.],
     TEMPS: [Corresponding end time (hours) for validity period of timestep PT.],
@@ -42,11 +45,11 @@
 #record("OC4", format: "(10F7.0)", only-if: [CDRS=0 (#line-ref("OC3a")) and NCATR ≠ 0 (#line-ref("OC1a"))], notes: [The distribution of the categories is read later, see STRX and STRY below (#line-ref("OC14")-#line-ref("OC19")).],
   vars: (
     CATR: [Roughness coefficient attached to category I (m#super[1/3]s#super[-1]).],
-  ))[(CATR(I), I=NCATR)]
+  ))[(CATR(I), I=1, NCATR)]
 
 #record("OC5", format: "(20A4)", only-if: [BIOWAT=.TRUE. (#line-ref("OC1a"))])[TITLE]
 
-#record("OC6", format: "(I4)", repeat: [NY],
+#record("OC6", format: "(I7)", repeat: [NY],
   vars: (
     IY: [Model grid line IY (used for checking the data).],
   ))[IY]
@@ -63,12 +66,12 @@
 #record("OC16", format: "(10F7.0)", repeat: [NY],
   vars: (
     STRX: [For NCATR = 0, table of roughness parameters for each grid square for model line IY. \
-      For NCATR ≠ 0, table of category belonging to each grid square for model line IY. (NB these integers are input in I7 format).],
+      For NCATR ≠ 0, table of category belonging to each grid square for model line IY. The table is then an integer array (see introduction): lines #line-ref("OC15")-#line-ref("OC16") and #line-ref("OC18")-#line-ref("OC19") are replaced by lines with IY and the categories in the format (I7,1X,500I1), or by the full grid format if NCATR is 10 or more.],
   ))[(STRX(J,IY), J=1, NX)]
 
-#record("OC17", format: "(20A4)")[TITLE]
+#record("OC17", format: "(20A4)", only-if: [CDRS=0 (#line-ref("OC3a"))])[TITLE]
 
-#record("OC18", format: "(I7)", repeat: [NY], only-if: [CDRS=0 (#line-ref("OC3a"))])[IY]
+#record("OC18", format: "(I7)", repeat: [NY])[IY]
 
 #record("OC19", format: "(10F7.0)", repeat: [NY],
   vars: (
@@ -77,40 +80,40 @@
 
 #record("OC20", format: "(20A4)")[TITLE]
 
-#record("OC21", format: "(3I7)", notes: [NOCHB, NOCFB, NOCPB apply to grid and channel elements (see #line-ref("FR35a")-#line-ref("FR35d", shown: "d") and @tab-flow-codes). If only channel boundary conditions are used, the grid arrays (#line-ref("OC22")-#line-ref("OC27")) must still be read in.],
+#record("OC21", format: "(3I7)", notes: [NOCHB, NOCFB, NOCPB apply to grid elements only. If only channel boundary conditions are used, enter zeros and leave out the grid arrays (#line-ref("OC22")-#line-ref("OC27")). \ Each channel link of type 9(H) or 10(F) (see #line-ref("FR35a")-#line-ref("FR35d", shown: "d") and @tab-flow-codes) adds one category to the head or flux boundary file, after the grid categories. \ The total number of overland and channel boundary conditions is limited to NOCTAB (@tab-array-sizes).],
   vars: (
     NOCHB: [Number of head boundary categories.],
     NOCFB: [Number of flux boundary categories.],
     NOCPB: [Number of polynomial function boundary categories.],
   ))[NOCHB, NOCFB, NOCPB]
 
-#record("OC22", format: "(20A4)")[TITLE]
+#record("OC22", format: "(20A4)", only-if: [NOCHB \> 0 (#line-ref("OC21"))])[TITLE]
 
-#record("OC23", format: "(I7,1X,72I1)", repeat: [NY], only-if: [NOCHB \> 0 (#line-ref("OC21"))],
+#record("OC23", format: "(I7,1X,500I1)", repeat: [NY],
   vars: (
     IDUM: [Array of head boundary categories for each grid element.],
   ))[IY, (IDUM(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 
-#record("OC24", format: "(20A4)")[TITLE]
+#record("OC24", format: "(20A4)", only-if: [NOCFB \> 0 (#line-ref("OC21"))])[TITLE]
 
-#record("OC25", format: "(I7,1X,72I1)", repeat: [NY], only-if: [NOCFB \> 0 (#line-ref("OC21"))],
+#record("OC25", format: "(I7,1X,500I1)", repeat: [NY],
   vars: (
     IDUM: [Array of flux boundary categories for each grid element.],
   ))[IY, (IDUM(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 
-#record("OC26", format: "(20A4)")[TITLE]
+#record("OC26", format: "(20A4)", only-if: [NOCPB \> 0 (#line-ref("OC21"))])[TITLE]
 
-#record("OC27", format: "(I7,1X,72I1)", repeat: [NY], only-if: [NOCPB \> 0 (#line-ref("OC21"))],
+#record("OC27", format: "(I7,1X,500I1)", repeat: [NY],
   vars: (
     IDUM: [Array of polynomial function boundary categories for each grid element.],
   ))[IY, (IDUM(J,IY), J=1, NX) \
     (Integer array, see introduction)]
 
-#record("OC28")[TITLE]
+#record("OC28", only-if: [NOCPB \> 0 (#line-ref("OC21"))])[TITLE]
 
-#record("OC29", format: "(I7,5F7.0)", repeat: [NOCPB], only-if: [NOCPB \> 0 (#line-ref("OC21"))],
+#record("OC29", format: "(I7,5F7.0)", repeat: [NOCPB],
   vars: (
     ICAT: [Category code.],
     OCPBA: [Coefficient A of polynomial function \
@@ -133,7 +136,7 @@
 #record("OC33", format: "(I7)", repeat: [NDEFCT], notes: [The first value of XDEFH must be zero. The last value of XDEFH defines the bank-full depth of the channel.],
   vars: (
     NXDEF: [Number of width/elevation pairs in cross-section.],
-  ))[IDEF, NXDEF(IDEF)]
+  ))[NXDEF(IDEF)]
 
 #record("OC34", format: "(10F7.0)", repeat: [NDEFCT],
   vars: (
@@ -152,7 +155,8 @@
     WDEPTH: [Initial depth of water in the link (m).],
     STR: [Strickler coefficient for the link.],
     IDEFX: [If \< 0, -ve default cross-section category. \
-      If \> 0, number of width/elevation pairs in cross-section for this link.],
+      If \> 0, number of width/elevation pairs in cross-section for this link (at least 2, at most NOCTAB, see @tab-array-sizes). \
+      The values 0 and 1 are not allowed.],
   ))[IEL, ZGRUND(IEL), WDEPTH, STR, IDEFX]
 
 #record("OC37", format: "(10F7.0)", only-if: [IDEFX \> 0 (#line-ref("OC36"))], notes: [The first value of XINH must be zero. The last value of XINH defines the bank-full depth of the channel.],

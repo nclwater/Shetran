@@ -27,7 +27,7 @@ Data are read for each station at regular time intervals DTMET (#line-ref("ET4")
     I: [Running index.],
   ))[ISITE, METIME, P(I), RN(I), U(I), PA(I), TA(I), DEL(I), VPD(I), IDATA]
 
-#record("ME3", format: "(12X,G12.3)", repeat: [NM], only-if: [MEASPE=1 (#line-ref("ET6"))],
+#record("ME3", format: "(12X,G12.6)", repeat: [NM], only-if: [MEASPE=1 (#line-ref("ET6"))],
   vars: (
     OBSPE: [Measured potential evapotranspiration (mm/hr).],
   ))[OBSPE(I)]
@@ -52,7 +52,7 @@ This file is used only if BMETAL = .TRUE. (#line-ref("ET2")).
 
 #record("PR2", format: "(*)",
   vars: (
-    PINP: [Measured rainfall in the time interval DTMET2.],
+    PINP: [Measured rainfall (mm) in the time interval DTMET2.],
     NRAIN: [Number of rainfall stations.],
   ))[(PINP(I), I=1, NRAIN)]
 
@@ -66,6 +66,6 @@ This file is used only if BMETAL = .TRUE. (#line-ref("ET2")).
 
 #record("EP2", format: "(*)",
   vars: (
-    OBSPE: [Measured potential evaporation in the time interval DTMET3.],
+    OBSPE: [Measured potential evaporation (mm) in the time interval DTMET3.],
     NM: [Number of meteorological stations.],
   ))[(OBSPE(I), I=1, NM)]

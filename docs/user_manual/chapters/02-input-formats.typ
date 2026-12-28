@@ -21,7 +21,7 @@ Distributed data are held in grid arrays in a standard format for grid elements.
 Real arrays consist of a title line, and the grid row numbers in descending order, each followed by the row of data, extending over several lines if necessary.
 See the ground surface elevation array, ZGRUND (lines #line-ref("FR37")-#line-ref("FR39")), for an example of a real variable array.
 Integer arrays are normally input in a simpler format, with the row number and the row of data on the same line.
-See the vegetation distribution array, NMC (lines #line-ref("FR43")-#line-ref("FR44")).
+See the meteorological grid code array, NMC (lines #line-ref("FR43")-#line-ref("FR44")).
 This input format is only used if the number of possible categories in the array (e.g the number of vegetation types) is less than 10 (so that the one-character format is sufficient).
 If the number of categories is greater than or equal to 10, a full grid format is automatically used, in the format:
 
@@ -29,7 +29,7 @@ If the number of categories is greater than or equal to 10, a full grid format i
   columns: 2, column-gutter: 1cm, row-gutter: 6pt,
   [`(I7)`], [IY],
   [`IY`], [row number (in descending order)],
-  [`(20I4)`], [(IDUM (J,IY), J=1,NX)],
+  [`(*)`], [(IDUM (J,IY), J=1,NX)],
   [`IDUM`], [input array],
   [`NX`], [number of grid squares in x-direction],
 )
