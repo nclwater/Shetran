@@ -1,7 +1,19 @@
-// Page layout, title page, contents and numbering of the manual.
+// Page layout, title page, contents and numbering of the manuals.
 #import "records.typ": record-rules, band
+#import "links.typ": link-targets
+#import "version.typ": version
 
-#let manual(title: "", subtitle: "", version: "", commit: none, date: none, summary: none, doc) = {
+// Figures, tables and equations are numbered within their chapter: 6.3, in appendices A.3.
+#let _in-chapter(pattern) = n => numbering(pattern, counter(heading).get().first(), n)
+
+// Commit and date are passed in by cmake/BuildUserManual.cmake; they are absent in editor previews.
+//   summary-title: heading of the text before the contents
+//   equations:     number the block equations
+//   bibliography:  list the cited works of references.bib at the end
+#let manual(title: "", subtitle: "", summary: none, summary-title: [Executive Summary],
+    equations: false, bibliography: false, doc) = {
+  let commit = sys.inputs.at("commit", default: none)
+  let date = sys.inputs.at("date", default: none)
   set document(title: title + " " + version + " - " + subtitle)
   set text(font: "Libertinus Serif", size: 11pt, lang: "en", region: "GB")
   show raw: set text(font: "DejaVu Sans Mono")
@@ -44,32 +56,43 @@
 
   set page(numbering: "i")
   counter(page).update(1)
-  heading(outlined: false, numbering: none)[Executive Summary]
+  heading(outlined: false, numbering: none, summary-title)
   summary
   pagebreak()
   outline(depth: 3)
   pagebreak()
-  outline(title: [Tables], target: figure.where(kind: table))
-  outline(title: [Figures], target: figure.where(kind: image))
-  pagebreak()
+  context for (name, kind) in (([Tables], table), ([Figures], image)) {
+    let target = figure.where(kind: kind)
+    if query(target).len() > 0 { outline(title: name, target: target) }
+  }
+  pagebreak(weak: true)
 
   set heading(numbering: "1.1")
-  set figure(numbering: n => numbering("1.1", counter(heading).get().first(), n))
+  set figure(numbering: _in-chapter("1.1"))
+  set math.equation(numbering: _in-chapter("1.1"), supplement: [Equation]) if equations
   show heading.where(level: 1): it => {
     counter(figure.where(kind: image)).update(0)
     counter(figure.where(kind: table)).update(0)
+    counter(math.equation).update(0)
     it
   }
   set page(numbering: "1")
   counter(page).update(1)
   doc
+  if bibliography {
+    pagebreak(weak: true)
+    set heading(numbering: none)
+    std.bibliography("references.bib", title: [Bibliography], style: "harvard-newcastle-university.csl")
+  }
+  link-targets()
 }
 
 // #show: appendices - everything after it is numbered A, B, ...
-#let appendices(doc) = {
+#let appendices(equations: false, doc) = {
   counter(heading).update(0)
   set heading(numbering: "A.1", supplement: [Appendix])
   show heading.where(level: 2): set heading(outlined: false)  // as in the contents of the Word manual
-  set figure(numbering: n => numbering("A.1", counter(heading).get().first(), n))
+  set figure(numbering: _in-chapter("A.1"))
+  set math.equation(numbering: _in-chapter("A.1")) if equations
   doc
 }

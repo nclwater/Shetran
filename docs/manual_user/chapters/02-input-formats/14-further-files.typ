@@ -1,4 +1,4 @@
-#import "../../records.typ": *
+#import "../../../manual_common/records.typ": *
 
 == Further Input Files <sec-further-files>
 

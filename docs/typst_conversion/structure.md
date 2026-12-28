@@ -96,6 +96,7 @@ typed. No Python is needed for this, contrary to the first draft of this plan.
 | `boxes.typ` | `code-warning`, `source-note`, `unnumbered` for equations without a number |
 | `drawing.typ` | `canvas`, `node`, `note`, `segment`, `arrow` for redrawn figures; no Typst package has to be downloaded |
 | `version.typ` | version from `CMakeLists.txt` |
-| `references.bib` | bibliography of all manuals; `techreport` entries need `type` and `publisher` to be printed in full |
+| `references.bib` | BibTeX bibliography of all manuals; reports are entered as `@book` with `series = {Report <number>}` |
+| `harvard-newcastle-university.csl` | citation style of Newcastle University (user's choice), as in Zotero; changes are listed at its top |
 
 Write `0~°C` with a tilde, so that number and unit stay together.

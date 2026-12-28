@@ -1,4 +1,4 @@
-#import "../../records.typ": *
+#import "../../../manual_common/records.typ": *
 
 == Bank Element Module <sec-bank-elements>
 

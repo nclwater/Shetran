@@ -1,4 +1,4 @@
-#import "../../records.typ": *
+#import "../../../manual_common/records.typ": *
 
 == Meteorology <sec-meteorology>
 

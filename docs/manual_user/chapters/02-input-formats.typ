@@ -1,4 +1,4 @@
-#import "../records.typ": landscape, line-ref
+#import "../../manual_common/records.typ": landscape, line-ref
 
 = Data Input File Formats <ch-input-formats>
 

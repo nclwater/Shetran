@@ -1,4 +1,4 @@
-#import "../records.typ": line-ref
+#import "../../manual_common/records.typ": line-ref
 
 = Introduction to Running SHETRAN <ch-introduction>
 

@@ -1,4 +1,4 @@
-#import "../records.typ": line-ref
+#import "../../manual_common/records.typ": line-ref
 
 = SHETRAN Results <ch-results>
 

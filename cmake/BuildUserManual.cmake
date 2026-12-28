@@ -1,18 +1,21 @@
-# Build the user manual PDF. Used by build.sh, build.bat and the user_manual target.
+# Build the PDFs of the manuals. Used by build.sh, build.bat and the user_manual target.
 #   cmake -P cmake/BuildUserManual.cmake
 # Runs git at build time, so the commit on the title page is always the current one.
-# MANUAL_MAIN and MANUAL_OUTPUT can be overridden with -D before -P.
+# MANUALS (default: user;setup;theory;developer) can be overridden with -D before -P.
 
 cmake_minimum_required(VERSION 3.20)
 if(NOT REPO_ROOT)
     get_filename_component(REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 endif()
-if(NOT MANUAL_MAIN)
-    set(MANUAL_MAIN "${REPO_ROOT}/docs/user_manual/main.typ")
+set(_all user setup theory developer)
+if(NOT MANUALS)
+    set(MANUALS ${_all})
 endif()
-if(NOT MANUAL_OUTPUT)
-    set(MANUAL_OUTPUT "${REPO_ROOT}/build/manual/shetran_user_guide.pdf")
-endif()
+set(_pdf_user shetran_user_guide)
+set(_pdf_setup shetran_setup_guide)
+set(_pdf_theory shetran_theory_manual)
+set(_pdf_developer shetran_developer_guide)
+set(_output_dir "${REPO_ROOT}/build/manual")
 
 find_program(TYPST_EXECUTABLE NAMES typst)
 if(NOT TYPST_EXECUTABLE)
@@ -38,13 +41,34 @@ if(GIT_EXECUTABLE AND EXISTS "${REPO_ROOT}/.git")
     endif()
 endif()
 
-get_filename_component(_output_dir "${MANUAL_OUTPUT}" DIRECTORY)
+set(_options --ignore-system-fonts --root "${REPO_ROOT}")
 file(MAKE_DIRECTORY "${_output_dir}")
-execute_process(
-    COMMAND "${TYPST_EXECUTABLE}" compile --ignore-system-fonts --root "${REPO_ROOT}"
-        ${_inputs} "${MANUAL_MAIN}" "${MANUAL_OUTPUT}"
-    RESULT_VARIABLE _result)
-if(NOT _result EQUAL 0)
-    message(FATAL_ERROR "Building the user manual failed.")
-endif()
-message(STATUS "User manual: ${MANUAL_OUTPUT}")
+
+# First pass: the labels of all manuals, so that references between them can be checked
+# and show the right section numbers (docs/manual_common/links.typ).
+set(_links "")
+foreach(_manual IN LISTS _all)
+    execute_process(
+        COMMAND "${TYPST_EXECUTABLE}" eval ${_options} "query(<manual-targets>).first().value"
+            --in "${REPO_ROOT}/docs/manual_${_manual}/main.typ"
+        OUTPUT_VARIABLE _targets RESULT_VARIABLE _result)
+    if(NOT _result EQUAL 0)
+        message(FATAL_ERROR "Reading the labels of the ${_manual} manual failed.")
+    endif()
+    string(APPEND _links "${_separator}\"${_manual}\": ${_targets}")
+    set(_separator ",\n")
+endforeach()
+file(WRITE "${_output_dir}/links.json" "{\n${_links}}\n")
+
+# Second pass: the PDFs.
+foreach(_manual IN LISTS MANUALS)
+    set(_pdf "${_output_dir}/${_pdf_${_manual}}.pdf")
+    execute_process(
+        COMMAND "${TYPST_EXECUTABLE}" compile ${_options} ${_inputs} --input links=/build/manual/links.json
+            "${REPO_ROOT}/docs/manual_${_manual}/main.typ" "${_pdf}"
+        RESULT_VARIABLE _result)
+    if(NOT _result EQUAL 0)
+        message(FATAL_ERROR "Building the ${_manual} manual failed.")
+    endif()
+    message(STATUS "Manual: ${_pdf}")
+endforeach()

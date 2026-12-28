@@ -1,4 +1,4 @@
-#import "../../records.typ": *
+#import "../../../manual_common/records.typ": *
 
 == Variably Saturated Subsurface Module <sec-subsurface>
 

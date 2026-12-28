@@ -31,7 +31,7 @@ records, labels and tables (`design.md`) stay valid here.
 |:--|:--|:--|
 | 0 | Analysis and plan | done |
 | 0a | User decides the open questions | done |
-| 1 | Shared template, warning and source boxes, build for several manuals | in progress: waiting for approval of the pilot |
+| 1 | Shared template, warning and source boxes, build for several manuals | done |
 | 2 | Add the two missing example models | done |
 | 3 | Convert the sources (3.01 to 3.13) | open |
 | 4 | Review of the conversion by a different agent | open |
@@ -48,6 +48,7 @@ records, labels and tables (`design.md`) stay valid here.
 | D2 | Windows GUI and ArcView documents | **Convert completely**, with screenshots, as a chapter marked as describing the 2012 version |
 | D3 | Text about source code | **Fourth manual, `manual_developer`.** It names the FORD in-code documentation explicitly and does not repeat it. Result of the comparison with FORD: `analysis.md`, "Comparison with FORD" |
 | D4 | Code to check against | **V4.7.5**, i.e. the current branch. The check after the merge of `time_step_refactor` is a separate work package and not part of this plan |
+| D5 | Citations (added after the pilot) | BibTeX file and the citation style **Harvard (Newcastle University)**, as in Zotero |
 
 Defaults chosen in planning, open to change:
 
@@ -76,5 +77,5 @@ Defaults chosen in planning, open to change:
 |:--|:--|:--|
 | 2026-12-28 | 0 | All sources read or viewed; the two scans only by OCR and page overview. Reservoir models run in a temporary folder. No manual, example or source file changed. |
 | 2026-12-28 | 0a | User decided D1 to D4. Module and formula documents compared with the FORD comments at the user's request; `structure.md` and `steps.md` adapted. |
-| 2026-12-28 | 1 | Files, skeletons of the new manuals and build finished; chapter 6 of the theory manual converted completely as the pilot. User manual: 75 pages, text unchanged. A wrong `manual-ref` stops the build. Links are checked by Typst itself instead of a Python script. Open: approval of the look. |
+| 2026-12-28 | 1 | Files, skeletons of the new manuals and build finished; chapter 6 of the theory manual converted completely as the pilot. User manual: 75 pages, text unchanged. A wrong `manual-ref` stops the build. Links are checked by Typst itself instead of a Python script. The user approved the look. |
 | 2026-12-28 | 2 | Done before the approval in step 1, as it does not depend on it. Both models: normal completion (105 s each), no difference in a second run. Scripts need the conda environment `shetran` (pandas, h5py). |

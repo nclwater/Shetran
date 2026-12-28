@@ -1,4 +1,4 @@
-#import "../../records.typ": *
+#import "../../../manual_common/records.typ": *
 
 == Time-Varying Boundary Conditions <sec-boundary-conditions>
 
