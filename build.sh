@@ -14,6 +14,8 @@ VERBOSE=false
 JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
 GENERATE_FORD=false
 DOCS_ONLY=false
+BUILD_MANUAL=false
+MANUAL_ONLY=false
 COMPILER="gfortran"
 RUN_TESTS=false
 C_COMPILER=""
@@ -31,6 +33,8 @@ Options:
   -j, --jobs N            Number of parallel jobs (default: ${JOBS})
   --ford                  Generate FORD documentation after a successful build
   --docs-only             Generate FORD documentation only (no compile)
+  --manual                Build the user manual PDF after a successful build
+  --manual-only           Build the user manual PDF only (no compile)
   --test                  Build and run the visualisation parser tests
   -h, --help              Show this help message
 
@@ -44,6 +48,7 @@ Examples:
   $(basename "$0") -t Release --clean-app
   $(basename "$0") --ford
   $(basename "$0") --docs-only
+  $(basename "$0") --manual-only
   $(basename "$0") -t Debug -c gfortran --test
 
 Build Directory Structure:
@@ -51,6 +56,7 @@ Build Directory Structure:
   Release builds:  build/release/
   ReleaseNative:   build/release-native/
   Executable:      build/<type>/bin/shetran
+  User manual:     build/manual/shetran_user_guide.pdf
 EOF
 }
 
@@ -144,6 +150,12 @@ generate_ford_docs() {
     echo "INFO: FORD documentation generated at docs/ford/index.html"
 }
 
+build_user_manual() {
+    echo "INFO: Building the user manual..."
+    require_command "cmake" "CMake not found! Please install CMake and add it to your PATH."
+    cmake -P "$SCRIPT_DIR/cmake/BuildUserManual.cmake"
+}
+
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -181,6 +193,14 @@ while [[ $# -gt 0 ]]; do
         --docs-only)
             DOCS_ONLY=true
             GENERATE_FORD=true
+            shift
+            ;;
+        --manual)
+            BUILD_MANUAL=true
+            shift
+            ;;
+        --manual-only)
+            MANUAL_ONLY=true
             shift
             ;;
         --test)
@@ -231,9 +251,14 @@ if $CLEAN_BUILD && $CLEAN_APP_ONLY; then
     exit 1
 fi
 
-if $DOCS_ONLY; then
+if $DOCS_ONLY || $MANUAL_ONLY; then
     echo "INFO: Running in documentation-only mode"
-    generate_ford_docs
+    if $GENERATE_FORD; then
+        generate_ford_docs
+    fi
+    if $MANUAL_ONLY || $BUILD_MANUAL; then
+        build_user_manual
+    fi
     exit 0
 fi
 
@@ -346,4 +371,7 @@ echo
 
 if $GENERATE_FORD; then
     generate_ford_docs
+fi
+if $BUILD_MANUAL; then
+    build_user_manual
 fi

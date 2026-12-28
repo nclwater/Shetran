@@ -12,6 +12,8 @@ set VERBOSE=false
 set JOBS=%NUMBER_OF_PROCESSORS%
 set GENERATE_FORD=false
 set DOCS_ONLY=false
+set BUILD_MANUAL=false
+set MANUAL_ONLY=false
 set RUN_TESTS=false
 
 REM Parse command line arguments
@@ -72,6 +74,17 @@ if "%~1"=="--docs-only" (
     shift
     goto parse_args
 )
+if "%~1"=="--manual" (
+    set BUILD_MANUAL=true
+    shift
+    goto parse_args
+)
+if "%~1"=="--manual-only" (
+    set MANUAL_ONLY=true
+    set BUILD_MANUAL=true
+    shift
+    goto parse_args
+)
 if "%~1"=="--test" (
     set RUN_TESTS=true
     shift
@@ -102,7 +115,8 @@ if "%CLEAN_BUILD%"=="true" if "%CLEAN_APP_ONLY%"=="true" (
     exit /b 1
 )
 
-if "%DOCS_ONLY%"=="true" goto generate_ford_docs
+if "%DOCS_ONLY%"=="true" goto docs_only
+if "%MANUAL_ONLY%"=="true" goto docs_only
 
 REM Auto-detect ifx compiler
 echo INFO: Checking for ifx compiler...
@@ -250,13 +264,23 @@ REM Return to source directory
 cd "%~dp0"
 
 if "%GENERATE_FORD%"=="true" call :generate_ford_docs_impl
+if "%BUILD_MANUAL%"=="true" (
+    call :build_user_manual_impl
+    if errorlevel 1 exit /b 1
+)
 
 goto end
 
-:generate_ford_docs
+:docs_only
 echo INFO: Running in documentation-only mode
-call :generate_ford_docs_impl
-if errorlevel 1 exit /b 1
+if "%GENERATE_FORD%"=="true" (
+    call :generate_ford_docs_impl
+    if errorlevel 1 exit /b 1
+)
+if "%BUILD_MANUAL%"=="true" (
+    call :build_user_manual_impl
+    if errorlevel 1 exit /b 1
+)
 goto end
 
 :generate_ford_docs_impl
@@ -277,6 +301,21 @@ if errorlevel 1 (
 echo INFO: FORD documentation generated at docs\ford\index.html
 exit /b 0
 
+:build_user_manual_impl
+echo INFO: Building the user manual...
+where cmake >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: CMake not found! Please install CMake and add it to your PATH.
+    exit /b 1
+)
+
+cmake -P cmake\BuildUserManual.cmake
+if errorlevel 1 (
+    echo ERROR: Building the user manual failed!
+    exit /b 1
+)
+exit /b 0
+
 :show_usage
 echo Usage: %~nx0 [OPTIONS]
 echo.
@@ -288,6 +327,8 @@ echo   -v, --verbose       Verbose build output
 echo   -j, --jobs N        Number of parallel jobs (default: %NUMBER_OF_PROCESSORS%)
 echo   --ford              Generate FORD documentation after a successful build
 echo   --docs-only         Generate FORD documentation only ^(no compile^)
+echo   --manual            Build the user manual PDF after a successful build
+echo   --manual-only       Build the user manual PDF only ^(no compile^)
 echo   --test              Build and run the visualisation parser tests
 echo   -h, --help          Show this help message
 echo.
@@ -300,6 +341,7 @@ echo   %~nx0 -t Release --verbose   Verbose Release build
 echo   %~nx0 -t ReleaseNative       Maximum local optimization build
 echo   %~nx0 --ford                 Build and generate FORD documentation
 echo   %~nx0 --docs-only            Generate FORD documentation only
+echo   %~nx0 --manual-only          Build the user manual PDF only
 echo   %~nx0 -t Debug --test        Build and run parser tests
 echo.
 echo Build Directory Structure:
@@ -307,6 +349,7 @@ echo   Debug builds:    build\debug\
 echo   Release builds:  build\release\
 echo   ReleaseNative:   build\release-native\
 echo   Executable:      build\^<type^>\bin\shetran.exe
+echo   User manual:     build\manual\shetran_user_guide.pdf
 
 :end
 endlocal
