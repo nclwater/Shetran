@@ -1,4 +1,5 @@
 #import "../../../manual_common/records.typ": *
+#import "../../../manual_common/links.typ": manual-ref
 
 == Sediment Transport Component <sec-sediment>
 
@@ -17,7 +18,7 @@ The sediment input parameters are organized into groups:
 
 / Format: A description of the format in which the data should be entered is given in @app-data-formats
 
-/ Description: Note that any quantities described in this section as sediment concentrations are dimensionless. See @app-sediment-concentration for further clarification
+/ Description: Note that any quantities described in this section as sediment concentrations are dimensionless. See #manual-ref("theory", "sec-sediment-concentration") for further clarification
 
 #record(":SY01", format: "C80", variable: [])[Title of sediment simulation]
 #record(":SY02", format: "C8", variable: [])[Version of sediment code being used]
@@ -26,8 +27,8 @@ The sediment input parameters are organized into groups:
   row(format: "I", variable: [NSED])[Number of sediment size groups],
   row(variable: [ISGSED])[Flag for overland flow transport equation selection],
   row(variable: [ISTEC])[Flag for shear stress formula selection],
-  row(variable: [ISSYOK])[Check water interface data every ISSYOK water flow time steps],
-  row(variable: [NEPS])[Number of SY time steps per water flow time step],
+  row(variable: [ISSYOK])[Check water interface data every ISSYOK water flow timesteps],
+  row(variable: [NEPS])[Number of SY timesteps per water flow timestep],
   row(variable: [ISACKW], only-if: [NLF \> 0])[Flag for channel flow transport equation selection],
   row(variable: [ISUSED], only-if: [NLF \> 0])[Flag for non-fine sediment velocity in channel selection],
   row(variable: [NFINE], only-if: [NLF \> 0])[Number of fine sediment size groups],
@@ -117,7 +118,7 @@ The sediment input parameters are organized into groups:
   Second, the speed of fines in channels is always equal to water speed (non-fines may be slower, see ISUSED).
   Third, fine material may infiltrate into the channel bed after it settles (from upper loose sediment later to lower), and fourth, fines, once settled, may be protected from re-suspension once settled by being armoured by non-fines.
 
-/ FPCRIT: This limiting concentration is a non-dimensional number (see @app-sediment-concentration).
+/ FPCRIT: This limiting concentration is a non-dimensional number (see #manual-ref("theory", "sec-sediment-concentration")).
   It has two separate functions.
 
   First, in every channel link element FPCRIT is the maximum sediment concentration that can be carried by the flow in each and every separate sediment size group.
@@ -131,13 +132,13 @@ The sediment input parameters are organized into groups:
 / DCBEDO: Interaction between the top and bottom bed sediment layers in channels is controlled by DCBEDO. If the depth of sediment deposited on the top layer is greater than DCBEDO, the excess sediment is forced into the bottom bed sediment layer.
   If some of the top layer of bed sediment is washed away, leaving a depth less than DCBEDO, then the bottom layer sediment will be transferred to the top layer up to a depth of DCBEDO provided there is enough available.
 
-  Note a) where there is significant deposition of sediment in a channel link element, sediment concentration will be very sensitive to DCBEDO, and b) DCBEDO determines the depth of sediment available for suspension within one time step, making simulation results dependent on the time step length.
+  Note a) where there is significant deposition of sediment in a channel link element, sediment concentration will be very sensitive to DCBEDO, and b) DCBEDO determines the depth of sediment available for suspension within one timestep, making simulation results dependent on the timestep length.
 
 / DRSED: This should be a list of representative sediment diameters (in meters) for each sediment size group.
   The list should be in increasing order beginning with a maximum of one diameter representing fine material.
 
 / RHOSO: This should be set to equal (1-THSAT)\*ρ#sub[sed], where ρ#sub[sed] is the density of the sediment particles, usually 2650 kg m#super[-3], and THSAT is the saturated soil moisture content and is specified by the user in the VS data file (line #line-ref(":VS05")).
-  There is a general note about the densities used by the sediment code in @app-sediment-concentration.
+  There is a general note about the densities used by the sediment code in #manual-ref("theory", "sec-sediment-concentration").
 
 / FPCLAY: This parameter is not used if the critical shear stress is calculated using the Shields formula.
 

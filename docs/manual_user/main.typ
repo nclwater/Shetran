@@ -19,5 +19,3 @@
 #show: appendices
 #pagebreak(weak: true)
 #include "chapters/appendix-a-data-formats.typ"
-#pagebreak(weak: true)
-#include "chapters/appendix-b-sediment-concentration.typ"

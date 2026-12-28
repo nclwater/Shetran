@@ -34,3 +34,6 @@
 #include "chapters/10-nitrate.typ"
 #pagebreak(weak: true)
 #include "chapters/11-reservoir.typ"
+#show: appendices.with(equations: true)
+#pagebreak(weak: true)
+#include "chapters/a-symbols.typ"

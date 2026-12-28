@@ -19,7 +19,7 @@ docs/
 | 2 Data input file formats | as now | 2.14: reservoir file completed from the reservoir user guide |
 | 3 Results | as now | merged with *Shetran Outputs* and *Shetran HDF5 Outputs* |
 | A Data file formats | as now | |
-| ~~B Mobile sediment concentration~~ | | moves to manual_theory, chapter 8 |
+| ~~B Mobile sediment concentration~~ | | moved to manual_theory, section 8.1 |
 
 ## manual_setup — "Setting up a Catchment Model"
 
@@ -53,10 +53,10 @@ docs/
 | 9 Contaminant transport | Contaminant chapter, own wording |
 | 10 Nitrate | Nitrate paper, own wording; formula doc on plant uptake |
 | 11 Reservoir outflow | *SHETRAN-Reservoir Technical Guide* |
-| A Symbols | the symbol lists of the reports, one table per chapter, as symbols have several meanings |
+| A Symbols | the symbol lists of chapters 8 to 10, one table each, as symbols have several meanings. In chapters 1 to 7 and 11 the symbols are explained below the equations |
 | Bibliography | all reference lists, merged |
 
-## manual_developer — "Source Code Guide"
+## manual_developer — "Developer Guide"
 
 | Chapter | Source |
 |:--|:--|

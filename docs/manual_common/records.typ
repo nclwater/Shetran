@@ -20,9 +20,6 @@
   } else { link(target, body) }
 }
 
-// Marks a description that is still incomplete.
-#let to-be-done = text(red, strong[To be done: ])
-
 // Column widths and titles. "variable" is used by the sediment section.
 #let _layouts = (
   standard: (

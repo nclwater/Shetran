@@ -259,7 +259,7 @@ The right side of @eq-mn-transport-dynamic contains, in this order, vertical dis
 
 *Soil temperature* follows from the equation of heat conduction, with the air temperature at the surface and no heat flux at a given depth.
 
-*Order of the solution.* In each time step the transformations are calculated after the water flow and before the transport of nitrate, with an implicit finite difference scheme and iterations:
+*Order of the solution.* In each timestep the transformations are calculated after the water flow and before the transport of nitrate, with an implicit finite difference scheme and iterations:
 
 + carbon in manure
 + carbon in litter and humus, which depend on each other, together
@@ -292,7 +292,7 @@ $ P^* = ((M^t - M^(t-1)) N F_"r") / (Delta t thin D_"l") $ <eq-mn-plant-uptake>
 #symbols[
   / $N$: fraction of nitrogen in new plant material (@tab-mn-plant-nitrogen); the values are fixed in the program
   / $F_"r"$: fraction of the roots that are in this layer
-  / $Delta t$: length of the time step (s)
+  / $Delta t$: length of the timestep (s)
   / $D_"l"$: thickness of the layer (m)
   / $P^*$: potential uptake of nitrogen (#unit("kg m^-3 s^-1"))
 ]
@@ -314,7 +314,7 @@ If the mass decreases, the plants have been harvested or have lost their leaves 
 
 The equations were first solved with a general simulation package, and then built into SHETRAN and tested there.
 
-*Verification.* Simulations over one year with typical values for topsoil (@tab-mn-parameters) showed whether the model is consistent and plausible. They started with #unit("500 g m^-3") of carbon in humus, #unit("100 g m^-3") of carbon in litter with a carbon to nitrogen ratio of 10, no manure, #unit("10 g m^-3") of nitrogen in nitrate and #unit("1 g m^-3") in ammonium. The time step was one day. On day 100 up to #unit("4 t ha^-1") of manure or straw were added:
+*Verification.* Simulations over one year with typical values for topsoil (@tab-mn-parameters) showed whether the model is consistent and plausible. They started with #unit("500 g m^-3") of carbon in humus, #unit("100 g m^-3") of carbon in litter with a carbon to nitrogen ratio of 10, no manure, #unit("10 g m^-3") of nitrogen in nitrate and #unit("1 g m^-3") in ammonium. The timestep was one day. On day 100 up to #unit("4 t ha^-1") of manure or straw were added:
 
 - After manure, which is rich in nitrogen, ammonium rises quickly and nitrate follows. The litter pool grows as microbes multiply, and shrinks when the manure is used up. This shows the risk of leaching when slurry is spread in autumn.
 - After straw, with a carbon to nitrogen ratio of 80, nitrate falls strongly because it is immobilised. In the long term there is more humus and hence more mineralisation. Field data show the same behaviour @powlson1987.
@@ -361,69 +361,3 @@ The differences in spring 1981 probably come from the single cell and the simple
 ]
 
 At Kjettslinge the need of the plants, added up from 3 June, was taken as $20 \/ (1 + 19 e^(-0.12 t))$ #unit("g m^-3") of nitrogen, with $t$ in days. (The paper calls this expression a daily rate, but it only fits the values given there as a sum.) The daily uptake then grows from 0.11 to its maximum of #unit("0.6 g m^-3 day^-1") on 28 June and ends with the harvest on 25 August.
-
-== Symbols <sec-mn-symbols>
-
-#long-table[
-#figure(
-  table(columns: (2.3cm, 3cm, 1fr), align: left,
-    table.header([Symbol], [Unit], [Meaning]),
-    [$a$], unit("g m^-3 day^-1"), [input of nitrogen from outside],
-    [$A$], unit("m^2"), [area of a column in plan],
-    [$b$], unit("g m^-3"), [adsorbed mass per volume of soil],
-    [$c$], unit("g m^-3"), [concentration of carbon; with the index a…: carbon added per day],
-    [C/N], [-], [ratio of carbon to nitrogen],
-    [$d$], unit("g m^-2 day^-1"), [dry deposition],
-    [$d_"a"$, $d_"b"$], [m], [width of a column],
-    [$D$], unit("m^2 day^-1"), [dispersion coefficient],
-    [$e$], [-], [reduction factor for environmental conditions],
-    [$f_"e"$, $f_"h"$], [-], [efficiency fraction, humification fraction],
-    [$k$], day, [rate parameter],
-    [$K$], [-], [distribution coefficient],
-    [$L$], day, [leaching rate],
-    [$n$], unit("g m^-3"), [concentration of nitrogen],
-    [$p$], unit("g m^-3 day^-1"), [uptake of mineral nitrogen by plants],
-    [$P$], unit("mm day^-1"), [rainfall],
-    [$P^*$], unit("g m^-3 day^-1"), [potential uptake of nitrogen by plants],
-    [$Q_10$], [-], [temperature factor],
-    [$R$], [-], [retardation factor],
-    [$s$], unit("g m^-3 day^-1"), [source of nitrate from the transformations],
-    [$S$], [-], [degree of saturation],
-    [$t$], [day], [time],
-    [$u$], unit("m day^-1"), [velocity of flow],
-    [$v$], unit("m^2 day^-1"), [lateral flow into a face of a column, per unit depth],
-    [$w$], unit("g mm^-1"), [wet deposition per depth of rain],
-    [$z$], [m], [length of a soil column; elevation],
-    [$alpha$], [-], [denitrification factor],
-    [$beta$], day, [diffusion constant of nitrate],
-    [$gamma$], unit("g m^-3 day^-1"), [net mineralisation],
-    [$delta$], day, [coefficient for the exchange between dynamic region and dead space],
-    [$theta$], [-], [volumetric water content],
-    [$mu$], unit("g m^-2 day^-1"), [application of fertiliser],
-    [$xi$], unit("g m^-3 day^-1"), [rate of a process],
-    [$ph$], [-], [fraction of the pore water that is in the dynamic region],
-    [$chi$], day, [flow of water into the dead space],
-    [$psi$], [m], [matric potential],
-    table.cell(colspan: 3)[*Marks and indices*],
-    [$*$], [], [dead space (with $R$); potential value (with $P$ and $xi_"i"$)],
-    [bar], [], [value at a face of a column],
-    [ah, al, am], [], [added to humus, litter, manure],
-    [b], [], [microbial biomass],
-    [#CO2], [], [production of carbon dioxide],
-    [d], [], [denitrification],
-    [ds, dy], [], [dead space, dynamic region],
-    [h, l, m], [], [humus, litter, manure],
-    [i, ia, in], [], [immobilisation: total, of ammonium, of nitrate],
-    [lch], [], [leaching of nitrate],
-    [min], [], [mineralisation],
-    [n], [], [nitrification],
-    [#NH4, #NO3], [], [ammonium, nitrate],
-    [o], [], [turnover of organic matter],
-    [$p$], [], [largest uptake by plants],
-    [$T$, $theta$, $psi$], [], [effect of temperature, moisture, matric potential],
-    [$u$], [], [largest uptake for immobilisation],
-    [v], [], [volatilisation of ammonia],
-  ),
-  caption: [Symbols of the nitrate component. Masses are those of nitrogen (N) or carbon (C). Symbols of @sec-mn-plants are explained there],
-) <tab-mn-symbols>
-]

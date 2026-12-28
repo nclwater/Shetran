@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": code-warning, source-note
 #import "../../manual_common/links.typ": input-line, manual-ref
 #import "../figures/reservoir.typ": lake-boundaries
 
@@ -40,7 +40,7 @@ As the relationship does not depend on the water level downstream, backwater eff
 
 == Procedure
 
-The tables are read at the start of the simulation, together with the number of the link and of its face, and the hour of operation (see #manual-ref("user", "sec-zq-file")). The face of the link is given a boundary condition of its own type. In each time step:
+The tables are read at the start of the simulation, together with the number of the link and of its face, and the hour of operation (see #manual-ref("user", "sec-zq-file")). The face of the link is given a boundary condition of its own type. In each timestep:
 
 + The water level of the lake $Z_"u"$ is calculated.
 + If the hour of operation is reached, the column of the table is chosen that belongs to this water level. Otherwise the previous column remains active. At the start of the simulation this is the column for the lowest level.
@@ -48,6 +48,12 @@ The tables are read at the start of the simulation, together with the number of 
 + The discharge is used as the flow between the two channel links.
 
 There is a single operation per day, so a column stays active for 24 hours.
+
+#code-warning(source: "ZQmod.f90, get_ZQTable_value")[
+  - The column is chosen when 24 − H hours of each day of the simulation have passed, with H the hour of operation in the file. Only for H = 12, in a simulation that starts at midnight, this is the hour of the day.
+  - The discharge is not interpolated but taken from the first row whose level is not below $Z_"u"$. Above the last row it is set to −999~m#super[3]/s.
+  - $Z_"u"$ is the water level in the upstream channel link, not that of the lake element.
+]
 
 == Tests
 

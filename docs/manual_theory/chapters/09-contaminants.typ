@@ -318,7 +318,7 @@ Further indices are bk for river bank, D for sediment dispersion, sb for river b
 The two main routines are COLM, for one contaminant in one column including the water and sediment on it, and LINK, for one contaminant in one river link.
 In both, the equations are written without dimensions. Users do not notice this, but it was of help in the development and testing.
 The finite difference equations are fully implicit.
-This keeps the solution stable even in extreme storms, but very large time steps would give damped, unphysical results. In practice, steps much above two hours are already ruled out by the accuracy of the water flow.
+This keeps the solution stable even in extreme storms, but very large timesteps would give damped, unphysical results. In practice, steps much above two hours are already ruled out by the accuracy of the water flow.
 
 === COLM
 
@@ -348,9 +348,9 @@ The three equations are non-linear and are solved together at every step with an
 
 === The whole catchment <sec-cm-catchment>
 
-In each time step, contaminants are calculated last. Water and sediment are then known for the new time level $m + 1$ and are used for the concentrations at $m + 1$.
+In each timestep, contaminants are calculated last. Water and sediment are then known for the new time level $m + 1$ and are used for the concentrations at $m + 1$.
 
-All columns and links are treated once per time step, without repetition: each call of COLM or LINK gives the final concentrations. Mass is conserved and the solution is stable because of the order:
+All columns and links are treated once per timestep, without repetition: each call of COLM or LINK gives the final concentrations. Mass is conserved and the solution is stable because of the order:
 
 + Columns and links are treated in the order of decreasing water level. (There is a second criterion for columns without surface water.)
 + For each of them, the first contaminant is calculated before the second, and so on.
@@ -362,9 +362,9 @@ The second rule makes sure that daughter products receive exactly what their par
 
 COLM and LINK were first tested outside SHETRAN, with artificial data for water and sediment. Each process was tested alone and together with others, over a total of one person-year.
 For COLM many tests used the analytical solution by #cite(<vangenuchten1976>, form: "prose") with adsorption and dead space; for LINK solutions were derived specially.
-Both were stable in all conditions, and accurate with a reasonable time step.
+Both were stable in all conditions, and accurate with a reasonable timestep.
 Errors in the mass balance were typically some hundredths of a percent, and results well within 1% of the analytical solutions.
-For a typical catchment, time steps of two hours in quiet periods and of 15 minutes during storms were recommended.
+For a typical catchment, timesteps of two hours in quiet periods and of 15 minutes during storms were recommended.
 
 The complete system has no analytical solution and can only be tested for consistency and plausibility.
 This was done with simple imaginary catchments, mainly a V-shaped one of 14 km by 3 km with a river in the middle and layered deposits of 20 m over sandstone, with meteorological data from Finland. The results included:
@@ -398,74 +398,3 @@ A complex model cannot be validated once and for all. A record of its performanc
   ),
   caption: [Parameters of the contaminant component. Input lines: #manual-ref("user", "sec-contaminants")],
 ) <tab-cm-parameters>
-
-== Symbols <sec-cm-symbols>
-
-#long-table[
-#figure(
-  table(columns: (2.3cm, 2.6cm, 1fr), align: left,
-    table.header([Symbol], [Dimension], [Meaning]),
-    [$a$], [L#super[2]], [cross-sectional area of a layer in the channel],
-    [$A$], [L#super[2]], [area of a column in plan],
-    [$b$], [M T#super[−1]], [rate of dispersion into a column],
-    [$B$], [M L#super[−3] T#super[−1]], [strength of a source],
-    [$c$], [M L#super[−3]], [concentration in solution; without an index: in a column],
-    [$d$], [L], [depth],
-    [$D$], [L#super[2] T#super[−1]], [dispersion coefficient],
-    [$e$], [M L#super[−3] T#super[−1]], [input from plants and from the decay of parent contaminants],
-    [$hat(e)$], [M L#super[−1] T#super[−1]], [the same for channels, per unit length],
-    [$f$], [-], [fraction of the adsorption sites in the dynamic region],
-    [$F$, $G$], [-], [factors for the contaminant adsorbed to eroded bank material],
-    [$g$], [L], [effective width of the bed surface layer],
-    [$i$], [M L#super[−1] T#super[−1]], [infiltration of contaminant into the bed with fine sediment, per unit length],
-    [$j$], [-], [index of the vertical faces of a column (1 to 4)],
-    [$kd$], [-], [distribution coefficient: adsorbed mass per volume of the medium or of the surface water, divided by the concentration in solution],
-    [$l$], [-], [index of the sediment class],
-    [$n$], [-], [exponent of the Freundlich equation],
-    [nk], [-], [number of the river bank (1 or 2)],
-    [ns], [-], [number of sediment classes],
-    [$q$], [L#super[3] T#super[−1]], [rate of flow],
-    [$hat(q)$], [L#super[2] T#super[−1]], [lateral rate of flow per unit length of channel],
-    [$Q$], [M L#super[−2] T#super[−1]], [vertical transfer of contaminant at the ground surface or the bottom of a column, positive upwards],
-    [$hat(Q)$], [M L#super[−1] T#super[−1]], [input of contaminant at the surface of a channel, per unit length],
-    [$R$], [-], [factor for the adsorbed contaminant; for soil and rock the retardation factor],
-    [$s$], [M L#super[−3]], [concentration of adsorbed contaminant],
-    [$t$], [T], [time],
-    [$u$], [L T#super[−1]], [velocity of flow; in columns the velocity of the pore water],
-    [$U$], [-], [1 if there is water in the channel, otherwise 0],
-    [$v$], [L#super[2] T#super[−1]], [lateral flow into a face of a column, per unit depth],
-    [$x$], [L], [distance],
-    [$z$], [L], [elevation in a column],
-    [$alpha$], [T#super[−1]], [coefficient for the exchange between dynamic region and dead space, and between the layers in a channel],
-    [$beta$], [-], [fraction of the loose sediment in a class],
-    [$gamma$], [T#super[−1]], [flow of water into the dead space, per volume of the medium],
-    [$delta$], [-], [relative density of the suspended sediment of a class],
-    [$zeta$], [-], [efficiency of the uptake of water by plants from the dynamic region (0 to 1)],
-    [$eta$], [T#super[−1]], [uptake of water by plants, per volume of the medium],
-    [$theta$], [-], [volumetric water content],
-    [$lambda$], [T#super[−1]], [radioactive decay constant],
-    [$upsilon$], [L T#super[−1]], [rate of erosion],
-    [$ph$], [-], [fraction of the pore water that is mobile (in the dynamic region)],
-    [$psi$], [M L#super[−1] T#super[−1]], [input from tributaries and to distributaries, per unit length],
-    table.cell(colspan: 3)[*Marks*],
-    [$*$], [], [dead space],
-    [$'$], [], [reference value],
-    [$\#$], [], [sediment],
-    [bar], [], [value at a face of a column],
-    table.cell(colspan: 3)[*Indices*],
-    [b], [], [bottom of a column],
-    [bd, bs], [], [bed deep layer, bed surface layer],
-    [bk], [], [river bank],
-    [d, ds], [], [dynamic region, dead space],
-    [D], [], [sediment dispersion],
-    [gs], [], [ground surface],
-    [ls], [], [loose sediment on the ground],
-    [s], [], [river water],
-    [sb, sd], [], [river bed, newly deposited sediment],
-    [ss], [], [surface water with sediment on the ground],
-    [sw], [], [free water on the ground],
-    [t], [], [derivative with respect to time],
-  ),
-  caption: [Symbols of the contaminant component],
-) <tab-cm-symbols>
-]

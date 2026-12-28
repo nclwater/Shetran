@@ -10,15 +10,7 @@ During a simulation, SHETRAN records selected simulation results to an HDF5 file
 SHEGRAPH HDF5 files are self-contained and include all the information required to analyse and visualise the data they contain.
 The HDF5 file is written in a compressed form.
 
-ASCII data files are also written during or at the end of the simulation.
-
-- Discharge at the outlet at regular intervals (set in line #line-ref("FR53"), default 24 hours)
-- Daily mass balance data averaged over the entire catchment
-- Phreatic surface levels and head data for each finite difference cell at the end of the simulation.
-  This can be used for hot start data by copying the data to a vsi file, adding a line to the rundata file and changing INITYP in #line-ref("VS03") in the vsd file.
-- Discharge at the outlet every timestep
-- Sediment discharge (all sediment, and fine sediment) and the relative concentration of the first contaminant at the outlet at the same regular intervals, if these components are used
-- Water table depth at selected elements, if these are given in the file with unit number 52 (@tab-file-units)
+Text files are also written during or at the end of the simulation, for example the discharge at the outlet and the mass balance. They are described in @sec-output-files.
 
 The main advantage of HDF5 is that it is an open and widely-used format, so there are dozens of applications which can open HDF5 files and display, edit and plot the data they contain.
 Some of these applications are free to obtain and use, such as the Windows java-based application HDFView (available from https://www.hdfgroup.org/download-hdfview/) and it is assumed that HDFView is being used. *Note that HDFView comes with a built-in electronic manual which describes its full capabilities.*
@@ -28,8 +20,8 @@ What else is recorded is controlled by a file called _visualisation_plan.txt_ (s
 This specifies the items to be recorded, when they are to be recorded, and for which locations in the catchment.
 Locations can be specified as the catchment grid, rectangular sections of the grid, or lists of SV4 element numbers.
 It can also be specified that a list be created to contain all the elements in a grid section.
-For each item, a limited scope can be specified, to limit the recording to gridsquares, streambanks or river sections.
-The frequency of recording can vary through time, following complex patterns specified using pairs of time steps and end times.
+For each item, a limited scope can be specified, to limit the recording to grid squares, streambanks or river sections.
+The frequency of recording can vary through time, following complex patterns specified using pairs of timesteps and end times.
 
 == Output files <sec-output-files>
 
@@ -102,6 +94,11 @@ The current time in the simulation and the number of timesteps.
 === `output_Aire_at_Kildwick_Bridge_vsi.txt`
 
 The phreatic surface levels and the heads for each finite difference cell at the end of the simulation. They can be used as initial conditions for another simulation of the same catchment, see #manual-ref("setup", "ch-initial-conditions").
+
+=== Other files
+
+If the sediment or the contaminant component is used, the sediment discharge (all sediment, and fine sediment) and the relative concentration of the first contaminant at the outlet are written at the same regular intervals as the discharge.
+The depth of the water table is written for selected elements if these are given in the file with unit number 52 (@sec-water-table-points).
 
 === `river_network_Aire_at_Kildwick_Bridge.txt`
 
@@ -186,24 +183,6 @@ Select a row (up to 10 at once), click on the icon for the line plot to the righ
 
 Phreatic depths are in metres below ground, so a larger value is a deeper phreatic surface. A negative value means that the phreatic surface is above ground, and is the depth of the surface water: −1 means 1 m of surface water.
 
-== Catchment_Maps and Catchment_Spreadsheets <sec-catchment-map>
-
-There are four parent directories: CATCHMENT_MAPS, CATCHMENT_SPREADSHEETS, CONSTANTS and VARIABLES in a shegraph.h5 file.
-
-Double-clicking on _Catchment_maps_ brings up the _SV4_elevation_ heading.
-Right clicking on the name and selecting _open as_ from the drop-down menu brings up a map of the elevations.
-
-Double-clicking on _Catchment_spreadsheets_ brings up the _SV4_numbering_ heading.
-Right clicking on the name and selecting _open as_ from the drop-down menu brings up a _Dataset Selection_ window.
-The main choice to be made is then whether to view the data on a spreadsheet or as a 2-dimensional plot (clicking either the _spreadsheet_ or _image_ button).
-Select the _image_ button and a _Rainbow_ palette and a Figure similar to #ref(<fig-catchment-map>, supplement: none) should be visible.
-In the Image window selecting _image_ and _show_value_ from the drop down menu enables the SHETRAN element number to be seen using the mouse.
-
-#figure(
-  image("../figures/hdfview-catchment-map-numbering.png", width: 100%),
-  caption: [Shegraph.h5 file showing the _SV4_numbering_ in _Catchment_Map_],
-) <fig-catchment-map>
-
 == Constants <sec-constants>
 
 Constants are recorded for the data in @tab-constants.
@@ -248,7 +227,7 @@ The three dimensions are defined by the dataset's attributes (to see these, clic
 @fig-number-attributes shows the attributes for dataset _number_.
 The _Value_ entry (column 2) for _element types_ has been clicked so that its full contents are shown in the large box (squares are SV4 elements which are not banks and not river links).
 The first two dimensions in the dataset are for the location in the catchment's grid and the third is for the element type.
-To give an example, the value at location 1,3,5 in the dataset will be for the west bank (because element type 5 is W-bank) for the gridsquare at row 1 and column 3 in the catchment's grid.
+To give an example, the value at location 1,3,5 in the dataset will be for the west bank (because element type 5 is W-bank) for the grid square at row 1 and column 3 in the catchment's grid.
 Had, for example, the dataset been for a grid section, with, say, row and column limits of 4 29 and 5 17, then the value at location 1,3,5 would have been for the west bank for row 4 and column 7 in the catchment's grid.
 Datasets for grids can have up to 6 dimensions and these can be seen in @tab-dimensions.
 For lists, the maximum number of dimensions is 4: Element-list, Layer, Extra, and Time.

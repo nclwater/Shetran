@@ -37,7 +37,7 @@ However, missing rainfall or potential evaporation is easy to fill in, and the f
 
 === Hourly rainfall and potential evapotranspiration <sec-hourly-data>
 
-Rainfall (PRD file) and potential evaporation (EPD file) are both read at regular intervals. The actual evapotranspiration can only be calculated with the ratio of actual to potential evapotranspiration, as the information is not sufficient for the Penman-Monteith equation.
+Rainfall (PRD file) and potential evaporation (EPD file) are both read at regular intervals. As described above, the actual evapotranspiration is then calculated with the ratio of actual to potential evapotranspiration.
 In the ETD file, #line("ET2") specifies that PRD and EPD files are used and #line("ET4") the timestep of the data in them.
 
 === Daily rainfall and potential evapotranspiration

@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": long-table, source-note, symbols, unit
+#import "../../manual_common/boxes.typ": long-table, source-note, symbols, unit, unnumbered
 #import "../../manual_common/links.typ": input-line, manual-ref
 
 = Sediment Transport <ch-sediment>
@@ -22,6 +22,22 @@ Most of the parameters needed are already part of the data of the flow component
 
 The component goes back to SHESED-UK, the erosion and sediment yield component of the SHE @wicks1988 @wicks1996 @bathurst1995, and was revised on the basis of the literature review by #cite(<purnama1991a>, form: "prose").
 All symbols are listed with their units in @sec-sediment-symbols.
+
+=== Concentration of the sediment <sec-sediment-concentration>
+
+The program does not use the concentration of sediment itself but a quantity without a dimension, FDEL.
+It is the depth that the sediment in the water would cover if it settled, divided by the depth of the water.
+The settled sediment is assumed to have the porosity of the bed sediment in channels and that of the loose sediment on the hillslopes. The concentration in the surface water of an element is thus
+
+#unnumbered($ c_("m",i) = "FDEL"_i thin rho_"b" $)
+
+#symbols[
+  / $c_("m",i)$: concentration of size group $i$, as mass of sediment per volume of water (#unit("kg m^-3"))
+  / $"FDEL"_i$: concentration of size group $i$ without a dimension
+  / $rho_"b"$: bulk density of the bed sediment for a channel link, or of the loose sediment for a hillslope element (#unit("kg m^-3"))
+]
+
+The concentrations in the input data of the sediment component are also values without a dimension.
 
 == Hillslopes
 
@@ -277,7 +293,7 @@ $ (partial (c_i h)) / (partial t) + (1 - lambda) (partial z_i) / (partial t) + (
 Dispersion is left out, since it is small compared with the other processes @bennett1974.
 The particles move at the speed of the water. What exceeds the capacity (@sec-sediment-overland-capacity) stays behind as loose sediment.
 
-For each element and time step:
+For each element and timestep:
 
 + The sediment is regarded as incompressible, so that the balance of mass is also one of volume.
   @eq-sed-overland-routing in discrete form gives the volume available in each size group, $"VDSED"_i$: what was in the element at the start, moving or loose, plus what is eroded in it and what flows in from other elements.
@@ -626,7 +642,7 @@ $tau_("ec",i)$ comes from the Shields curve (@eq-sed-shields) with $D_i$ in plac
 
 === Procedure for the channels <sec-sediment-channel-procedure>
 
-The links are calculated from the upstream end downwards. For each link the inflow of the time step is therefore known, and the outflow can be calculated.
+The links are calculated from the upstream end downwards. For each link the inflow of the timestep is therefore known, and the outflow can be calculated.
 Non-fine sediment comes first, because the amount of fine sediment held in the upper layer depends on it.
 
 ==== Non-fine sediment
@@ -715,115 +731,4 @@ The density of the particles (#unit("2650 kg m^-3")), the density and viscosity 
   ),
   caption: [Sediment parameters given by the user],
 ) <tab-sed-data>
-]
-
-== Symbols <sec-sediment-symbols>
-
-#long-table[
-#figure(
-  table(columns: (2.3cm, 2.7cm, 1fr), align: left,
-    table.header([Symbol], [Unit], [Meaning]),
-    [$a$], [-], [coefficient of the Yalin equation],
-    [$a_1$, $b_1$], [-], [coefficients for the raindrop momentum (@tab-sed-rain)],
-    [$a_2$, $b_2$], [-], [coefficients for the fall speed of leaf drips (@tab-sed-drip)],
-    [$a_3$, $b_3$], [-], [coefficients of the Shields curve (@tab-sed-shields)],
-    [$a_4$, $b_4$], [-], [coefficients for $K$ in a rectangular channel (@tab-sed-bank)],
-    [$A$], [#unit("m^2")], [cross-sectional area of the channel flow],
-    [$A'_i$, $A'$], [-], [parameter of initial motion (Ackers-White); $A'$: for $D_a$],
-    [$A_1$], [#unit("m^2")], [area for which the raindrop momentum is averaged],
-    [$B$], [m], [effective width of the channel, or width of the bed on which sediment moves],
-    [$c$, $c_i$], [#unit("m^3 m^-3")], [concentration of sediment (particle volume per water volume), in size group $i$],
-    [$c_"df"$], [-], [concentration of fine sediment in the lower bed layer (particle volume per bulk volume)],
-    [$c_f$], [#unit("m^3 m^-3")], [concentration of fine sediment in the channel flow],
-    [$C_c$], [-], [canopy cover],
-    [$C_g$], [-], [ground cover],
-    [$C_r$], [-], [rock cover],
-    [CLAI], [-], [canopy leaf area index],
-    [$d_c$], [m], [thickness of the upper bed layer, all size groups],
-    [$d_(c,i)$, $d'_(c,i)$], [m], [notional depth of group $i$ in the upper bed layer, before and after the exchange with the flow],
-    [$d_d$], [m], [depth of the lower bed layer],
-    [$d_l$], [m], [diameter of leaf drips],
-    [$d_m$, $d_"min"$], [m], [effective diameter of drops and drips, and its smallest value],
-    [$D_a$], [m], [critical diameter in a mixture (Day)],
-    [$D_f$], [m], [size of the fine particles],
-    [$D_("gr",i)$, $D_"gra"$], [-], [dimensionless diameter, of size group $i$ and for $D_a$],
-    [$D_i$], [m], [representative diameter of size group $i$],
-    [$D_x$], [m], [diameter that $x$% of the sediment do not reach],
-    [$D_q$], [#unit("kg m^-2 s^-1")], [rate of detachment by overland flow],
-    [$D_r$], [#unit("kg m^-2 s^-1")], [rate of detachment by raindrops and leaf drips],
-    [DLS], [m], [depth of loose sediment on the hillslope, or of bed sediment],
-    [DLSMAX], [m], [depth of loose sediment at which erosion ends],
-    [DRAINA], [#unit("m s^-1")], [drainage from the canopy],
-    [$E_b$], [#unit("kg m^-2 s^-1")], [rate of detachment from a bank],
-    [$E_"df"$], [#unit("kg s^-1 m^-1")], [rate of deposition of fine sediment per unit length of channel],
-    [$f_"dc"$], [-], [fraction of the fine sediment that is held in the upper bed layer],
-    [$f_i$], [-], [share of group $i$ in the available non-fine sediment],
-    [$F_c$], [-], [clay content of the soil],
-    [$F_("gr",i)$], [-], [mobility of the particles (Ackers-White)],
-    [$F_w$], [-], [factor for the protection by surface water],
-    [$"FBETA"_f$], [-], [fraction of fine sediment in the bed, both layers],
-    [FBICRIT], [-], [$"FBETA"_f$ above which nothing infiltrates],
-    [$"FDEL"_i$], [-], [concentration by volume of the moving sediment in group $i$],
-    [FICRIT], [-], [concentration of suspended fine sediment below which nothing infiltrates],
-    [FPCRIT], [-], [highest concentration: in total for overland flow, of each size group for channel flow],
-    [$g$], [#unit("m s^-2")], [acceleration due to gravity],
-    [$g_x$, $g_y$], [#unit("m^2 s^-1")], [volume of sediment transported by overland flow per unit width],
-    [$G$], [#unit("m^3 s^-1")], [transport capacity of overland flow after limitation],
-    [$G_("eff",i)$], [#unit("m^3 s^-1")], [effective capacity for non-fine group $i$ in a mixture],
-    [$G_("gr",i)$], [-], [dimensionless transport rate (Ackers-White)],
-    [$G_i$], [#unit("m^3 s^-1")], [transport rate of the particles of size group $i$],
-    [$G_"sum"$], [#unit("m^3 s^-1")], [outflow of sediment possible with the sediment available],
-    [$G_"tot"$], [#unit("m^3 s^-1")], [transport capacity of overland flow, all size groups],
-    [$h$], [m], [depth of surface water],
-    [$H$], [m], [depth of the channel flow],
-    [$i$], [-], [index of the size group],
-    [$I$], [#unit("mm h^-1")], [rainfall intensity],
-    [$k_b$], [#unit("kg m^-2 s^-1")], [erodibility of the banks],
-    [$k_f$], [#unit("kg m^-2 s^-1")], [erodibility of the soil by overland flow],
-    [$k_i$], [-], [coefficient of the Ackers-White equation],
-    [$k_r$], [#unit("J^-1")], [erodibility of the soil by raindrop impact],
-    [$K$], [-], [ratio of the shear stresses on bank and bed],
-    [$l$], [m], [width of the overland flow],
-    [$L_d$], [-], [fraction of the canopy drainage that falls as drips],
-    [$m_i$], [-], [exponent of the Ackers-White equation],
-    [$M$], [kg], [mean mass of a leaf drip],
-    [$M_"av"$], [#unit("kg^2 m^2 s^-3")], [mean raindrop momentum squared per unit time],
-    [$M_d$], [#unit("kg^2 s^-3")], [momentum squared of leaf drips per unit time and area],
-    [$M_r$], [#unit("kg^2 s^-3")], [momentum squared of raindrops per unit time and area],
-    [$n_i$], [-], [transition exponent (Ackers-White)],
-    [PLAI], [-], [plant leaf area index],
-    [PNETTO], [#unit("m s^-1")], [net precipitation including drainage from the canopy],
-    [$q_(s i)$], [#unit("m^3 s^-1 m^-1")], [supply of sediment to the channel per unit length],
-    [$Q$], [#unit("m^3 s^-1")], [discharge],
-    [$R_*$], [-], [particle Reynolds number],
-    [$s$], [-], [specific gravity of the sediment],
-    [$S$], [#unit("m m^-1")], [slope of the water surface in the direction of flow],
-    [$t$], [s], [time],
-    [$u_*$], [#unit("m s^-1")], [shear velocity in the channel],
-    [$u_(* c i)$], [#unit("m s^-1")], [critical shear velocity for size group $i$],
-    [$U$], [#unit("m s^-1")], [mean velocity of the water],
-    [$U_(s i)$, $U_(s f)$], [#unit("m s^-1")], [speed of the particles of size group $i$, of fine particles],
-    [$V_d$], [#unit("m s^-1")], [fall speed of leaf drips],
-    [$"VDSED"_i$], [#unit("m^3")], [volume of size group $i$ available for transport],
-    [$W_f$], [#unit("m s^-1")], [settling velocity of fine sediment],
-    [$x$, $y$], [m], [Cartesian coordinates],
-    [$X$], [m], [mean fall height of leaf drips],
-    [$z$], [m], [depth of loose or bed sediment],
-    [$alpha$], [-], [critical shear stress for deposition relative to that for motion, fine sediment (≤ 1)],
-    [$beta$], [#unit("kg m^-1")], [friction constant for leaf drips],
-    [$delta$], [-], [term of the Yalin equation],
-    [$delta_0$], [m], [greatest thickness of the upper bed layer],
-    [$lambda$], [-], [porosity of the loose sediment],
-    [$nu$], [#unit("m^2 s^-1")], [kinematic viscosity of water],
-    [$rho$, $rho_s$], [#unit("kg m^-3")], [density of water, of the sediment particles],
-    [$tau$], [#unit("N m^-2")], [shear stress on the ground or on the channel bed],
-    [$tau_b$], [#unit("N m^-2")], [shear stress on the bank],
-    [$tau_"bc"$], [#unit("N m^-2")], [critical shear stress of the bank material],
-    [$tau_("dc",f)$], [#unit("N m^-2")], [critical shear stress for the deposition of fine sediment],
-    [$tau_"ec"$], [#unit("N m^-2")], [critical shear stress for erosion by overland flow],
-    [$tau_("ec",f)$, $tau_("ec",i)$], [#unit("N m^-2")], [critical shear stress for the motion of fine sediment, of size group $i$, on the bed],
-    [$phi.alt$], [-], [porosity of the bed sediment],
-  ),
-  caption: [Symbols of the sediment component],
-) <tab-sed-symbols>
 ]

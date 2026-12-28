@@ -224,7 +224,7 @@ The catchment geometry and basic simulation control parameters are set up in the
 Logical flags (line #line-ref("FR25")) are used to control execution of the optional bank (BK), snowmelt (SM), sediment (SY) and contaminant (CM) modules.
 Parameter data are read in from the appropriate data file for each component or module selected.
 The frame and the basic flow components are all mutually inter-dependent and are automatically used in every simulation (evapotranspiration (ET), overland/channel (OC), variably saturated subsurface (VS)).
-The visualisation\_plan.txt file is used in every simulation and specifies the items to be recorded, when they are to be recorded, and for which locations in the catchment.
+The visualisation\_plan.txt file is used in every simulation and specifies the contents of the HDF5 output file (@ch-results).
 
 Meteorological data are read in throughout the simulation.
 Two methods of reading in the meteorological data are available, controlled by a logical flag in the ET data file (line #line-ref("ET2")): full sets of meteorological data at regular intervals (MED file); or precipitation (PRD file) and potential evapotranspiration (EPD file), also read in at regular intervals.

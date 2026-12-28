@@ -35,7 +35,7 @@ records, labels and tables (`design.md`) stay valid here.
 | 2 | Add the two missing example models | done |
 | 3 | Convert the sources (3.01 to 3.13) | done |
 | 4 | Review of the conversion by a different agent | done |
-| 5 | Sort into the manuals, merge duplicates | open |
+| 5 | Sort into the manuals, merge duplicates | done |
 | 6 | Check against the code, warning boxes | open |
 | 7 | Review of the finished manuals by a different agent | open |
 | 8 | Project documents, clean up, hand over | open |
@@ -81,3 +81,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 2 | Done before the approval in step 1, as it does not depend on it. Both models: normal completion (105 s each), no difference in a second run. Scripts need the conda environment `shetran` (pandas, h5py). |
 | 2026-12-28 | 3 | All sources converted; what went where is in `coverage.md`, doubts are in `code_check.md`. Equations and tables compared with the page images; tables of the library file and of the HDF5 variables compared by script. Build without warnings: user 82, setup 75, theory 85, developer 14 pages. |
 | 2026-12-28 | 4 | One new agent per manual. 95 findings, 8 of them errors (unit in table 2.2, a wrong citation, the HDF5 chapter); all answered in `review_answers.md`. The reviewers looked at the corrections again. No equation was wrong. |
+| 2026-12-28 | 5 | Changes are listed at the end of `coverage.md`. Repetitions searched by word sequences (12 words and more) in all four PDFs: only titles, input lines, table texts and short parallel instructions remain. |

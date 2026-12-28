@@ -1,4 +1,5 @@
 #import "../../manual_common/boxes.typ": source-note, symbols, unit
+#import "../../manual_common/links.typ": manual-ref
 #import "../figures/evapotranspiration.typ": canopy-cover, et-processes, et-ratio, transpiration-model
 
 = Evapotranspiration and Interception <ch-evapotranspiration>
@@ -227,8 +228,7 @@ With $c_p$ = 1003 J #unit("kg^-1") °C#super[−1], $lambda$ = $25 times 10^5$ J
 
 The equation has been developed from first principles, based on the physics of the processes @monteith1965. The potential evapotranspiration is very sensitive to the aerodynamic and canopy resistances @beven1979.
 
-The canopy resistance $r_c$ is here the bulk stomatal resistance of the whole plant canopy. It also takes into account how dry the soil is. There are equations for wet soils that depend on the leaf area index, and tables of typical values @burman1994[pp. 89–90 and 147–148].
-The aerodynamic resistance $r_a$ depends on the friction of air flowing over the vegetation. There are several methods to calculate it @burman1994[pp. 87–90], but all are to a large part empirical. SHETRAN can use @eq-resistance.
+#manual-ref("setup", "sec-resistance-literature") explains the two resistances, with typical values and methods to find them. For the aerodynamic resistance $r_a$ SHETRAN can use @eq-resistance.
 The zero plane displacement (0.75 of the height of the vegetation) and the roughness height (0.1 of this height) are those suggested by #cite(<rutter1971>, form: "prose").
 
 *Wet canopy.* When the canopy is wet, water evaporates from the surface of the plants, instead of transpiring from inside the leaves. The stomata then offer no resistance, so $r_c = 0$, and @eq-penman-monteith turns into @eq-penman.

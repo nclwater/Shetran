@@ -23,7 +23,7 @@ Counts of equations, tables and figures are source / manual.
 | 2 Hillslopes | theory, 8.2 | 20 / 20 | 3 / 3 | |
 | 3 Channels | theory, 8.3 | 29 / 29 | 3 / 2 | the two tables for Ackers-White are now one |
 | 4 Parameters | theory, 8.4 | - | - / 1 | lists turned into a table |
-| 5 Symbols | theory, 8.5 | - | 1 / 1 | all symbols; related ones share a row |
+| 5 Symbols | theory, appendix A.1 | - | 1 / 1 | all symbols; related ones share a row |
 | 6 References | `references.bib` | - | - | Purnama and Bathurst (1991b) and Walling (1983) are not cited in the report and left out |
 
 Comparison of word sequences with the OCR text of the report: no common sentence. Runs of 7 words and more are table values, names, titles of publications and short technical terms.
@@ -39,7 +39,7 @@ Comparison of word sequences with the OCR text of the report: no common sentence
 | 16.5 Solution | theory, 9.5 | - | - | - | |
 | 16.6 Verification, 16.7 Validation | theory, 9.6 | - | - | 5 / 0 | figures 16.2 to 16.6 (results of tests) left out (D1); the results are described |
 | 16.8 Discussion, acknowledgements | - | - | - | - | nothing beyond the other sections |
-| Symbol list | theory, 9.8 | - | 1 / 1 | - | |
+| Symbol list | theory, appendix A.2 | - | 1 / 1 | - | |
 | References | `references.bib` | - | - | - | Connorton (1985), Bathurst (1986), Refsgaard et al. (1992) and Jain et al. (1992) belong to parts left out |
 
 Comparison of word sequences with the OCR text: no common sentence; the longest runs are lists of technical terms.
@@ -49,7 +49,7 @@ Comparison of word sequences with the OCR text: no common sentence; the longest 
 | Section | Went to | Equations | Tables | Figures | Remark |
 |:--|:--|:--|:--|:--|:--|
 | 1 Introduction | theory, 10.1 | - | - | 2 / 1 | figure 2 (nitrogen cycle) redrawn; figure 1 (SHETRAN) left out, see chapter 2. The review of other catchment models and the plans for upscaling are left out |
-| 2 NITS | theory, 10.1, 10.2 | 26 / 26 | 2 / 1 | 2 / 1 | figure 3 redrawn; figure 4 (chart of the ModelMaker version) left out; tables 1 and 2 (symbols) are table 10.3 |
+| 2 NITS | theory, 10.1, 10.2 | 26 / 26 | 2 / 1 | 2 / 1 | figure 3 redrawn; figure 4 (chart of the ModelMaker version) left out; tables 1 and 2 (symbols) are table A.3 |
 | 3 SHETRAN | theory, 10.3 | 4 / 4 | - | - | |
 | 3.1 Verification, 3.2 Validation | theory, 10.5, 10.6 | - | 2 / 1 | 5 / 0 | tables 3 and 4 are table 10.2, with the input lines added; figures 5 to 9 (results) left out (D1), described in the text |
 | 4 Conclusions | - | - | - | - | nothing beyond the other sections |
@@ -110,7 +110,7 @@ The article announced as "submission pending" appeared in 2021 (Environmental Mo
 
 | Section | Went to | Equations | Tables | Figures | Remark |
 |:--|:--|:--|:--|:--|:--|
-| Shetran Outputs | user, 3.2 | - | - | 4 / 0 | screenshots of text files are listings or described. Merged with 3.1 in step 5 |
+| Shetran Outputs | user, 3.2 | - | - | 4 / 0 | screenshots of text files are listings or described. The list of text files in 3.1 is now in 3.2 (step 5) |
 | Shetran HDF5 Outputs | user, 3.3 | - | - | 14 / 6 | left out: windows whose contents are in the text (file tree, second and third selection window, menu, spreadsheets, small map of numbers). Window titles with a personal folder cut off |
 | Initial conditions | setup, 7.2 | - | - | - | |
 | Hotstart.md | setup, 7.3 | - | - / 1 | - | the source code of the `WRITE` statement is now the table of the contents |
@@ -143,3 +143,15 @@ Compared by word sequences (4 words) with the present user manual; every line wi
 The differences are column breaks, version numbers, array sizes and parts that the present manual has in a newer form
 (FR21, ET2, visualisation plan, HDF5 groups). NXOCEE and the limit of 200 by 200 grid squares no longer exist.
 Nothing has to be taken over.
+
+## Changes when merging (step 5)
+
+| Part | Change |
+|:--|:--|
+| User, appendix B (concentration of sediment) | moved to theory, 8.1, in new wording |
+| User, 3.4 Catchment_Maps and Catchment_Spreadsheets | removed; section 3.3 describes the same steps, with a newer example. Its figure (element numbers) is replaced by that of the Slapton example |
+| User, 3.1 | list of text files removed, as 3.2 describes each file; the files of the sediment component and of the water table are now there |
+| User, 2.14 | reservoir file: all lines in a table, from the reservoir guide and the code. The marks "to be done" of the earlier conversion are removed; the other three files were checked against `rest.f90` and `FRmod.f90` |
+| Setup, 3.11 and theory, 3.5 | definitions of the evaporation only in the theory manual, explanation of the resistances only in the setup guide |
+| Setup, 3.4, 3.14, 4.1 | sentences that occurred twice shortened |
+| Symbol lists of theory 8, 9, 10 | now appendix A |

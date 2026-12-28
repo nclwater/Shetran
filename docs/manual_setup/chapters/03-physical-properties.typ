@@ -82,7 +82,7 @@ The conductivity function is also required for any rock in the catchment, but th
 
 === Pairs of $K$-$theta$ values
 
-#cite(<ragab1990>, form: "prose", supplement: [pp. 33–44 and 55–58]) describe measurements in the field and in the laboratory and methods to predict the values. Relationships have also been collected for a wide variety of soil types @case1983, and these curves could be adapted if something is known about the soils.
+#cite(<ragab1990>, form: "prose", supplement: [pp. 33–44 and 55–58]) describe measurements in the field and in the laboratory and methods to predict the values. The collection of #cite(<case1983>, form: "prose") also contains $K$-$theta$ values, which could be adapted.
 
 More than 5 pairs of $K$-$theta$ values for a soil can be used directly if pairs of $psi$-$theta$ values are used as well. SHETRAN obtains the values in between with cubic splines.
 
@@ -208,12 +208,7 @@ This evapotranspiration can be calculated in two ways:
 
 Both methods give satisfactory results. The main problem is that a given potential evaporation underestimates the evaporation of intercepted water from tall vegetation, see #manual-ref("theory", "sec-tall-vegetation").
 
-The following definitions are used here @shuttleworth1993:
-
-#symbols[
-  / $E_"p"$: potential evaporation: water evaporated from an idealised, extensive free water surface under existing atmospheric conditions
-  / $E_"rc"$: reference crop evaporation: evaporation from an idealised grass crop with a fixed crop height of 0.12 m, an albedo of 0.23 and a surface resistance of 69 s/m (equivalent to a crop of short grass that is not short of water)
-]
+The potential evaporation $E_"p"$ is that of an open water surface, the reference crop evaporation $E_"rc"$ that of short grass which is not short of water. For the exact definitions see the same section.
 
 === Aerodynamic and canopy resistance: measurements and literature values <sec-resistance-literature>
 
@@ -289,7 +284,7 @@ Water arises at the surface when the rainfall exceeds the infiltration (infiltra
 It is routed overland in the x and y directions with the diffusive wave approximation of the St. Venant equations.
 
 These equations need one parameter, an effective roughness coefficient. According to #cite(<engman1986>, form: "prose") it includes the effects of "raindrop impact, channelization of flow, obstacles such as litter, crop ridges, rocks, and roughness from tillage, the frictional drag over the surface, and erosion and transport of sediment".
-In SHETRAN it is the Strickler coefficient, the inverse of Manning's $n$. The higher the Strickler coefficient, the smaller the roughness and the faster the flow.
+In SHETRAN it is the Strickler coefficient, as for the channels (@sec-channel-roughness).
 
 === Literature values
 

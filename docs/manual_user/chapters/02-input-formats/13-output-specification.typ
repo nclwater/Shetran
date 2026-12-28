@@ -108,10 +108,10 @@ Next there are the units and extra dimensions, and finally the full title as it 
 Lists, masks and time sets can be entered in any order.
 
 A mask is a logical array which covers a rectangular region of the catchment's SV4 grid (a mask may cover the whole grid).
-It shows which gridsquares in the region are to be switched on for data recording.
+It shows which grid squares in the region are to be switched on for data recording.
 The rectangular region for a mask is specified by its lowest and highest row and column numbers.
 All characters except '=' and '.' represent on.
-For example, in @fig-plan-example, row 13 of mask 8 is `==11p...111111===`, so for this row of the catchment's grid, data will be recorded only for the 9 gridsquares marked with the characters '1' or 'p'.
+For example, in @fig-plan-example, row 13 of mask 8 is `==11p...111111===`, so for this row of the catchment's grid, data will be recorded only for the 9 grid squares marked with the characters '1' or 'p'.
 
 A list is simply a list of SHETRAN element numbers.
 
