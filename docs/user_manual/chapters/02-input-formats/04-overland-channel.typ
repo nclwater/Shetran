@@ -141,7 +141,7 @@
     XDEFH: [Depth of channel cross-section above channel bed (m).],
   ))[(XDEFW(IDEF,J), XDEFH(IDEF,J), J=1, NXDEF(IDEF))]
 
-#loop-start[START OF CHANNEL DATA: line #line-ref("OC36") is repeated once for each channel link (defined by the arrays in #line-ref("FR35a")-#line-ref("FR35d")) in numerical order. Each line may be followed by a cross-section table, if a unique cross-section for the link is required, and/or further data for boundary elements if these have been defined as types 7(W), 8(A), 9(H), 10(F), or 11(P) in #line-ref("FR35a")-#line-ref("FR35d") (see @tab-flow-codes).]
+#between[START OF CHANNEL DATA: line #line-ref("OC36") is repeated once for each channel link (defined by the arrays in #line-ref("FR35a")-#line-ref("FR35d")) in numerical order. Each line may be followed by a cross-section table, if a unique cross-section for the link is required, and/or further data for boundary elements if these have been defined as types 7(W), 8(A), 9(H), 10(F), or 11(P) in #line-ref("FR35a")-#line-ref("FR35d") (see @tab-flow-codes).]
 
 #record("OC35")[TITLE]
 
