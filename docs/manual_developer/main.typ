@@ -9,5 +9,12 @@
     import "summary.typ": summary
     summary(version)
   },
-  bibliography: true,
 )
+
+#include "chapters/01-source-code.typ"
+#pagebreak(weak: true)
+#include "chapters/02-nitrate.typ"
+#pagebreak(weak: true)
+#include "chapters/03-reservoir.typ"
+#pagebreak(weak: true)
+#include "chapters/04-hdf5.typ"

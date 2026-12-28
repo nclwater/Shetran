@@ -27,7 +27,7 @@ If the air temperature falls below 0~°C, any previously intercepted rain remain
 If the air temperature remains above 0~°C, intercepted rain drains from the canopy and evapotranspiration can occur.
 When snow falls, there is no interception and all the snowfall is added to the snowpack.
 Melting of the snowpack may occur and the resulting meltwater and any rainfall trickle through the snowpack, eventually reaching the soil surface.
-This combined meltwater and rainfall delivery replaces the net precipitation at the soil surface referred to in the description of the ET module in Chapter 3 (see @fig-snowmelt-processes).
+This combined meltwater and rainfall delivery replaces the net precipitation at the soil surface referred to in the description of the ET module in @ch-evapotranspiration (see @fig-snowmelt-processes).
 
 There are two methods available for calculating snowmelt, the degree-day method and the energy budget method.
 
@@ -37,7 +37,7 @@ There are two methods available for calculating snowmelt, the degree-day method 
 
 == Interception
 
-The purpose of the interception model is as described for the ET module in Section 3.3, namely to calculate net precipitation below the canopy, amount of water stored on the canopy and evaporation from the canopy.
+The purpose of the interception model is as described for the ET module in @sec-interception, namely to calculate net precipitation below the canopy, amount of water stored on the canopy and evaporation from the canopy.
 
 Different processes are assumed to be in operation depending on whether the air temperature is above 0~°C or not.
 The processes are also affected by the degree to which the vegetation may be buried by snow.
@@ -51,11 +51,11 @@ However, the error involved in routing the snowfall directly to the snowpack is 
 
 === Air temperature > 0~°C
 
-It is assumed that all precipitation is in the form of rainfall and that its interception, storage, evaporation and drainage are described by the Rutter model (Chapter 3).
+It is assumed that all precipitation is in the form of rainfall and that its interception, storage, evaporation and drainage are described by the Rutter model (@ch-evapotranspiration).
 However, if the air temperature falls below 0~°C while there is still intercepted water on the canopy, that water is assumed to freeze so that there is no drainage or evaporation.
 
 Evaporation of intercepted water is assumed to occur only from the total leaf area above the snowpack.
-As noted in Section 3.3, when the depth of water, $C$, on the canopy equals or exceeds the storage capacity, $S$, the evaporation is assumed to occur at the potential rate, $E_p$.
+As noted in @sec-interception, when the depth of water, $C$, on the canopy equals or exceeds the storage capacity, $S$, the evaporation is assumed to occur at the potential rate, $E_p$.
 When $C$ is less than $S$ the rate is assumed to be $E_p C\/S$.
 
 === Snowpack depth exceeds vegetation height

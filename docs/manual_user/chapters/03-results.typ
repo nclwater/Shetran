@@ -1,3 +1,5 @@
+#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/links.typ": manual-ref
 #import "../../manual_common/records.typ": line-ref
 
 = SHETRAN Results <ch-results>
@@ -28,6 +30,161 @@ Locations can be specified as the catchment grid, rectangular sections of the gr
 It can also be specified that a list be created to contain all the elements in a grid section.
 For each item, a limited scope can be specified, to limit the recording to gridsquares, streambanks or river sections.
 The frequency of recording can vary through time, following complex patterns specified using pairs of time steps and end times.
+
+== Output files <sec-output-files>
+
+#source-note(<shetran-outputs>, part: "section")[]
+
+There is also a #link("https://youtu.be/rXkQf84l0j0")[video] on the output files.
+The names of all output files are given in the rundata file. SHETRAN-Prepare chooses names that begin with `output_` and the name of the catchment. The example is the River Aire at Kildwick Bridge, for which these files are written:
+
+=== `output_Aire_at_Kildwick_Bridge_check_vis_plan.txt`
+
+Usually not a very important file. The visualisation plan specifies which data are written to the HDF5 file. If there is an error in it, a message appears here. The file is also useful because it lists the variables that can be recorded in the HDF5 file.
+
+=== `output_Aire_at_Kildwick_Bridge_discharge_sim_everytimestep.csv`
+
+Three columns: the date, the time from the start of the simulation (hours) and the discharge at the outlet (m#super[3]/s), for every timestep:
+
+```
+01/01/1980_00:03:00    0.05000000    0.00000000
+01/01/1980_00:06:05    0.10150000    0.00000000
+01/01/1980_00:09:16    0.15454500    0.00000000
+```
+
+The standard timestep of SHETRAN is one or two hours. It is reduced at the start of the simulation and in heavy rain, and then gradually returns to the standard value.
+
+=== `output_Aire_at_Kildwick_Bridge_discharge_sim_regulartimestep.csv`
+
+The discharge at the outlet (m#super[3]/s) as mean over a specified timestep:
+
+```
+discharge at the outlet - regular timestep   24.00 hours
+          2.71804842
+          7.28089227
+         14.92373682
+```
+
+This timestep should be the same as that of the measured data, so that the two can be compared directly. It is specified at the end of the library file of SHETRAN-Prepare
+
+```xml
+<SimulatedDischargeTimestep>24.0</SimulatedDischargeTimestep>
+```
+
+and at the end of the frame file (line #line-ref("FR53")):
+
+```
+:FR52 - OUTPUT DISCHARGE TIMESTEP(HOURS)
+ 24.000
+```
+
+=== `output_Aire_at_Kildwick_Bridge_log.txt`
+
+A log of the files that are read. It is only useful if something does not work.
+
+=== `output_Aire_at_Kildwick_Bridge_mass_balance.csv`
+
+A very important file, and the first one to look at after a simulation. For every day it contains the cumulative totals, averaged over the catchment (mm).
+First check whether the totals of precipitation, evapotranspiration and discharge are as expected. For the Aire at Kildwick Bridge the precipitation after one year is 1436 mm, the evapotranspiration 325 + 54 + 136 mm (canopy evaporation, soil evaporation and transpiration) and the discharge 968 mm. These values are approximately correct.
+
+=== `output_Aire_at_Kildwick_Bridge_pri.txt`
+
+Another important file. If the simulation does not work, the error messages are at the end of this file. The start contains a lot of other useful information.
+
+=== `output_Aire_at_Kildwick_Bridge_shegraph.h5`
+
+Another important file, with information about the catchment and the variables of the simulation. It is an HDF5 file, which needs a viewer such as HDFView. The following sections describe it.
+
+=== `output_Aire_at_Kildwick_Bridge_tim.txt`
+
+The current time in the simulation and the number of timesteps.
+
+=== `output_Aire_at_Kildwick_Bridge_vsi.txt`
+
+The phreatic surface levels and the heads for each finite difference cell at the end of the simulation. They can be used as initial conditions for another simulation of the same catchment, see #manual-ref("setup", "ch-initial-conditions").
+
+=== `river_network_Aire_at_Kildwick_Bridge.txt`
+
+This file is written by SHETRAN-Prepare together with the input files, not by SHETRAN. It can be opened in a GIS and shows the location of the river channels in the model.
+
+== First steps with HDFView: the Slapton example <sec-hdfview-example>
+
+#source-note(<shetran-hdf5-outputs>, part: "section")[]
+
+There is also a #link("https://youtu.be/hP7AKefbZmk")[video] on this example.
+HDF5 is a self-describing file format for storing and organising large amounts of data. There are several viewers; this section uses HDFView. It is usually easiest to download the pre-built binary distribution.
+
+The file `output_slap-shegraph.h5` is created with the example `examples/Slapton`: start SHETRAN and select `rundata_slap.txt`. This is a simulation of one month. Then open the file in HDFView. It contains the four groups CATCHMENT_MAPS, CATCHMENT_SPREADSHEETS, CONSTANTS and VARIABLES.
+
+=== Elevations
+
+Double-click on _CATCHMENT_MAPS_, right-click on _SV4_elevation_ and select _Open As_. In the window _Dataset Selection_ (@fig-slapton-select-elevation) select _Image_ and the palette _/CATCHMENT_MAPS/palette1_. This opens the map of elevations (@fig-slapton-elevation). Zoom in (+) or out (−) as necessary.
+
+#figure(
+  image("../figures/hdfview-slapton-select-elevation.png", width: 11cm),
+  caption: [_Dataset Selection_ for the map of elevations],
+) <fig-slapton-select-elevation>
+
+#figure(
+  image("../figures/hdfview-slapton-elevation.png", width: 5cm),
+  caption: [Map of elevations of the Slapton catchment with the river channels],
+) <fig-slapton-elevation>
+
+- The map does not show the actual elevations. They are scaled to the range from 0 to 255. For the actual elevations select _CONSTANTS_ and _surf_elev_.
+- Each grid square takes up 20 HDF5 grid points, so that the channels (4 grid points) and the gaps between the grid squares (2 grid points) are visible.
+
+=== Element numbers
+
+It is very useful to understand the numbering of the elements. For example, all river channels in the overland/channel file use it.
+Double-click on _CATCHMENT_SPREADSHEETS_, right-click on _SV4_numbering_ and select _Open As_. Select _Image_ and the palette _Rainbow_.
+In the menu _Image_ of the new window tick _Show Value_. When the pointer is over the catchment, _value_ at the bottom left shows the element number. In @fig-slapton-numbering the pointer is on the channel with the element number 23. The banks along the channels of this catchment also have numbers.
+
+#figure(
+  image("../figures/hdfview-slapton-numbering.png", width: 13cm),
+  caption: [Element numbers. The value at the bottom left belongs to the channel under the pointer],
+) <fig-slapton-numbering>
+
+- The channels have the first numbers, then the banks, then the grid squares. In each of these groups the numbers start in the bottom left corner, increase along the row and continue in the next row above, up to the top right corner.
+- Here too each grid square takes up 20 HDF5 grid points.
+
+=== Phreatic depth: map
+
+The phreatic depth, or depth of the water table, is a three-dimensional array. Double-click on _VARIABLES_ and on _ph_depth_, then right-click on _value_ and select _Open As_.
+
+The three dimensions are
+
+/ dim 0: the rows (y), from 0 to 33, as there are 34 rows
+/ dim 1: the columns (x), from 0 to 21, as there are 22 columns
+/ dim 2: the time, from 0 to 720, as there are hourly values for about a month
+
+For a map select _Image_ and _Rainbow_. Leave _Depth_ at _dim 2_, but choose the end of the simulation as its start value, here 720. The colour scale then covers a suitable range.
+Another reason is that the values at the first time are all zero, unless the phreatic depth is defined at the start of the simulation (#manual-ref("setup", "ch-initial-conditions")).
+
+In the variables each grid square is a single HDF5 grid point, so that the map must be enlarged a lot (@fig-slapton-phreatic-depth). The arrows select other times. The data can also be opened as a spreadsheet and copied to other software.
+
+#figure(
+  image("../figures/hdfview-slapton-phreatic-depth.png", width: 4.4cm),
+  caption: [Phreatic depth at the end of the simulation],
+) <fig-slapton-phreatic-depth>
+
+=== Phreatic depth: time series
+
+A time series at one or several points is less obvious in HDFView. Open _value_ as before, but select _Spreadsheet_ and change the order of the dimensions (@fig-slapton-select-time-series): _Height_ stays _dim 0_, _Width_ is _dim 2_ and _Depth_ is _dim 1_. The start value 10 for _dim 1_ selects column 11, because the numbers start at 0.
+
+#figure(
+  image("../figures/hdfview-slapton-select-time-series.png", width: 11cm),
+  caption: [_Dataset Selection_ for a time series],
+) <fig-slapton-select-time-series>
+
+The spreadsheet has one row for each row of the grid, and one column for each hour from 0 to 720. The first 6 rows contain no data, because they are outside the catchment.
+Select a row (up to 10 at once), click on the icon for the line plot to the right of _Table_, select _Row_ and click on _OK_. @fig-slapton-line-plot is the time series for row 6 and column 10, both counted from zero. The water table falls from 1.25 m to 1.65 m below ground. Then it rains, and the water table rises again towards 1.25 m.
+
+#figure(
+  image("../figures/hdfview-slapton-line-plot.png", width: 11cm),
+  caption: [Phreatic depth (m) against time (hours)],
+) <fig-slapton-line-plot>
+
+Phreatic depths are in metres below ground, so a larger value is a deeper phreatic surface. A negative value means that the phreatic surface is above ground, and is the depth of the surface water: −1 means 1 m of surface water.
 
 == Catchment_Maps and Catchment_Spreadsheets <sec-catchment-map>
 

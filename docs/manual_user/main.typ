@@ -8,6 +8,7 @@
     import "summary.typ": summary
     summary(version)
   },
+  bibliography: true,
 )
 
 #include "chapters/01-introduction.typ"

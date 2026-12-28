@@ -18,11 +18,36 @@
   })
 }
 
-// Origin of a chapter, with the full reference: #source-note(<sheffield2008>)[...]
-#let source-note(..keys, body) = _box(rgb("#2f6690"), [Source of this chapter], {
+// Origin of a chapter, or of a part of it, with the full reference: #source-note(<sheffield2008>, part: "section")[...]
+#let source-note(..keys, part: "chapter", body) = _box(rgb("#2f6690"), [Source of this #part], {
   for key in keys.pos() { block(below: 0.7em, cite(key, form: "full")) }
   body
 })
 
+// List of symbols below an equation, written as a term list without "=":
+//   #symbols[
+//     / $E_p$: potential evapotranspiration
+//   ]
+#let symbols(width: 1.8cm, body) = {
+  show terms: it => block(above: 1em, below: 1.2em, grid(columns: (width, 1fr), row-gutter: 0.65em, column-gutter: 0.3cm,
+    ..it.children.map(c => (c.term, c.description)).flatten()))
+  body
+}
+
 // A block equation without a number.
 #let unnumbered(body) = math.equation(block: true, numbering: none, body)
+
+// Unit with exponents: #unit("kg m^-2 s^-1")
+#let unit(text) = text.split(" ").map(part => {
+  let pieces = part.split("^")
+  pieces.first() + if pieces.len() > 1 { super(pieces.last().replace("-", "−")) }
+}).join([~])
+
+// Table that may continue on the next page: #long-table[#figure(table(...), caption: [...]) <tab-x>]
+#let long-table(body) = {
+  show figure.where(kind: table): set block(breakable: true)
+  body
+}
+
+// Text about programs that are no longer in use or not part of the repository.
+#let old-program(body) = _box(rgb("#b8560f"), [Old programs], body)

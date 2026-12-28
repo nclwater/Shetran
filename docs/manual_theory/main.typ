@@ -13,6 +13,24 @@
   bibliography: true,
 )
 
-// Chapters 1 to 5 follow; the numbers already agree with the report.
-#counter(heading).update(5)
+#include "chapters/01-introduction.typ"
+#pagebreak(weak: true)
+#include "chapters/02-frame.typ"
+#pagebreak(weak: true)
+#include "chapters/03-evapotranspiration.typ"
+#pagebreak(weak: true)
+#include "chapters/04-overland-channel.typ"
+#pagebreak(weak: true)
+#include "chapters/05-subsurface.typ"
+#pagebreak(weak: true)
 #include "chapters/06-snowmelt.typ"
+#pagebreak(weak: true)
+#include "chapters/07-bank-elements.typ"
+#pagebreak(weak: true)
+#include "chapters/08-sediment.typ"
+#pagebreak(weak: true)
+#include "chapters/09-contaminants.typ"
+#pagebreak(weak: true)
+#include "chapters/10-nitrate.typ"
+#pagebreak(weak: true)
+#include "chapters/11-reservoir.typ"

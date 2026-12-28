@@ -1,0 +1,63 @@
+#import "../../manual_common/links.typ": manual-ref
+
+= The Source Code and its Documentation <ch-source-code>
+
+== Overview
+
+SHETRAN is written in Fortran. The source code is in the folder `src`, with one subfolder for each component (@tab-source-folders). `COMPILING.md` in the root of the repository describes how to compile it.
+
+#figure(
+  table(columns: (3.6cm, 1fr, 5.4cm), align: left,
+    table.header([Folder], [Contents], [Main modules]),
+    [`src`], [main program], [`Shetran`],
+    [`driver`], [control of the simulation, command line, selection of the rundata file], [`run_sim`, `rest`, `getdirqq`],
+    [`frame`], [catchment frame, opening and reading of the main files, printed output], [`FRmod`],
+    [`core`], [array limits, constants, kinds and shared state], [`sglobal`, `mod_parameters`, `AL_C`, `AL_D`, `AL_G`],
+    [`evapotranspiration`], [interception and evapotranspiration], [`ETmod`],
+    [`snow`], [snowmelt], [`SMmod`],
+    [`overland_channel`], [overland and channel flow, reservoirs], [`OCmod`, `OCmod2`, `OCQDQMOD`, `ZQmod`],
+    [`subsurface`], [variably saturated subsurface], [`VSmod`],
+    [`sediment`], [erosion and sediment transport], [`SYmod`],
+    [`contaminant`], [contaminant transport], [`CMmod`],
+    [`nitrate`], [nitrate component], [`MNmod`],
+    [`visualisation`], [visualisation plan and HDF5 output], [`visualisation_*`],
+    [`util`], [reading of input data, error handling, numerical tools], [`mod_load_filedata`, `mod_error`, `utilsmod`],
+  ),
+  caption: [Folders of the source code],
+) <tab-source-folders>
+
+== FORD <sec-ford>
+
+#link("https://github.com/Fortran-FOSS-Programmers/ford")[FORD] (Fortran Documenter) creates web pages from the comments in the source code. These pages are the reference for the modules, routines, arguments and variables of SHETRAN. For each module there is one page with its purpose, its history and notes on known limitations, and links to its routines.
+This manual only gives an overview and names the page to look at.
+
+FORD must be installed first (`pip install ford`). Then create the pages from the root of the repository, on Linux with
+
+```
+./build.sh --docs-only
+```
+
+and on Windows with
+
+```
+build.bat --docs-only
+```
+
+The option `--ford` creates them after a successful build of the program. The pages are written to `docs/ford`. Open `docs/ford/index.html` in a browser. The settings are in `ford_project.md`.
+
+== Which question is answered where <sec-which-document>
+
+#figure(
+  table(columns: (1fr, 7.6cm), align: left,
+    table.header([Question], [Document]),
+    [How do I run SHETRAN? What must be in an input file? What is in the output?], [#manual-ref("user", "ch-input-formats") and #manual-ref("user", "ch-results")],
+    [How do I set up a model of a catchment?], [#manual-ref("setup", "ch-ways")],
+    [Which equations are solved, and how?], [#manual-ref("theory", "ch-frame") and the following chapters],
+    [What does a routine do? What are its arguments? Which routines call it?], [FORD],
+    [How is the HDF5 file structured?], [@ch-hdf5],
+    [How do I compile SHETRAN?], [`COMPILING.md`],
+    [What has changed?], [`CHANGELOG.md`, and the history on the FORD pages],
+    [Which errors are known?], [`BUGS.md`],
+  ),
+  caption: [Documents for different questions],
+) <tab-which-document>

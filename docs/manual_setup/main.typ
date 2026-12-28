@@ -11,3 +11,30 @@
   },
   bibliography: true,
 )
+
+#include "chapters/01-ways.typ"
+#pagebreak(weak: true)
+#include "chapters/02-spatial-data.typ"
+#pagebreak(weak: true)
+#include "chapters/03-physical-properties.typ"
+#pagebreak(weak: true)
+#include "chapters/04-time-data.typ"
+#pagebreak(weak: true)
+#include "chapters/05-prepare.typ"
+#pagebreak(weak: true)
+#include "chapters/06-standard-files.typ"
+#pagebreak(weak: true)
+#include "chapters/07-initial-conditions.typ"
+#pagebreak(weak: true)
+#include "chapters/08-reservoirs.typ"
+#pagebreak(weak: true)
+#include "chapters/09-calibration.typ"
+#pagebreak(weak: true)
+#include "chapters/10-gui.typ"
+
+#show: appendices
+
+#pagebreak(weak: true)
+#include "chapters/a-soil.typ"
+#pagebreak(weak: true)
+#include "chapters/b-vegetation.typ"

@@ -31,6 +31,7 @@
   show table: set par(justify: false)
   show link: set text(fill: rgb("#1a4f8a"))
   show ref: set text(fill: rgb("#1a4f8a"))
+  show cite.where(form: "prose"): set text(fill: rgb("#1a4f8a"))
   show heading: set block(above: 1.6em, below: 0.9em)
   show figure.caption: set text(size: 10pt)
   show figure.where(kind: table): set figure.caption(position: top)
@@ -67,7 +68,7 @@
   }
   pagebreak(weak: true)
 
-  set heading(numbering: "1.1")
+  set heading(numbering: "1.1", supplement: it => if it.depth == 1 [Chapter] else [Section])
   set figure(numbering: _in-chapter("1.1"))
   set math.equation(numbering: _in-chapter("1.1"), supplement: [Equation]) if equations
   show heading.where(level: 1): it => {

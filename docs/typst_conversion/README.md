@@ -33,7 +33,7 @@ records, labels and tables (`design.md`) stay valid here.
 | 0a | User decides the open questions | done |
 | 1 | Shared template, warning and source boxes, build for several manuals | done |
 | 2 | Add the two missing example models | done |
-| 3 | Convert the sources (3.01 to 3.13) | open |
+| 3 | Convert the sources (3.01 to 3.13) | done |
 | 4 | Review of the conversion by a different agent | open |
 | 5 | Sort into the manuals, merge duplicates | open |
 | 6 | Check against the code, warning boxes | open |
@@ -79,3 +79,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 0a | User decided D1 to D4. Module and formula documents compared with the FORD comments at the user's request; `structure.md` and `steps.md` adapted. |
 | 2026-12-28 | 1 | Files, skeletons of the new manuals and build finished; chapter 6 of the theory manual converted completely as the pilot. User manual: 75 pages, text unchanged. A wrong `manual-ref` stops the build. Links are checked by Typst itself instead of a Python script. The user approved the look. |
 | 2026-12-28 | 2 | Done before the approval in step 1, as it does not depend on it. Both models: normal completion (105 s each), no difference in a second run. Scripts need the conda environment `shetran` (pandas, h5py). |
+| 2026-12-28 | 3 | All sources converted; what went where is in `coverage.md`, doubts are in `code_check.md`. Equations and tables compared with the page images; tables of the library file and of the HDF5 variables compared by script. Build without warnings: user 82, setup 75, theory 85, developer 14 pages. |
