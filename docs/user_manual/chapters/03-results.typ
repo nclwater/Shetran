@@ -20,7 +20,7 @@ The main advantage of HDF5 is that it is an open and widely-used format, so ther
 Some of these applications are free to obtain and use, such as the Windows java-based application HDFView (available from http://www.hdfgroup.org/hdf-java-html/hdfview/) and it is assumed that HDFView is being used. *Note that HDFView comes with a built-in electronic manual which describes its full capabilities.*
 
 Constants describing the catchment (e.g. ground surface elevation and the SV4 element numbering system) are automatically recorded in the HDF5 file.
-What else is recorded is controlled by a file called _visualisation_plan.txt_ (see section 2.12) which the user must write.
+What else is recorded is controlled by a file called _visualisation_plan.txt_ (see @sec-output-specification) which the user must write.
 This specifies the items to be recorded, when they are to be recorded, and for which locations in the catchment.
 Locations can be specified as the catchment grid, rectangular sections of the grid, or lists of SV4 element numbers.
 It can also be specified that a list be created to contain all the elements in a grid section.

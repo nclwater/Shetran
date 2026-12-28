@@ -10,12 +10,14 @@
 #let _id(code) = "line-" + code.trim(":")
 
 // Link to an input line: #line-ref("FR25"). Compilation fails if FR25 does not exist
-// (with --input draft=1 it is only marked in red).
-#let line-ref(code) = {
+// (with --input draft=1 it is only marked in red). For the end of a short range like
+// SY11-12 give the text to show: #line-ref("SY11")-#line-ref("SY12", shown: "12").
+#let line-ref(code, shown: auto) = {
   let target = label(_id(code))
+  let body = if shown == auto { code } else { shown }
   if _draft {
-    context if query(target).len() == 0 { text(red, code) } else { link(target, code) }
-  } else { link(target, code) }
+    context if query(target).len() == 0 { text(red, body) } else { link(target, body) }
+  } else { link(target, body) }
 }
 
 // Column widths and titles. "variable" is used by the sediment section.

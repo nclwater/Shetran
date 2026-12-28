@@ -6,13 +6,13 @@ The sediment input parameters are organized into groups:
 
 #grid(
   columns: 2, column-gutter: 1cm, row-gutter: 6pt,
-  [#line-ref("SY01")-02], [preliminary parameters],
-  [#line-ref("SY11")-12], [static variables],
-  [#line-ref("SY21")-24], [sediment soil and vegetation properties],
-  [#line-ref("SY31")-32], [channel element properties],
-  [#line-ref("SY41")-43], [hillslope element properties],
-  [#line-ref("SY51")-53], [initial parameter values for all elements],
-  [#line-ref("SY61")-64], [boundary conditions],
+  [#line-ref("SY01")-#line-ref("SY02", shown: "02")], [preliminary parameters],
+  [#line-ref("SY11")-#line-ref("SY12", shown: "12")], [static variables],
+  [#line-ref("SY21")-#line-ref("SY24", shown: "24")], [sediment soil and vegetation properties],
+  [#line-ref("SY31")-#line-ref("SY32", shown: "32")], [channel element properties],
+  [#line-ref("SY41")-#line-ref("SY43", shown: "43")], [hillslope element properties],
+  [#line-ref("SY51")-#line-ref("SY53", shown: "53")], [initial parameter values for all elements],
+  [#line-ref("SY61")-#line-ref("SY64", shown: "64")], [boundary conditions],
 )
 
 / Format: A description of the format in which the data should be entered is given in @app-data-formats
@@ -153,4 +153,4 @@ The sediment input parameters are organized into groups:
   For grid elements it is generally better (unless additional information is know) to set either the initial depth of loose sediment to be zero or set the initial fraction in each size group to be the same as the soil.
   Setting NCAT equal to –1 here will set the initial sediment size distribution of loose/bed sediment to be the same as that for soil (see SOSDFN) throughout the catchment.
 
-/ #line-ref("SY62")-64: The sediment boundary condition routines have not yet been implemented.
+/ #line-ref("SY62")-#line-ref("SY64", shown: "64"): The sediment boundary condition routines have not yet been implemented.

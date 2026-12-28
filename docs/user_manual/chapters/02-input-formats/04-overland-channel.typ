@@ -8,7 +8,7 @@
   vars: (
     NT: [Number of different timesteps used in the simulation.],
     NCATR: [Number of different categories of roughness parameters in the grid squares. \
-      \> 0 the roughness parameter distribution across the model area is defined by the distribution of the categories read in STRX and STRY (#line-ref("OC14")-19) and CATR (#line-ref("OC4")). \
+      \> 0 the roughness parameter distribution across the model area is defined by the distribution of the categories read in STRX and STRY (#line-ref("OC14")-#line-ref("OC19", shown: "19")) and CATR (#line-ref("OC4")). \
       \= 0 the roughness parameter distribution across the model area is defined directly by the values read in STRX and STRY if CDRS = 0 (#line-ref("OC3a")), or by the value of CDRS if it is greater than zero.],
     KONT: [Print control parameter. \
       \= 0 no print. \
@@ -77,7 +77,7 @@
 
 #record("OC20", format: "(20A4)")[TITLE]
 
-#record("OC21", format: "(3I7)", notes: [NOCHB, NOCFB, NOCPB apply to grid and channel elements (see #line-ref("FR35a")-d and @tab-flow-codes). If only channel boundary conditions are used, the grid arrays (#line-ref("OC22")-#line-ref("OC27")) must still be read in.],
+#record("OC21", format: "(3I7)", notes: [NOCHB, NOCFB, NOCPB apply to grid and channel elements (see #line-ref("FR35a")-#line-ref("FR35d", shown: "d") and @tab-flow-codes). If only channel boundary conditions are used, the grid arrays (#line-ref("OC22")-#line-ref("OC27")) must still be read in.],
   vars: (
     NOCHB: [Number of head boundary categories.],
     NOCFB: [Number of flux boundary categories.],
