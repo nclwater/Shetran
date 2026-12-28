@@ -4884,6 +4884,10 @@ CONTAINS
       ! DSATG-specific code - adjust relative conductivity curves so that
       ! Kr approaches unity at saturation (for values of VG-n less than 2,
       ! the value of Kr drops rapidly and unphysically less than one near satu...)
+      ! NOTE: this overwrites Kr of ALL soil types with ((theta-theta_r)/(theta_s-theta_r))**2,
+      ! whatever IVSFLG says. The van Genuchten, tabulated and exponential Kr values computed
+      ! above are therefore not used, and VSPDKR is not recomputed to match.
+      ! TODO: check whether this is intended (see the note at line :VS05 of the user manual).
       dsatg_loop: DO IS = 1, NS
          RKRDUM = VSPOR(IS) - VSTRES(IS)
          ! Replace inner loop with high-performance array operation
