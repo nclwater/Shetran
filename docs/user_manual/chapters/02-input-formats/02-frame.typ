@@ -70,7 +70,7 @@
   ))[(DYIN(K), K=1, NY-1)]
 
 #figure(
-  image("../../figures/grid-size-specification.svg", width: 14.5cm),
+  image("../../figures/grid-size-specification.svg", width: 100%),
   caption: [Specification of grid size],
 ) <fig-grid-size>
 

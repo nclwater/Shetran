@@ -22,35 +22,43 @@ The sediment input parameters are organized into groups:
 #record(":SY01", format: "C80", variable: [])[Title of sediment simulation]
 #record(":SY02", format: "C8", variable: [])[Version of sediment code being used]
 
-#record(":SY11", format: "I", variable: [NSED])[Number of sediment size groups]
-#record-more(variable: [ISGSED])[Flag for overland flow transport equation selection]
-#record-more(variable: [ISTEC])[Flag for shear stress formula selection]
-#record-more(variable: [ISSYOK])[Check water interface data every ISSYOK water flow time steps]
-#record-more(variable: [NEPS])[Number of SY time steps per water flow time step]
-#record-more(variable: [ISACKW], only-if: [NLF \> 0])[Flag for channel flow transport equation selection]
-#record-more(variable: [ISUSED], only-if: [NLF \> 0])[Flag for non-fine sediment velocity in channel selection]
-#record-more(variable: [NFINE], only-if: [NLF \> 0])[Number of fine sediment size groups]
-#record(":SY12", format: "F", variable: [FRCRIT])[Upper limit in mobile sediment concentration]
-#record-more(variable: [DLSMAX])[Threshold depth of loose sediment above which erosion is zero (m)]
-#record-more(variable: [ALPHA], only-if: [NLF \> 0])[Ratio of settling to re-suspension critical shear stress for fines]
-#record-more(variable: [CONCOB], only-if: [NLF \> 0])[Mobile sediment concentration threshold for over bank flow]
-#record-more(variable: [DCBEDO], only-if: [NLF \> 0])[Maximum thickness of top layer of bed sediment (m)]
-#record-more(variable: [FBIC], only-if: [NLF \> 0])[Fines bed sediment fraction above which there is no infiltration]
-#record-more(variable: [FICRIT], only-if: [NLF \> 0])[Mobile fine sediment concentration threshold for infiltration]
+#record(":SY11",
+  row(format: "I", variable: [NSED])[Number of sediment size groups],
+  row(variable: [ISGSED])[Flag for overland flow transport equation selection],
+  row(variable: [ISTEC])[Flag for shear stress formula selection],
+  row(variable: [ISSYOK])[Check water interface data every ISSYOK water flow time steps],
+  row(variable: [NEPS])[Number of SY time steps per water flow time step],
+  row(variable: [ISACKW], only-if: [NLF \> 0])[Flag for channel flow transport equation selection],
+  row(variable: [ISUSED], only-if: [NLF \> 0])[Flag for non-fine sediment velocity in channel selection],
+  row(variable: [NFINE], only-if: [NLF \> 0])[Number of fine sediment size groups],
+)
+#record(":SY12",
+  row(format: "F", variable: [FRCRIT])[Upper limit in mobile sediment concentration],
+  row(variable: [DLSMAX])[Threshold depth of loose sediment above which erosion is zero (m)],
+  row(variable: [ALPHA], only-if: [NLF \> 0])[Ratio of settling to re-suspension critical shear stress for fines],
+  row(variable: [CONCOB], only-if: [NLF \> 0])[Mobile sediment concentration threshold for over bank flow],
+  row(variable: [DCBEDO], only-if: [NLF \> 0])[Maximum thickness of top layer of bed sediment (m)],
+  row(variable: [FBIC], only-if: [NLF \> 0])[Fines bed sediment fraction above which there is no infiltration],
+  row(variable: [FICRIT], only-if: [NLF \> 0])[Mobile fine sediment concentration threshold for infiltration],
+)
 
 #record(":SY21", format: "F", variable: [(DRSED(sed),sed=1,NSED])[Particle diameters representing each sediment size group (m)]
 
-#record(":SY22", format: "F", variable: [(GKR(soil),])[Raindrop and drip soil erodibility coefficient (J#super[-1])]
-#record-more(variable: [GKF(soil)])[Overland flow soil erodibility (kg m#super[-2] s#super[-1])]
-#record-more(variable: [RHOSO(soil)])[Bulk dry soil density (kg m#super[-3])]
-#record-more(variable: [FPCLAY(soil)])[Fractional clay content of soil]
-#record-more(variable: [BKB(soil),soil=1 to NS)])[Channel bank erodibility coefficient (kg m#super[-2] s#super[-1])]
+#record(":SY22",
+  row(format: "F", variable: [(GKR(soil),])[Raindrop and drip soil erodibility coefficient (J#super[-1])],
+  row(variable: [GKF(soil)])[Overland flow soil erodibility (kg m#super[-2] s#super[-1])],
+  row(variable: [RHOSO(soil)])[Bulk dry soil density (kg m#super[-3])],
+  row(variable: [FPCLAY(soil)])[Fractional clay content of soil],
+  row(variable: [BKB(soil),soil=1 to NS)])[Channel bank erodibility coefficient (kg m#super[-2] s#super[-1])],
+)
 
 #record(":SY23", format: "F", variable: [(SOSDFN(soil),soil=1 to NS)])[Fraction by mass of sediment in each particle size group]
 
-#record(":SY24", format: "F", variable: [(XDRIP(veg),])[Average height that drips fall from canopy to ground (m)]
-#record-more(variable: [DRDRIP(veg)])[Average diameter of drips falling from canopy (m)]
-#record-more(variable: [FDRIP(veg),veg=1 to NV)])[Fraction of drainage from canopy that falls as drips]
+#record(":SY24",
+  row(format: "F", variable: [(XDRIP(veg),])[Average height that drips fall from canopy to ground (m)],
+  row(variable: [DRDRIP(veg)])[Average diameter of drips falling from canopy (m)],
+  row(variable: [FDRIP(veg),veg=1 to NV)])[Fraction of drainage from canopy that falls as drips],
+)
 
 #record(":SY31", format: "I", variable: [(NTSOBK(link),link=1,NLF)], only-if: [NLF \> 0])[Bank soil type]
 

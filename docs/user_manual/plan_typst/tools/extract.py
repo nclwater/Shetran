@@ -2,7 +2,7 @@
 
 Usage: python3 -I extract.py <unzipped docx>/word/document.xml <output folder>
 
-Every row of an input-format table becomes one record() or record-more() call.
+Every row of an input-format table becomes a record() call, or one row() of it.
 Word lines up variable names and descriptions only by line wrapping, so names are
 matched to descriptions by comparing line counts; doubtful rows get a CHECK comment.
 Mentions of input lines, tables and figures become references. Standard library only.
@@ -154,7 +154,17 @@ def name_key(name, par):
     return (name if re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', name) else f'"{name}"'), name
 
 
-def record(tcs, code, cols):
+def record(rows):
+    """All table rows of one input line as Typst source. rows: [(cells, code, cols)]"""
+    code = rows[0][1]
+    if not code:
+        return ''.join('#record(none, ' + row(*r) + '\n' for r in rows)
+    if len(rows) == 1:
+        return (f'#record("{code}", ' + row(*rows[0]) + '\n').replace('", )[', '")[')
+    return f'#record("{code}",\n' + ''.join('  row(' + row(*r) + ',\n' for r in rows) + ')\n'
+
+
+def row(tcs, code, cols):
     """One table row as Typst source. cols: repeat, only-if and notes, already converted."""
     fmt_pars, desc_pars = cell(tcs[1]), cell(tcs[2])
     left = [plain(p) for p in fmt_pars]
@@ -189,14 +199,14 @@ def record(tcs, code, cols):
                     items += ' \\\n    ' + body
         else:
             items = ' \\\n    '.join(inline(p) for p in descs)
-    args = [f'"{code}"'] if code else []
+    args = []
     sediment = len(tcs) == 5
     if fmt:
         args.append(f'format: "{fmt}"')
     for key, val in zip(('variable', 'only-if') if sediment else ('repeat', 'only-if', 'notes'), cols):
         if val or key == 'variable':
             args.append(f'{key}: [{val}]')
-    s = f'#{"record" if code else "record-more"}(' + ', '.join(args)
+    s = ', '.join(args)
     if rows:
         s += (',' if args else '') + '\n' + check + '  vars: (\n'
         if any(key is None for key, _, _ in rows):
@@ -204,7 +214,18 @@ def record(tcs, code, cols):
         else:
             s += ''.join(f'    {key}: [{d}],\n' for key, _, d in rows)
         s += '  )'
-    return s + f')[{items}]\n'
+    return s + f')[{items}]'
+
+
+def group(rows):
+    """Rows without a code belong to the last row that has one."""
+    groups = []
+    for r in rows:
+        if r[1] or not groups:
+            groups.append([r])
+        else:
+            groups[-1].append(r)
+    return groups
 
 
 def table(tbl):
@@ -233,7 +254,7 @@ def table(tbl):
                 if cols[2] and prev[2] and not re.search(r'[.!?)\]]$', prev[2]):
                     prev[2], cols[2] = prev[2] + ' ' + cols[2], ''
             kept.append((tcs, texts[0].rstrip(':') if m else '', cols))
-        return ''.join(out) + ''.join(record(*k) for k in kept)
+        return ''.join(out) + ''.join(record(g) for g in group(kept))
     out.append(f'#table(columns: {ncol},\n')
     for r in rows:
         out.append('  ' + ', '.join(f'[{joined(cell(c), chr(10) + "    " + chr(92) + " ")}]' for c in r.findall(W + 'tc')) + ',\n')

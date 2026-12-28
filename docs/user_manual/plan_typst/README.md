@@ -31,7 +31,7 @@ Never mark a step `done` if its check failed or was skipped.
 |:--|:--|:--|
 | 1 | Extract the Word manual | done |
 | 2 | Template, record function and pilot section | done |
-| 2a | **User approves the look of the pilot** | waiting for the user |
+| 2a | **User approves the look of the pilot** | done, with changes |
 | 3.01–3.20 | Convert the sections (checklist in `steps.md`) | not started |
 | 4 | Internal references | not started |
 | 5 | Full check against the Word manual | not started |
@@ -49,6 +49,8 @@ Never mark a step `done` if its check failed or was skipped.
 | Word manual | To be removed once the Typst version is checked. **The user deletes the `.doc` personally**; never delete it |
 | PDF | Build only, never committed; attached to releases |
 | Page layout | Landscape for 2.2–2.12, as in Word; portrait elsewhere |
+| Tables | Light grey on every second row with lines in between; cells centred vertically |
+| Manual against code | Checked afterwards, not during the conversion |
 | Version | Taken from `project(SHETRAN VERSION ...)` in `CMakeLists.txt`; commit id shown on the title page |
 
 Defaults chosen in planning, open to change:
@@ -74,3 +76,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | – | Plan changed at the user's request: landscape, version and commit id, user deletes the `.doc`. Prototype updated and tested. |
 | 2026-12-28 | 1 | `CMakeLists.txt` raised to 4.7.5.0, as approved. 297 input lines extracted, both text boxes present. `compare.py` finds a deliberately deleted line. |
 | 2026-12-28 | 2 | 2.2 Frame (3.03) and 2.8 Sediment (3.10) converted. No words missing against Word; the extra words in 2.2 are the labels of the redrawn figure and two table headings. All other sections are stubs marked "Not converted yet". |
+| 2026-12-28 | 2a | User asked for a larger Figure 2.1 with clear labels, banded tables and vertical centring. Done; further rows of an input line are now `row()` inside `record()`. |

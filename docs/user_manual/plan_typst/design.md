@@ -64,8 +64,11 @@ It does not prove that a reference points to the right place; step 4 checks that
 ```
 
 
-- `record-more(...)` is a further row of the same input line, for the many lines where Word has the title in
-  one row and the format and variables in the next. It takes the same arguments, without a code.
+- Many lines have their title in one Word row and the format and variables in the next. They become one record
+  with several rows: `#record(":CM3", row[Number of contaminants], row(format: "I")[NCON])`. `row()` takes the
+  same arguments as `record()`, without a code. `record(none, ...)` is for lines that have no code.
+- Every second record is shaded light grey, cells are centred vertically, and short records stay on one page.
+  Ordinary tables get the same style from `template.typ`; do not set fills or strokes in the sections.
 - Sediment records use `variable: [...]` instead of `vars`, which gives the five-column layout of 2.8.
 - Names with subscripts or symbols need the list form: `vars: (([K#sub[x]], [Saturated ...]), ...)`.
 - Word splits some conditions and notes over two rows, e.g. "IDMC=0" at FR43 and "(FR33)" at FR44. They are
@@ -77,8 +80,8 @@ It does not prove that a reference points to the right place; step 4 checks that
 - Records use the six columns of the Word tables. The column titles repeat at the top of every landscape
   page, so no table header is needed in the text.
 - Escape a leading equals sign: `[\= 1 gives ...]`. Otherwise it becomes a heading.
-- "Start of loop" and "End of loop" lines become a small `loop-marker[...]` function (add in step 2).
-- `prototype/` contains tested versions. Long formats wrap after a comma or slash.
+- "Start of loop" and "End of loop" lines use `#loop-marker[...]`.
+- Long formats wrap after a comma or slash.
 
 ## Other content
 

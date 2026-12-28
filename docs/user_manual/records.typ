@@ -4,7 +4,7 @@
 //     NX: [Number of grid squares in the x-direction.],
 //   ))[NX, NY]
 //
-// describes one line of an input file. See README.md for the full explanation.
+// describes one line of an input file, #record(":CM3", row[...], row(...)[...]) one with several rows. See README.md for the full explanation.
 
 #let _draft = sys.inputs.at("draft", default: "0") == "1"
 #let _id(code) = "line-" + code.trim(":")
@@ -31,40 +31,61 @@
 )
 #let _gutter = 8pt
 
+// Background of every second table row and record.
+#let band = luma(243)
+#let _records = counter("records")
+
 // Fortran formats may wrap after a comma or slash.
 #let _format(f) = raw(f.replace(regex("[,/]"), m => m.text + sym.zws))
 
-#let _row(code: none, format: none, repeat: none, only-if: none, notes: none, variable: none, vars: (:), items) = {
-  let layout = if variable == none { "standard" } else { "variable" }
+// One row of a record that needs several: a further format line, or the variables of a
+// sediment line. Takes the same arguments as record(), without a code.
+#let row(format: none, repeat: none, only-if: none, notes: none, variable: none, vars: (:), items) = (
+  format: format, repeat: repeat, only-if: only-if, notes: notes, variable: variable, vars: vars, items: items,
+)
+
+// Format and description side by side, followed by the variables with their descriptions.
+#let _description(r, columns) = {
   // vars is a dictionary, or an array of (name, description) if a name needs markup.
-  let vars = if type(vars) == dictionary { vars.pairs() } else { vars }
-  let side(body) = grid.cell(rowspan: vars.len() + 1, body)
-  let mark = [#metadata(layout)<record-layout>]
-  // Short records stay on one page; a TITLE line stays with the line that follows it.
-  block(width: 100%, breakable: vars.len() > 8, sticky: items == [TITLE] and vars.len() == 0, above: if code == none { 5pt } else { 0.8em }, below: 5pt,
-    stroke: if code != none { (top: 0.4pt + luma(160)) },
-    inset: (top: if code == none { 0pt } else { 5pt }), {
-      set text(size: 9.5pt)
-      set par(justify: false)
-      grid(columns: _layouts.at(layout).columns, column-gutter: _gutter, row-gutter: 5pt,
-        if code != none { strong(code) } + mark,
-        if format != none { _format(format) },
-        items,
-        ..if layout == "standard" { (side(repeat), side(only-if), side(notes)) } else { (variable, only-if) },
-        ..for (name, description) in vars {
-          ([], if type(name) == str { raw(name) } else { name }, description + mark)
-        })
+  let vars = if type(r.vars) == dictionary { r.vars.pairs() } else { r.vars }
+  grid(columns: columns, column-gutter: _gutter, row-gutter: 7pt, align: horizon,
+    if r.format != none { _format(r.format) }, r.items,
+    ..for (name, description) in vars {
+      (if type(name) == str { raw(name) } else { name }, description)
     })
 }
 
 // One line of an input file. Its code becomes a link target; use id: if the code occurs twice.
-#let record(code, id: none, ..args) = [
-  #figure(kind: "input-line", supplement: none, numbering: none, outlined: false, _row(code: code, ..args))
-  #label(_id(if id == none { code } else { id }))
-]
-
-// A further row that belongs to the record above.
-#let record-more(..args) = _row(..args)
+//   #record("FR38", format: "(I7)")[IY]
+//   #record(":CM3", row[Number of contaminants], row(format: "I")[NCON])
+#let record(code, id: none, ..args) = {
+  let rows = if type(args.pos().first()) == dictionary { args.pos() } else { (row(..args),) }
+  let layout = if rows.first().variable == none { "standard" } else { "variable" }
+  let (first, format-column, ..rest) = _layouts.at(layout).columns
+  let size = rows.map(r => 1 + r.vars.len()).sum()
+  let body = {
+    _records.step()
+    // Every second record is shaded. Records of normal length stay on one page, and a title
+    // line stays with the line that follows it.
+    context block(width: 100%, above: 0pt, below: 0pt,
+      breakable: size > 14, sticky: size == 1 and layout == "standard",
+      fill: if calc.even(_records.get().first()) { band },
+      stroke: (y: 0.4pt + luma(150)), inset: (x: 4pt, y: 5pt), {
+        set text(size: 9.5pt)
+        set par(justify: false)
+        grid(columns: (first, ..rest), column-gutter: _gutter, row-gutter: 7pt,
+          align: horizon,
+          grid.cell(rowspan: rows.len(), if code != none { strong(code) }),
+          ..for r in rows {
+            ([#metadata(layout)<record-layout>] + _description(r, (format-column, 1fr)),
+              ..if layout == "standard" { (r.repeat, r.only-if, r.notes) } else { (r.variable, r.only-if) })
+          })
+      })
+  }
+  if code == none { return body }  // a few files have lines without a code
+  [#figure(kind: "input-line", supplement: none, numbering: none, outlined: false, body)
+   #label(_id(if id == none { code } else { id }))]
+}
 
 // "START OF LOOP ..." and "END OF LOOP ..."
 #let loop-marker(body) = block(above: 1.2em, below: 1.2em, strong(body))
@@ -82,6 +103,6 @@
   if found.len() > 0 {
     let layout = _layouts.at(found.first().value)
     set text(size: 9pt, weight: "bold")
-    grid(columns: layout.columns, column-gutter: _gutter, ..layout.titles)
+    pad(x: 4pt, grid(columns: layout.columns, column-gutter: _gutter, ..layout.titles))
   }
 }, doc)

@@ -1,5 +1,5 @@
 // Page layout, title page, contents and numbering of the manual.
-#import "records.typ": record-rules
+#import "records.typ": record-rules, band
 
 #let manual(title: "", subtitle: "", version: "", commit: none, date: none, summary: none, doc) = {
   set document(title: title + " " + version + " - " + subtitle)
@@ -7,7 +7,13 @@
   show raw: set text(font: "DejaVu Sans Mono")
   set par(justify: true)
   set page(paper: "a4", margin: 2.2cm)
-  set table(stroke: 0.5pt + luma(120), inset: 5pt)
+  // Banded tables: light grey on every second row, lines in between, cells centred vertically.
+  set table(
+    stroke: 0.5pt + luma(150),
+    inset: 5pt,
+    fill: (_, y) => if y == 0 { luma(215) } else if calc.even(y) { band },
+  )
+  set table.cell(align: horizon)
   show table.cell.where(y: 0): strong
   show table: set par(justify: false)
   show link: set text(fill: rgb("#1a4f8a"))
@@ -17,6 +23,7 @@
   show figure.where(kind: table): set figure.caption(position: top)
   show figure.where(kind: table): set block(above: 1.6em, below: 1.6em)
   show figure.where(kind: image): set block(above: 1.6em, below: 1.6em)
+  show terms: set block(below: 1.2em)
   show: record-rules
 
   page(numbering: none, {
