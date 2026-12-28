@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- the user manual is now written in Typst (`docs/user_manual`) instead of Word, with links between input lines, tables, figures and sections
+- `build.bat` and `build.sh` build its PDF with `--manual` or `--manual-only`; CMake has the target `user_manual` (option `ENABLE_USER_MANUAL`)
+
 ## V4.7.5 121026
 
 - replaced the `-error` command line option with `-wait-on-error`: a fatal error now waits for Enter only when it is given (dialog launches still always wait). `-error` is no longer accepted.

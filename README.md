@@ -36,3 +36,15 @@ ford -o docs\ford .\ford_project.md
 ```
 
 The generated documentation entry point is [FORD index](docs/ford/index.html).
+
+### User manual
+
+The user guide and data input manual is written in [Typst](https://typst.app/); its source is in [docs/user_manual](docs/user_manual/README.md).
+With Typst installed, build the PDF with
+
+```cmd
+build.bat --manual-only
+```
+
+or `./build.sh --manual-only` on Linux.
+The PDF is written to `build/manual/shetran_user_guide.pdf`. It is not kept in the repository; releases include it.

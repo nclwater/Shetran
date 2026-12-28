@@ -36,9 +36,9 @@ Never mark a step `done` if its check failed or was skipped.
 | 4 | Internal references | done |
 | 5 | Full check against the Word manual | done |
 | 6 | Fix obvious text errors | done |
-| 7 | Build scripts and CMake target | not started |
-| 8 | Readme and other project documents | not started |
-| 9 | Hand over for removal of the Word manual, clean up | not started |
+| 7 | Build scripts and CMake target | done on Linux; `build.bat` to be tested by the user |
+| 8 | Readme and other project documents | done |
+| 9 | Hand over for removal of the Word manual, clean up | waiting for the user |
 
 ## Decisions (user, 2026-12-28)
 
@@ -81,3 +81,5 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 4 | Links for all codes, tables, figures, sections and appendices, compared with the numbers Word shows. Plain text on purpose: FR40, FR42 (removed lines) and UZ21 (no such line). |
 | 2026-12-28 | 5 | 297 distinct input lines, 9 tables and 11 figures numbered as in Word, same contents list, landscape exactly 2.2 to 2.12. No unexplained word differences. Links are checked by the compiler; the PDF was not clicked through by hand. |
 | 2026-12-28 | 6 | All items under "Fix" in `issues.md` corrected. `compare.py` now reports these corrections as differences. |
+| 2026-12-28 | 7 | Tested in a separate clone: `--manual-only` from another folder, `--manual` after a full gfortran build, `--docs-only`, missing typst (clear error, exit 1), version, commit and `-dirty` on the title page, CMake target `user_manual`. `build.bat` was only read through. |
+| 2026-12-28 | 8 | README, COMPILING, CHANGELOG ("Unreleased", as V4.7.5 is already tagged) and `docs/user_manual/README.md` written; its examples compile. Windows commands not run. |
