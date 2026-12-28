@@ -49,7 +49,7 @@ Never mark a step `done` if its check failed or was skipped.
 | Word manual | To be removed once the Typst version is checked. **The user deletes the `.doc` personally**; never delete it |
 | PDF | Build only, never committed; attached to releases |
 | Page layout | Landscape for 2.2–2.12, as in Word; portrait elsewhere |
-| Tables | Light grey on every second row with lines in between; cells centred vertically; title rows and the columns "Format" and "Default value" centred |
+| Tables | Light grey on every second row with lines in between; cells centred vertically; title rows and the columns "Format", "Default value", "Repeat count" and "Data only required if" centred |
 | Manual against code | Checked afterwards, not during the conversion |
 | Version | Taken from `project(SHETRAN VERSION ...)` in `CMakeLists.txt`; commit id shown on the title page |
 
@@ -85,3 +85,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 8 | README, COMPILING, CHANGELOG ("Unreleased", as V4.7.5 is already tagged) and `docs/user_manual/README.md` written; its examples compile. Windows commands not run. |
 | 2026-12-28 | 9 | Word file has the same checksum as in step 1. User told that it can go; asked about the old files and this folder. |
 | 2026-12-28 | – | User asked for centred title rows and Format/Default value columns: done. Length checked again (Word 102 pages, Typst 73) by comparing the full text of both PDFs: nothing missing; the difference is layout. Table in 1.3 had its first data row styled as a title: corrected. |
+| 2026-12-28 | – | Repeat count and condition columns centred. Two bad breaks fixed in `records.typ`: ET8's condition was cut by a page break, and comparisons such as "NLF > 0" wrapped in the middle. |

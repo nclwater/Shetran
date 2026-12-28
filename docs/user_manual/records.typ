@@ -40,6 +40,12 @@
 // Fortran formats may wrap after a comma or slash.
 #let _format(f) = raw(f.replace(regex("[,/]"), m => m.text + sym.zws))
 
+// Conditions, repeat counts and notes: no line or page break within "NLF > 0" or the like.
+#let _side(content) = if content != none {
+  show regex("[^\\s(]+ [=<>≠] [^\\s,;)]+"): box
+  block(breakable: false, content)
+}
+
 // One row of a record that needs several: a further format line, or the variables of a
 // sediment line. Takes the same arguments as record(), without a code.
 #let row(format: none, repeat: none, only-if: none, notes: none, variable: none, vars: (:), items) = (
@@ -85,14 +91,16 @@
         let notes = rows.filter(r => r.notes != none)
         let beside = layout == "standard" and notes.len() == 1
         let columns = if beside { rest.slice(0, -1) } else { rest }
-        let body = grid(columns: columns, ..style, ..for r in rows {
+        // Repeat count and condition are centred; notes and variable names are not.
+        let aligns = if layout == "standard" { (left, center, center, left) } else { (left, left, center) }
+        let body = grid(columns: columns, ..style, align: aligns.map(a => a + align), ..for r in rows {
           ([#metadata(layout)<record-layout>] + _description(r, (format-column, 1fr)),
-            ..if beside { (r.repeat, r.only-if) }
-              else if layout == "standard" { (r.repeat, r.only-if, r.notes) }
-              else { (r.variable, r.only-if) })
+            ..if beside { (_side(r.repeat), _side(r.only-if)) }
+              else if layout == "standard" { (_side(r.repeat), _side(r.only-if), _side(r.notes)) }
+              else { (r.variable, _side(r.only-if)) })
         })
         let title = if code != none { strong(code) }
-        if beside { grid(columns: (first, 1fr, rest.last()), ..style, title, body, notes.first().notes) }
+        if beside { grid(columns: (first, 1fr, rest.last()), ..style, title, body, _side(notes.first().notes)) }
         else { grid(columns: (first, 1fr), ..style, title, body) }
         [#metadata(none)<record-end>]
       })
