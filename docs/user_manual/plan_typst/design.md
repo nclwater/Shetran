@@ -64,6 +64,14 @@ It does not prove that a reference points to the right place; step 4 checks that
   ))[JSYEAR, JSMTH, JSDAY, JSHOUR, JSMIN]
 ```
 
+(The per-variable `only-if` shown for ISACKW was dropped in step 2: sediment rows use `record-more`.)
+
+- `record-more(...)` is a further row of the same input line, for the many lines where Word has the title in
+  one row and the format and variables in the next. It takes the same arguments, without a code.
+- Sediment records use `variable: [...]` instead of `vars`, which gives the five-column layout of 2.8.
+- Names with subscripts or symbols need the list form: `vars: (([K#sub[x]], [Saturated ...]), ...)`.
+- Word splits some conditions and notes over two rows, e.g. "IDMC=0" at FR43 and "(FR33)" at FR44. They are
+  joined on the first row, since a condition applies to the whole group.
 - The last argument is the text on the first line: the item list or the title.
 - Write the code as the data file has it: `:VS01` keeps its colon, `FR1:` becomes `FR1`. References
   leave the colon out.
@@ -76,6 +84,7 @@ It does not prove that a reference points to the right place; step 4 checks that
 
 ## Other content
 
+- Chapter titles are in title case; Word has some of them in capitals.
 - Headings: `=` for chapters, `==` for sections, no typed numbers. "SHETRAN Results" etc. keep their wording.
 - Captioned tables: `#figure(table(...), caption: [...])` with a real `table.header`.
 - Command lines, file contents, figures 2.2 and 2.3: raw text. The two listings are read from

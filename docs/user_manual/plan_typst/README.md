@@ -12,6 +12,8 @@ into sensible files, has working internal references, and is built by the projec
 | `issues.md` | Errors found in the manual's text: to fix, or to decide |
 | `prototype/` | Small multi-file manual and build script, both tested; starting point for steps 2 and 7 |
 | `tools/inventory.py` | Lists every input-line code per section of the Word manual |
+| `tools/extract.py` | Writes a draft Typst file for every section of the Word manual |
+| `tools/compare.py` | Compares the words of a converted section with the Word manual (uses `single.typ`) |
 
 ## How to resume
 
@@ -27,9 +29,9 @@ Never mark a step `done` if its check failed or was skipped.
 
 | Step | Title | Status |
 |:--|:--|:--|
-| 1 | Extract the Word manual | not started |
-| 2 | Template, record function and pilot section | not started |
-| 2a | **User approves the look of the pilot** | not started |
+| 1 | Extract the Word manual | done |
+| 2 | Template, record function and pilot section | done |
+| 2a | **User approves the look of the pilot** | waiting for the user |
 | 3.01–3.20 | Convert the sections (checklist in `steps.md`) | not started |
 | 4 | Internal references | not started |
 | 5 | Full check against the Word manual | not started |
@@ -61,7 +63,7 @@ Defaults chosen in planning, open to change:
 
 - The Word file is the source for all wording. `test.typ` comes from an older version: do not copy from it.
 - Do not edit the Word file. If its checksum differs from the one in `analysis.md`, see step 1.
-- Work on the branch `manual_to_typst`. Ask the user once, at the start, whether to commit after each step.
+- Work on the branch `manual_to_typst`. Commit after each finished step (approved by the user). Do not push.
 - Do not touch other untracked files in the repository. Those in `docs/user_manual/` are handled in step 9.
 
 ## Log
@@ -70,3 +72,5 @@ Defaults chosen in planning, open to change:
 |:--|:--|:--|
 | 2026-12-28 | – | Analysis, prototype and plan written. No manual files changed. |
 | 2026-12-28 | – | Plan changed at the user's request: landscape, version and commit id, user deletes the `.doc`. Prototype updated and tested. |
+| 2026-12-28 | 1 | `CMakeLists.txt` raised to 4.7.5.0, as approved. 297 input lines extracted, both text boxes present. `compare.py` finds a deliberately deleted line. |
+| 2026-12-28 | 2 | 2.2 Frame (3.03) and 2.8 Sediment (3.10) converted. No words missing against Word; the extra words in 2.2 are the labels of the redrawn figure and two table headings. All other sections are stubs marked "Not converted yet". |

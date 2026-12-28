@@ -57,14 +57,14 @@ including errors; add those to `issues.md`. Tick a section only when all of thes
 |:--|:--|:--|:--|:--|
 | [ ] | 3.01 | Summary, 1 Introduction | – | Tables 1.1, 1.2; Figure 1.1 |
 | [ ] | 3.02 | 2.1 Introduction | – | FR40 and FR42 are named as removed lines: plain text, no link |
-| [ ] | 3.03 | 2.2 Frame | 48 | Pilot. Table 2.1, Figure 2.1 |
+| [x] | 3.03 | 2.2 Frame | 48 | Pilot. Table 2.1, Figure 2.1 |
 | [ ] | 3.04 | 2.3 Evapotranspiration | 18 | Loop ET7–ET18; `BMETDATES` has no line code |
 | [ ] | 3.05 | 2.4 Overland/channel | 38 | Boundary types 7–11 are subheadings in the text |
 | [ ] | 3.06 | 2.5.1 Subsurface data (VSD) | 31 | Many symbols and subscripts |
 | [ ] | 3.07 | 2.5.2 Initial conditions (VSI) | 0 | Has format rows but no line codes |
 | [ ] | 3.08 | 2.6 Snowmelt | 16 | |
 | [ ] | 3.09 | 2.7 Bank elements | 8 | Loop over 13 array variables; INTYPE cases |
-| [ ] | 3.10 | 2.8 Sediment | 20 | Pilot. Five columns; long notes |
+| [x] | 3.10 | 2.8 Sediment | 20 | Pilot. Five columns; long notes |
 | [ ] | 3.11 | 2.9 Contaminants | 37 | Code and format in separate rows; loop CM25–CM26 |
 | [ ] | 3.12 | 2.10 Meteorology | 11 | `ME1` twice; `TA`/`DEL` and `NM` misaligned |
 | [ ] | 3.13 | 2.11 Boundary conditions | 2 | Table 2.2 |
@@ -75,6 +75,17 @@ including errors; add those to `issues.md`. Tick a section only when all of thes
 | [ ] | 3.18 | 3.4 Variables | – | Not styled as a heading in Word; Figures 3.5–3.7 |
 | [ ] | 3.19 | Appendix A | – | Definitions as term lists |
 | [ ] | 3.20 | Appendix B | – | One displayed formula |
+
+Commands, from the repository root (`X=build/manual_work/docx/word/document.xml`):
+
+```bash
+python3 -I docs/user_manual/plan_typst/tools/extract.py $X build/manual_work/sections
+python3 -I docs/user_manual/plan_typst/tools/compare.py . $X 2.3 2.4 docs/user_manual/chapters/02-input-formats/03-evapotranspiration.typ
+typst compile --ignore-system-fonts --root . --input draft=1 docs/user_manual/main.typ build/manual_work/draft.pdf
+```
+
+With `draft=1`, links to lines that are not converted yet are shown in red instead of stopping the build.
+The drafts already contain `line-ref` and `@` references for codes, tables, figures and appendices.
 
 ## 4. Internal references
 

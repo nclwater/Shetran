@@ -1,0 +1,65 @@
+// Page layout, title page, contents and numbering of the manual.
+#import "records.typ": record-rules
+
+#let manual(title: "", subtitle: "", version: "", commit: none, date: none, summary: none, doc) = {
+  set document(title: title + " " + version + " - " + subtitle)
+  set text(font: "Libertinus Serif", size: 11pt, lang: "en", region: "GB")
+  show raw: set text(font: "DejaVu Sans Mono")
+  set par(justify: true)
+  set page(paper: "a4", margin: 2.2cm)
+  set table(stroke: 0.5pt + luma(120), inset: 5pt)
+  show table.cell.where(y: 0): strong
+  show table: set par(justify: false)
+  show link: set text(fill: rgb("#1a4f8a"))
+  show ref: set text(fill: rgb("#1a4f8a"))
+  show heading: set block(above: 1.6em, below: 0.9em)
+  show figure.caption: set text(size: 10pt)
+  show figure.where(kind: table): set figure.caption(position: top)
+  show figure.where(kind: table): set block(above: 1.6em, below: 1.6em)
+  show figure.where(kind: image): set block(above: 1.6em, below: 1.6em)
+  show: record-rules
+
+  page(numbering: none, {
+    set align(center)
+    v(1fr)
+    text(26pt, strong(title))
+    v(0.6cm)
+    text(17pt, subtitle)
+    v(1.6cm)
+    text(14pt)[Version #version]
+    v(1fr)
+    set text(10pt, fill: luma(90))
+    if commit != none [Built from commit #raw(commit)]
+    if commit != none and date != none [ of #date]
+  })
+
+  set page(numbering: "i")
+  counter(page).update(1)
+  heading(outlined: false, numbering: none)[Executive Summary]
+  summary
+  pagebreak()
+  outline(depth: 3)
+  pagebreak()
+  outline(title: [Tables], target: figure.where(kind: table))
+  outline(title: [Figures], target: figure.where(kind: image))
+  pagebreak()
+
+  set heading(numbering: "1.1")
+  set figure(numbering: n => numbering("1.1", counter(heading).get().first(), n))
+  show heading.where(level: 1): it => {
+    counter(figure.where(kind: image)).update(0)
+    counter(figure.where(kind: table)).update(0)
+    it
+  }
+  set page(numbering: "1")
+  counter(page).update(1)
+  doc
+}
+
+// #show: appendices - everything after it is numbered A, B, ...
+#let appendices(doc) = {
+  counter(heading).update(0)
+  set heading(numbering: "A.1", supplement: [Appendix])
+  set figure(numbering: n => numbering("A.1", counter(heading).get().first(), n))
+  doc
+}

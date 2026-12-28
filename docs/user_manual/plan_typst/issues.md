@@ -11,7 +11,11 @@ Tick an item when it is corrected in the Typst source.
 - [ ] 1.6: `visulisation_plan.txt` → `visualisation_plan.txt`.
 - [ ] 2.2, FR21: format `(4F7.0,0L7)` → `(4F7.0,L7)`, and `BSOFT` is missing from the item list
       (`src/frame/FRmod.f90:5453`).
-- [ ] Figure 2.1: the vertical spacings are labelled `DXIN`; FR11 calls them `DYIN`. Correct when redrawing.
+- [x] Figure 2.1: the vertical spacings are labelled `DXIN`; FR11 calls them `DYIN`. Correct when redrawing.
+- [ ] 2.2, FR7b: closing bracket missing after "see line FR25".
+- [ ] 2.2, FR21 note: "the enable the system" → "to enable the system".
+- [ ] 2.2, FR50: `(NVC,J,IY)` → `(NVC(J,IY)`. FR53: stray full stop before "Simulated".
+- [ ] 2.8, SY21: closing bracket missing.
 - [ ] 2.8, SY12: `FRCRIT` → `FPCRIT`, as in the notes and `SYmod.f90`.
 - [ ] 2.8 notes: stray `)` before ρ in RHOSO; "largesr", "appropriatness", "initilization", "representating".
 - [ ] 2.11, Table 2.2: bottom head boundary `NVSBG` → `NVSBH` (`VSmod.f90:183`).
@@ -29,6 +33,12 @@ Tick an item when it is corrected in the Typst source.
 - [ ] Should the title page name authors, Newcastle University or a licence? The Word file does not.
 - [ ] The rundata table lists a weir file (`ZQD`) and 1.3 lists the ZQ reservoir module, but no section
       describes the file format. `docs/module_docs/ZQ module.md` could be the basis.
+- [ ] 2.2, FR21: the manual says `PMAX` and `PALFA` are hardcoded and the file's values ignored. The code reads
+      them (`FRmod.f90:5453`) and uses them in the timestep control (`rest.f90:1127`, `1340`); the lines that
+      would overwrite them are commented out. Which is intended?
+- [ ] 2.2, FR22–FR23 are read only if `IAOUT` = 2 (`FRmod.f90`, after FR21). The manual does not say so.
+- [ ] 2.2, FR33: the item list has `IDLYR`, the description `IDUM`. FR47: the list has `NRAIN`, the
+      description `NRAINC`.
 - [ ] 2.2, FR35: "limited to 72 elements in the x direction", while Table 1.1 gives 1000 and the
       code reads this array with `500I1` (`FRmod.f90:5593`). What is the real limit?
 - [ ] 2.8, SY32: porosity has format `I`; the code reads it into the real array `PBSED`
