@@ -13,7 +13,7 @@ manual carries a warning box.
 | `steps.md` | The steps in order, each with its own completion check |
 
 Created while working: `code_check.md` (every difference found, with evidence), `review_<manual>.md` (reports of
-the reviewing agent), `coverage.md` (where each section of each source went).
+the reviewing agent), `review_answers.md` (what was done about each finding), `coverage.md` (where each section of each source went).
 
 The earlier conversion of the Word user manual is documented in `docs/typst_conversion_user_manual/`. Its rules for
 records, labels and tables (`design.md`) stay valid here.
@@ -34,7 +34,7 @@ records, labels and tables (`design.md`) stay valid here.
 | 1 | Shared template, warning and source boxes, build for several manuals | done |
 | 2 | Add the two missing example models | done |
 | 3 | Convert the sources (3.01 to 3.13) | done |
-| 4 | Review of the conversion by a different agent | open |
+| 4 | Review of the conversion by a different agent | done |
 | 5 | Sort into the manuals, merge duplicates | open |
 | 6 | Check against the code, warning boxes | open |
 | 7 | Review of the finished manuals by a different agent | open |
@@ -80,3 +80,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 1 | Files, skeletons of the new manuals and build finished; chapter 6 of the theory manual converted completely as the pilot. User manual: 75 pages, text unchanged. A wrong `manual-ref` stops the build. Links are checked by Typst itself instead of a Python script. The user approved the look. |
 | 2026-12-28 | 2 | Done before the approval in step 1, as it does not depend on it. Both models: normal completion (105 s each), no difference in a second run. Scripts need the conda environment `shetran` (pandas, h5py). |
 | 2026-12-28 | 3 | All sources converted; what went where is in `coverage.md`, doubts are in `code_check.md`. Equations and tables compared with the page images; tables of the library file and of the HDF5 variables compared by script. Build without warnings: user 82, setup 75, theory 85, developer 14 pages. |
+| 2026-12-28 | 4 | One new agent per manual. 95 findings, 8 of them errors (unit in table 2.2, a wrong citation, the HDF5 chapter); all answered in `review_answers.md`. The reviewers looked at the corrections again. No equation was wrong. |

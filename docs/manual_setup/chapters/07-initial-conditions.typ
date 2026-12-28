@@ -62,7 +62,7 @@ The example Cobres contains these lines in `input_cob_vsd.txt`:
 
 ```
 :VS03 integer variables NS,NCSZON,NCRBED,INITYP
-      3     55      0      1
+      3     35      0      1
 :VS04 real variables VSIPSD,VSZMIN,VSZMAX,VSWV,VSWL
     2.0      0      0    1.0    1.0
 ```
@@ -80,7 +80,7 @@ At the end of a simulation, the file `output_cob_vsi.txt` contains two sets of d
 
 ```
  phreatic surface level
-  360.004 376.002 320.005 358.001 301.006 299.005 282.003 287.006 289.004 280.003
+  360.004 376.002 320.005 358.002 301.007 299.005 282.003 287.006 289.004 280.003
   277.003 275.007 275.004 277.002 256.006 271.003 272.003 273.002 267.002 247.005
   260.005 254.009 253.005 263.003 252.002 236.006 251.006 247.010 245.006 258.003
 ```
@@ -100,10 +100,9 @@ input_cob_vsi.txt
 ```
  Heads at end of simulation
    133
-   5.798   5.498   5.298   5.098   4.949   4.849   4.749   4.649   4.549   4.449
-   4.349   4.249   4.149   4.049   3.949   3.849   3.749   3.649   3.549   3.450
-   3.350   3.250   3.150   3.050   2.950   2.850   2.750   2.650   2.551   2.451
-   2.351   2.251   2.151   2.051   1.951   1.851   1.752   1.652   1.552   1.452
+   5.498   4.499   3.499   2.900   2.700   2.501   2.301   2.101   1.901   1.702
+   1.502   1.302   1.102   0.953   0.853   0.753   0.653   0.553   0.453   0.354
+   0.254   0.154   0.054
 ```
 
 3. Enter the new file in the rundata file as for option 2.
@@ -138,13 +137,14 @@ Each output time starts with `time=`, and each variable is preceded by its name.
     [`time=`], [current time (hours), next time (hours) and the number of the top cell],
     [`cstore=`], [canopy storage (mm)],
     [`HRF=`], [elevation of the surface water (m)],
-    [`QSA=`, `QOC=`], [overland flow, for each of the 4 faces],
+    [`QSA=`], [surface water flow through each of the 4 faces of the elements, positive into the element (#box[m#super[3]/s])],
+    [`QOC=`], [the same flow, but positive to the east and to the north],
     [`DQ0ST=`, `DQIST=`, `DQIST2=`], [derivatives of the flow],
     [`SD=`], [depth of the snowpack],
     [`TS=`], [temperature of the snow],
-    [`NSMC=`], [counter for the routing of meltwater through the snowpack],
-    [`SMELT=`], [water in the slugs of meltwater],
-    [`TMELT=`], [temperature of the slugs of meltwater],
+    [`NSMC=`], [number of slugs of meltwater that are still moving through the snowpack],
+    [`SMELT=`], [water in each slug of meltwater (mm)],
+    [`TMELT=`], [time at which each slug of meltwater reaches the bottom of the snowpack (hours)],
     [`vspsi=`], [soil water potentials],
   ),
   caption: [Contents of the hotstart file for each output time],

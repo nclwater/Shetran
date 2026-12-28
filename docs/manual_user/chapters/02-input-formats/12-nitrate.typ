@@ -6,6 +6,7 @@
 
 The depth tables in this file can have up to 10 pairs of values for each of up to 9 categories.
 The first depth must be zero and the depths must increase.
+#v(6pt)
 
 #record(":MN01",
   row()[Title for nitrate component],

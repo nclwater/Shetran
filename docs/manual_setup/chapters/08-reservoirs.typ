@@ -81,7 +81,7 @@ At this point the model is not valid and does not run, because there is a river 
 The river network must match the real one. Remove the links within the lakes, and adjust the bed elevations of the remaining links to the new elevations of the grid squares:
 
 - Find all links that must be removed, and note their element numbers.
-- Mark the changes in a copy of the overland/channel file (#line("OC36"), after the title #input-line("OC35")) and in a copy of the frame file (lines #input-line("FR35b") and #input-line("FR35d")).
+- Mark the changes in a copy of the overland/channel file (#line("OC36"), after the title #input-line("OC35"), and #input-line("OC37") for its cross-sections) and in a copy of the frame file (lines #input-line("FR35b") and #input-line("FR35d")).
 - Make the changes in further copies of the two files. In this way they remain traceable.
 
 #figure(image("../figures/reservoir-hollow.png", width: 8.2cm),
@@ -136,7 +136,7 @@ The number of rows is free, but they must cover all water levels that may occur 
 
 Abstraction from a reservoir, and inflow in the case of pumped storage, is defined at a certain location:
 
-- Create a file with the time series of the abstraction, for example `input_cockeratscalehill-500m_abstraction.txt`. After the title, each line contains year, month, day, hour, minute and the abstraction (#box[m#super[3]/s]):
+- Create a file with the time series of the abstraction, in the example \ `input_cockeratscalehill-500m_abstraction.txt`. \ After the title, each line contains year, month, day, hour, minute and the abstraction (#box[m#super[3]/s]):
 
 ```
 Well abstraction for each category (m3/s) constant since the previous breakpoint. ...

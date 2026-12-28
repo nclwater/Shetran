@@ -9,7 +9,7 @@ SHETRAN is written in Fortran. The source code is in the folder `src`, with one 
 #figure(
   table(columns: (3.6cm, 1fr, 5.4cm), align: left,
     table.header([Folder], [Contents], [Main modules]),
-    [`src`], [main program], [`Shetran`],
+    [`src`], [main program], [`Shetran` (program)],
     [`driver`], [control of the simulation, command line, selection of the rundata file], [`run_sim`, `rest`, `getdirqq`],
     [`frame`], [catchment frame, opening and reading of the main files, printed output], [`FRmod`],
     [`core`], [array limits, constants, kinds and shared state], [`sglobal`, `mod_parameters`, `AL_C`, `AL_D`, `AL_G`],
@@ -21,6 +21,7 @@ SHETRAN is written in Fortran. The source code is in the folder `src`, with one 
     [`contaminant`], [contaminant transport], [`CMmod`],
     [`nitrate`], [nitrate component], [`MNmod`],
     [`visualisation`], [visualisation plan and HDF5 output], [`visualisation_*`],
+    [`resource`], [template for the version information of the Windows program], [-],
     [`util`], [reading of input data, error handling, numerical tools], [`mod_load_filedata`, `mod_error`, `utilsmod`],
   ),
   caption: [Folders of the source code],
@@ -31,7 +32,7 @@ SHETRAN is written in Fortran. The source code is in the folder `src`, with one 
 #link("https://github.com/Fortran-FOSS-Programmers/ford")[FORD] (Fortran Documenter) creates web pages from the comments in the source code. These pages are the reference for the modules, routines, arguments and variables of SHETRAN. For each module there is one page with its purpose, its history and notes on known limitations, and links to its routines.
 This manual only gives an overview and names the page to look at.
 
-FORD must be installed first (`pip install ford`). Then create the pages from the root of the repository, on Linux with
+FORD must be installed first (`pip install ford`). The graphs, such as the one that shows which routines call a routine, also need the program Graphviz. Then create the pages from the root of the repository, on Linux with
 
 ```
 ./build.sh --docs-only
@@ -57,7 +58,7 @@ The option `--ford` creates them after a successful build of the program. The pa
     [How is the HDF5 file structured?], [@ch-hdf5],
     [How do I compile SHETRAN?], [`COMPILING.md`],
     [What has changed?], [`CHANGELOG.md`, and the history on the FORD pages],
-    [Which errors are known?], [`BUGS.md`],
+    [Which errors are known?], [the warnings on the FORD pages, and the issues of the repository on GitHub],
   ),
   caption: [Documents for different questions],
 ) <tab-which-document>

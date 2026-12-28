@@ -252,7 +252,7 @@ The *crop coefficient* depends on many factors, especially on the stage of growt
 #cite(<shuttleworth1993>, form: "prose", supplement: [pp. 4.41–4.44]) gives values for a wide variety of agricultural crops at different stages of their growth and in different climates. They typically range from 0.3 at the start of the growing season to 1.2 in mid-season. Grassland changes less over the year, from around 0.9 to 1.05.
 For forest the coefficient is generally around 0.8, less than for grassland, so there is less transpiration. In SHETRAN a higher value is generally used for forests, see @sec-et-library.
 
-Several relationships have been suggested for the *soil water coefficient* @rutter1975cycle @calder1983, although it depends on the plant, the climate and the soil. #cite(<feddes1976>, form: "prose") found that a function that falls linearly as the soil moisture drops from field capacity to wilting point worked well.
+Several relationships have been suggested for the *soil water coefficient* @rutter1975cycle @calder1983, although it depends on the plant, the climate and the soil. #cite(<feddes1976extraction>, form: "prose") found that a function that falls linearly as the soil moisture drops from field capacity to wilting point worked well.
 
 A number of experiments have tried to find the function, e.g. for alfalfa in Arizona, USA @vanbavel1967, a grass-clover crop in Denmark @szeicz1969, saltbush and upland cotton in Australia @palmer1964 and barley in the UK @russell1980. Generally the coefficient was 1 from saturation to about 50 to 80 % of the field capacity and then fell to 0 at wilting point.
 

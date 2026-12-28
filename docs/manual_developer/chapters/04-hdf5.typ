@@ -1,11 +1,11 @@
-#import "../../manual_common/boxes.typ": long-table
+#import "../../manual_common/boxes.typ": code-warning, long-table
 #import "../../manual_common/links.typ": manual-ref
 
 = Structure of the HDF5 Output File <ch-hdf5>
 
-This chapter describes the structure of the file `shegraph.h5` for those who write programs that read it. #manual-ref("user", "ch-results") explains how to view the file, and #manual-ref("user", "sec-output-specification") how to select its contents with the visualisation plan.
+This chapter describes the structure of the HDF5 output file for those who write programs that read it. #manual-ref("user", "ch-results") explains how to view the file, and #manual-ref("user", "sec-output-specification") how to select its contents with the visualisation plan.
 
-The file is written by the modules in `src/visualisation`. The FORD pages for this chapter are those of the modules `visualisation_hdf5`, `visualisation_metadata`, `visualisation_structure` and `visualisation_interface_centre`.
+The name of the file is given under number 50 of the rundata file and usually ends with `_shegraph.h5`. The file is written by the modules in `src/visualisation`. The FORD pages for this chapter are those of the modules `visualisation_hdf5`, `visualisation_metadata`, `visualisation_structure` and `visualisation_interface_centre`.
 
 == Groups
 
@@ -39,11 +39,11 @@ For example, `  8 s_dis 3` is item 8, the sediment discharge of fraction 3.
 Each subgroup contains two datasets:
 
 / `time`: the times, as a one-dimensional array of real numbers that grows during the simulation. The attribute `units` is `hours`.
-/ `value`: the values, as real numbers or integers. The first dimension is the time and grows during the simulation. The others are fixed.
+/ `value`: the values, as real numbers or integers. One dimension is the time, which grows during the simulation. The others are fixed (@sec-hdf5-dimensions).
 
 === `CATCHMENT_MAPS`
 
-The group contains the dataset `SV<version>_elevation`, e.g. `SV4_elevation`, and its colour palette `palette1`. The dataset is an indexed image with the attributes `CLASS` = `IMAGE`, `IMAGE_VERSION` = `1.2` and `IMAGE_SUBCLASS` = `IMAGE_INDEXED`.
+The group contains the dataset `SV<version>_elevation`, e.g. `SV4_elevation`, and its colour palette `palette1`. The dataset is an indexed image with the attributes `CLASS` = `IMAGE`, `IMAGE_VERSION` = `1.2`, `IMAGE_SUBCLASS` = `IMAGE_INDEXED` and `PALETTE`, a reference to `palette1`.
 
 === `CATCHMENT_SPREADSHEETS`
 
@@ -67,26 +67,29 @@ The datasets in `CONSTANTS` and the datasets `value` in `VARIABLES` have the att
     [`time`], [the note `has its own dataset`],
     [`column limits`], [first and last column (2 integers)],
     [`row limits`], [first and last row (2 integers)],
-    [`element nos.`], [table of integers, 2 by the number of elements: index in the list, and element number],
+    [`element nos.`], [table of integers with one row for each element: index in the list, and element number],
     [`element types`], [names of the element types (array of texts)],
     [`extra`], [names of the entries of the extra dimension (array of texts)],
   ),
   caption: [Attributes of the datasets],
 ) <tab-hdf5-attributes>
 
-== Dimensions
+== Dimensions <sec-hdf5-dimensions>
 
 The dimensions have a fixed order. Which of them are present depends on the item (@tab-hdf5-dimensions).
+The table gives the order as it is seen in the file with `h5dump`, HDFView or `h5py` in Python. For example, `theta` in a grid with 29 rows, 20 columns, 10 layers and 53 times has the shape (29, 20, 10, 53). The attribute `names of dimensions` has the same order.
+
+Fortran stores arrays the other way round. A program that uses the Fortran interface of HDF5 therefore sees the dimensions in the opposite order, with the time first, while the attribute remains the same.
 
 #figure(
   table(columns: (1.4cm, 3.8cm, 1fr), align: (center, left, left),
     table.header([Order], [Name], [Present]),
-    [1], [`time`], [for variables, not for constants],
-    [2], [`extra`], [if the item has more than one extra dimension],
-    [3], [`layer`], [if the item varies with the layer],
-    [4], [`el_typ`], [if the item has more than one element type],
-    [5], [`column` or `el-lst`], [column for a grid, index in the list for a list of elements],
-    [6], [`row`], [for a grid],
+    [1], [`row`], [for a grid],
+    [2], [`column` or `el-lst`], [column for a grid, index in the list for a list of elements],
+    [3], [`el_typ`], [if the item has more than one element type],
+    [4], [`layer`], [if the item varies with the layer],
+    [5], [`extra`], [if the extra dimension has more than one entry],
+    [6], [`time`], [for variables, not for constants],
   ),
   caption: [Dimensions of the datasets],
 ) <tab-hdf5-dimensions>
@@ -100,7 +103,8 @@ The shape depends not only on the variable but also on the BASIS in the visualis
 
 == Type codes
 
-The attribute `database type` is one of the codes in @tab-hdf5-types.
+The attribute `database type` is one of the codes in @tab-hdf5-types. The elements in the table are those of items with the basis `grid_as_grid`.
+For lists (`grid_as_list` and `list_as_list`) the code of the variables is always `M`, for example also for the discharge of a list of rivers. The kind of the elements is then given by the attribute `scope`.
 
 #figure(
   table(columns: (1.4cm, 2.2cm, 1fr, 2.8cm), align: (center, left, left, center),
@@ -139,12 +143,16 @@ The names of the element types are
 == Constants and variables
 
 @tab-hdf5-constants and @tab-hdf5-variables list everything that is registered in `visualisation_interface_centre`. All constants are always written. The variables are selected with the visualisation plan.
-Some of the variables are registered but not implemented. If the visualisation plan contains one of these, SHETRAN reports an error.
+Some of the variables are registered but not implemented. If the visualisation plan contains one of these, SHETRAN stops with an error.
+
+The tables show the units in the usual notation. In the file they are plain text, e.g. `deg C`, `m3/s`, `m3/m3`, `kg/m2/s` and `m2`. The titles of the relative concentrations begin with `Rel. conc.` in the file.
+
+#code-warning(source: "visualisation_interface_left.f90, SNOW_DEP")[The depth of the snowpack, `snow_dep`, is written in millimetres of snow. The attribute `units` in the file says `m`, which is wrong.]
 
 #figure(
   table(columns: (1.1cm, 2cm, 1fr, 1.4cm, 1.8cm, 2cm), align: (center, left, left, left, left, left),
     table.header([No.], [Name], [Title], [Unit], [Extra], [Varies with]),
-    [−7], [`spatial1`], [Not used], [-], [-], [-],
+    [−7], [`spatial1`], [Spatial1 (not used)], [-], [-], [-],
     [−6], [`soil_typ`], [Soil type], [-], [-], [layer],
     [−5], [`surf_elv`], [Elevation of surface], [m], [-], [-],
     [−4], [`vert_thk`], [Cell vertical thickness], [m], [-], [layer],
@@ -158,7 +166,7 @@ Some of the variables are registered but not implemented. If the visualisation p
 
 #long-table[
 #figure(
-  table(columns: (1.1cm, 2cm, 1fr, 1.8cm, 2.2cm, 2.3cm, 2.6cm), align: (center, left, left, left, left, left, center),
+  table(columns: (1.1cm, 2cm, 1fr, 2.2cm, 2.1cm, 2.3cm, 2.6cm), align: (center, left, left, left, left, left, center),
     table.header([No.], [Name], [Title], [Unit], [Extra], [Varies with], [Implemented]),
     [1], [`net_rain`], [Net rainfall], [#box[mm/hour]], [-], [-], [yes],
     [2], [`pot_evap`], [Potential Evapotranspiration], [#box[mm/hour]], [-], [-], [yes],
@@ -169,7 +177,7 @@ Some of the variables are registered but not implemented. If the visualisation p
     [7], [`can_stor`], [Canopy storage], [mm], [-], [-], [yes],
     [8], [`infilt`], [Infiltration], [#box[mm/hour]], [-], [-], [no],
     [9], [`v_flow`], [Vertical flows], [m/s], [-], [layer], [yes],
-    [10], [`snow_dep`], [Snow pack depth], [m], [-], [-], [yes],
+    [10], [`snow_dep`], [Snow pack depth], [mm (in the file: m)], [-], [-], [yes],
     [11], [`snow_tmp`], [Temperature of snow pack], [°C], [-], [-], [no],
     [12], [`ph_depth`], [Phreatic depth below surface], [m], [-], [-], [yes],
     [13], [`lat_flow`], [Lateral flows], [m#super[3]/s], [`faces`], [layer], [no],
@@ -190,7 +198,7 @@ Some of the variables are registered but not implemented. If the visualisation p
     [28], [`s_n_di`], [Net sediment discharge rate], [kg/s], [-], [sediment], [no],
     [29], [`s_dena`], [Density of sediments in the active layer], [-], [-], [sediment], [no],
     [30], [`s_conc`], [Concentration of sediment], [mg/l], [`faces`], [sediment], [no],
-    [31], [`s_x_dp`], [Total cross-sectional area of net sediment deposition], [m#super[2]], [-], [-], [no],
+    [31], [`s_x_dp`], [Total cross-sectional area of net sed. deposition], [m#super[2]], [-], [-], [no],
     [32], [`c_c_dr`], [Relative concentration in soil dynamic region], [-], [-], [layer, contaminant], [yes],
     [33], [`c_c_ds`], [Relative concentration in soil dead-space], [-], [-], [layer, contaminant], [yes],
     [34], [`c_c_sw`], [Relative concentration in surface waters], [-], [-], [contaminant], [no],
@@ -212,7 +220,8 @@ Some of the variables are registered but not implemented. If the visualisation p
 == Reading the file
 
 - Do not assume a fixed number of dimensions. Read the attribute `names of dimensions` and the shape of the dataset.
-- In the datasets `value` the time is the first dimension.
+- In the datasets `value` the time is the last dimension, but the first one in the Fortran interface of HDF5.
+- The value −1 stands for missing data: grid squares outside the catchment or outside the mask of the item, and banks or links that do not exist. In some variables, such as `ph_depth`, −1 can also be a real value. The unused constant `spatial1` also contains the largest real number (about 3.4 · 10#super[38]).
 - Use the attributes `basis`, `scope`, the limits, `element nos.`, `element types` and `extra` to reconstruct the geometry.
 - Expect both grids and lists of elements.
 - Expect the number of the sediment fraction or contaminant at the end of the names of some subgroups, and spaces at the start of all of them.

@@ -196,7 +196,7 @@ The sequence of calculations is as follows.
 
 == Potential evaporation and tall vegetation <sec-tall-vegetation>
 
-#source-note(<shetran-data-requirements>, part: "section")[Appendix C of the report. Its equations C1 to C4 are the same as @eq-penman-monteith[Equations], @eq-psychrometric[], @eq-resistance[] and @eq-penman[].]
+#source-note(<shetran-data-requirements>, part: "section")[Appendix C of the report. Its equations C1 to C4 are the same as @eq-penman-monteith[Equations], @eq-psychrometric[], @eq-resistance[] and @eq-penman[], but $E$ is here the potential evapotranspiration of a particular crop.]
 
 === Definitions
 
@@ -210,13 +210,14 @@ There appears to be no standard for the definitions of evaporation, so care must
 Equal care must be taken with the units. In the Penman-Monteith equation (@eq-penman-monteith) they are:
 
 #symbols[
-  / $E$: #unit("kg m^-2 s^-1"), which is equal to mm/s
+  / $E$: potential evapotranspiration of a particular crop, #unit("kg m^-2 s^-1"), which is equal to mm/s
   / $R_n$: #unit("W m^-2")
   / $Delta$, $gamma$: mb/°C
   / $rho$: #unit("kg m^-3")
   / $c_p$: J #unit("kg^-1") °C#super[−1]
   / $delta e$, $p$: mb
   / $r_a$, $r_c$: s/m
+  / $u$ (@eq-resistance): m/s, measured 2 m above the vegetation
   / $lambda$: J/kg
 ]
 

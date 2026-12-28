@@ -3,7 +3,7 @@
 
 #show: manual.with(
   title: "SHETRAN Standard Version",
-  subtitle: "Source Code Guide",
+  subtitle: "Developer Guide",
   summary-title: [About this manual],
   summary: {
     import "summary.typ": summary

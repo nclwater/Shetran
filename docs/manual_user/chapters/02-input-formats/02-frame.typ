@@ -88,7 +88,7 @@
   ))[DTAO, IAOUT, BINFRP, BFRTS1, BFRTS2, BSTORE, PSTART]
 
 #record("FR20", format: "(20A4)")[TITLE]
-#record("FR21", format: "(4F7.0,L7)", notes: [The maximum allowable value for TMAX is 2 hours; larger values are reduced to this. \ With QMAX greater than zero, the simulation stops if the flow in a channel link exceeds QMAX. With zero there is no check. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, to enable the system to cope with imbalances in initial conditions],
+#record("FR21", format: "(4F7.0,L7)", notes: [The maximum allowable value for TMAX is 2 hours; larger values are reduced to this. \ With QMAX greater than zero, the simulation stops if the flow in a channel link exceeds QMAX. With zero there is no check. \ In version 4.4.5 PMAX was fixed at 1.0 and PALFA at 0.15, and the values in the file were ignored. Values in older files now take effect. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, to enable the system to cope with imbalances in initial conditions],
   vars: (
     PMAX: [Maximum rainfall volume (mm) allowed in one timestep (hours).],
     PALFA: [Rate of increase of timestep after reduction. The timestep is increased until the basic timestep TMAX is reached.],

@@ -21,7 +21,7 @@ ASCII data files are also written during or at the end of the simulation.
 - Water table depth at selected elements, if these are given in the file with unit number 52 (@tab-file-units)
 
 The main advantage of HDF5 is that it is an open and widely-used format, so there are dozens of applications which can open HDF5 files and display, edit and plot the data they contain.
-Some of these applications are free to obtain and use, such as the Windows java-based application HDFView (available from http://www.hdfgroup.org/hdf-java-html/hdfview/) and it is assumed that HDFView is being used. *Note that HDFView comes with a built-in electronic manual which describes its full capabilities.*
+Some of these applications are free to obtain and use, such as the Windows java-based application HDFView (available from https://www.hdfgroup.org/download-hdfview/) and it is assumed that HDFView is being used. *Note that HDFView comes with a built-in electronic manual which describes its full capabilities.*
 
 Constants describing the catchment (e.g. ground surface elevation and the SV4 element numbering system) are automatically recorded in the HDF5 file.
 What else is recorded is controlled by a file called _visualisation_plan.txt_ (see @sec-output-specification) which the user must write.
@@ -36,7 +36,7 @@ The frequency of recording can vary through time, following complex patterns spe
 #source-note(<shetran-outputs>, part: "section")[]
 
 There is also a #link("https://youtu.be/rXkQf84l0j0")[video] on the output files.
-The names of all output files are given in the rundata file. SHETRAN-Prepare chooses names that begin with `output_` and the name of the catchment. The example is the River Aire at Kildwick Bridge, for which these files are written:
+Their names are given in the rundata file, except for the log file. SHETRAN-Prepare chooses names that begin with `output_` and the name of the catchment. The example is the model `Aire_at_Kildwick_Bridge-simple`, for which these files are written:
 
 === `output_Aire_at_Kildwick_Bridge_check_vis_plan.txt`
 
@@ -47,22 +47,22 @@ Usually not a very important file. The visualisation plan specifies which data a
 Three columns: the date, the time from the start of the simulation (hours) and the discharge at the outlet (m#super[3]/s), for every timestep:
 
 ```
-01/01/1980_00:03:00    0.05000000    0.00000000
-01/01/1980_00:06:05    0.10150000    0.00000000
-01/01/1980_00:09:16    0.15454500    0.00000000
+Simulated discharge at the outlet at every model timestep.
+Date_yyyy-mm-dd_HH:MM:SS,Time(hours),Outlet_Discharge(m3/s)
+1980-01-01 00:01:52,.03125,0.00000
+1980-01-01 00:03:45,.06250,0.00000
 ```
 
 The standard timestep of SHETRAN is one or two hours. It is reduced at the start of the simulation and in heavy rain, and then gradually returns to the standard value.
 
 === `output_Aire_at_Kildwick_Bridge_discharge_sim_regulartimestep.csv`
 
-The discharge at the outlet (m#super[3]/s) as mean over a specified timestep:
+The same three columns, but the discharge at the outlet (m#super[3]/s) is the mean over a specified timestep. The date and the time are those of the start of this timestep. The title line, which is not shown here, contains its length:
 
 ```
-discharge at the outlet - regular timestep   24.00 hours
-          2.71804842
-          7.28089227
-         14.92373682
+Date_yyyy-mm-dd_HH:MM:SS,Time(hours),Outlet-Discharge
+1980-01-01 00:00:00,.000,0.12418
+1980-01-02 00:00:00,24.000,1.04253
 ```
 
 This timestep should be the same as that of the measured data, so that the two can be compared directly. It is specified at the end of the library file of SHETRAN-Prepare
@@ -78,14 +78,14 @@ and at the end of the frame file (line #line-ref("FR53")):
  24.000
 ```
 
-=== `output_Aire_at_Kildwick_Bridge_log.txt`
+=== `info_Aire_at_Kildwick_Bridge_SHETRAN_log.txt`
 
-A log of the files that are read. It is only useful if something does not work.
+A log of the files that are read. It is only useful if something does not work. The name of this file cannot be chosen.
 
 === `output_Aire_at_Kildwick_Bridge_mass_balance.csv`
 
 A very important file, and the first one to look at after a simulation. For every day it contains the cumulative totals, averaged over the catchment (mm).
-First check whether the totals of precipitation, evapotranspiration and discharge are as expected. For the Aire at Kildwick Bridge the precipitation after one year is 1436 mm, the evapotranspiration 325 + 54 + 136 mm (canopy evaporation, soil evaporation and transpiration) and the discharge 968 mm. These values are approximately correct.
+First check whether the totals of precipitation, evapotranspiration and discharge are as expected. In the example the precipitation after one year is 886 mm, the evapotranspiration 297 + 79 + 161 mm (canopy evaporation, soil evaporation and transpiration) and the discharge 389 mm. The losses are larger than the precipitation, so the water stored in the catchment has fallen by about 40 mm. The stores have their own columns.
 
 === `output_Aire_at_Kildwick_Bridge_pri.txt`
 
@@ -130,7 +130,7 @@ Double-click on _CATCHMENT_MAPS_, right-click on _SV4_elevation_ and select _Ope
   caption: [Map of elevations of the Slapton catchment with the river channels],
 ) <fig-slapton-elevation>
 
-- The map does not show the actual elevations. They are scaled to the range from 0 to 255. For the actual elevations select _CONSTANTS_ and _surf_elev_.
+- The map does not show the actual elevations. They are scaled to the range from 0 to 255. For the actual elevations select _CONSTANTS_ and _surf_elv_.
 - Each grid square takes up 20 HDF5 grid points, so that the channels (4 grid points) and the gaps between the grid squares (2 grid points) are visible.
 
 === Element numbers

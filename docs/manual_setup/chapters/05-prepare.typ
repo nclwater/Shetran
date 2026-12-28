@@ -5,7 +5,7 @@
 = Setup with SHETRAN-Prepare <ch-prepare>
 
 #source-note(<shetran-easy-setup>)[
-  The parts on sediment and snow come from the guide of #cite(<shetran-sediment-snow>, form: "prose"). The table of all tags was made from the comments in the library files of the example models.
+  The parts on sediment and snow come from the guide "SHETRAN Easy Setup: Sediments and Snow" @shetran-sediment-snow. The table of all tags was made from the comments in the library files of the example models.
 ]
 
 SHETRAN-Prepare creates the standard input files of SHETRAN from maps, time series and one file with parameters, the library file. This is called the Easy Setup, and it is the recommended way to start with a new catchment.
@@ -85,7 +85,7 @@ The land cover map contains the number of the vegetation type for each grid squa
 
 === Soils
 
-The soil map contains the number of the soil category for each grid square. A category is a column of one or more soils. Each line of a category contains the number of the category, of the layer (1 is at the top) and of the soil, and the depth of the base of the layer (m).
+The soil map contains the number of the soil category for each grid square. A category is a column of one or more soils. Each line of a category contains the number of the category, of the layer (1 is at the top) and of the soil, and the depth of the base of the layer (m). The example has five categories.
 For example, category 3 has soil 3 down to a depth of 1.2 m, and below it another soil down to 6.2 m:
 
 ```xml
@@ -102,7 +102,7 @@ The properties of each soil are in further lines (@tab-prepare-soils):
 
 #figure(
   table(columns: (1cm, 1fr, 1.9cm, 1.7cm, 2.3cm, 2.1cm, 2.1cm, 1.7cm), align: (center, left, center, center, center, center, center, center),
-    table.header([No.], [Type], [Saturated water content], [Residual water content], [Saturated conductivity (m/day)], [van Genuchten $alpha$ (cm#super[−1])], [van Genuchten $n$], [Specific storage (m#super[−1])]),
+    table.header([No.], [Type], [Saturated water content (porosity)], [Residual water content], [Saturated conductivity (m/day)], [van Genuchten $alpha$ (cm#super[−1])], [van Genuchten $n$], [Specific storage (m#super[−1])]),
     [1], [Coarse (18 % clay and 65 % sand)], [0.403], [0.025], [60.000], [0.0383], [1.3774], [0.0005],
     [2], [Low productivity aquifer through pores], [0.3], [0.2], [0.001], [0.01], [5], [0.0005],
     [3], [Medium fine (35 % clay and 15 % sand)], [0.430], [0.010], [2.272], [0.0083], [1.2539], [0.0005],
@@ -171,11 +171,11 @@ output_Aire_at_Kildwick_Bridge_spr.txt
 / Visualisation plan: contains three additional variables (@tab-prepare-sediment-output).
 
 #figure(
-  table(columns: (3cm, 1fr), align: left,
-    table.header([Variable], [Meaning]),
-    [`s_dis`], [sediment discharge rate (kg/s), for each of the 7 sediment sizes],
-    [`s_v_er`], [rate of ground surface erosion (mm/day)],
-    [`s_t_dp`], [total depth of sediment (mm)],
+  table(columns: (2.2cm, 4.2cm, 1fr), align: left,
+    table.header([Variable], [Elements], [Meaning]),
+    [`s_dis`], [rivers], [sediment discharge rate (kg/s), for each of the 7 sediment sizes],
+    [`s_v_er`], [grid squares], [rate of ground surface erosion (mm/day)],
+    [`s_t_dp`], [grid squares and rivers (two items)], [total depth of sediment (mm)],
   ),
   caption: [Variables for sediment in the visualisation plan],
 ) <tab-prepare-sediment-output>

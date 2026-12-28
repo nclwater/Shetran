@@ -248,10 +248,15 @@ Select rows 5 to 14 in the spreadsheet. Click on the icon for the line plot (#ic
 Open the file `output_gg1_mb.txt` in a text editor or a spreadsheet. The final line is for the end of the simulation (@tab-gui-balance, part 1).
 
 #figure(
-  table(columns: (1.1cm, 1fr, 2.4cm, 2.2cm, 2.2cm, 2.4cm, 2cm, 2.1cm), align: center,
-    table.header([Part], [Time (h)], [Precipitation], [Canopy evaporation], [Soil evaporation], [Transpiration], [Discharge], [Subsurface storage]),
-    [1], [1416.625], [86.700], [21.505], [2.524], [4.786], [58.397], [449.038],
-    [2], [1440.573], [86.700], [16.617], [3.874], [6.538], [63.060], [449.119],
+  table(columns: (5cm, 3cm, 3cm), align: (left, center, center),
+    table.header([], [Part 1], [Part 2]),
+    [Time (hours)], [1416.625], [1440.573],
+    [Precipitation], [86.700], [86.700],
+    [Canopy evaporation], [21.505], [16.617],
+    [Soil evaporation], [2.524], [3.874],
+    [Transpiration], [4.786], [6.538],
+    [Discharge], [58.397], [63.060],
+    [Subsurface storage], [449.038], [449.119],
   ),
   caption: [Totals over the simulation (mm), averaged over the catchment],
 ) <tab-gui-balance>
@@ -285,7 +290,7 @@ The defaults are a silt loam down to 1.0 m, another silt loam down to 2.0 m and 
 
 #shot("soils-2-three-layers", 13cm)[Properties of the three layers] <fig-gui-soils-2-three>
 
-On the page *Results* select a new *Previous Sim Discharge File*, `output_gg2_discharge_sim_hourly.txt`. Run SHETRAN as before.
+On the page *Results* select a new *Previous Sim Discharge File*: \ `output_gg2_discharge_sim_hourly.txt`. \ Run SHETRAN as before.
 
 @fig-gui-graph-soils shows the discharge up to 250 hours. (To see the entire series, right-click on the graph and select *Undo All Zoom/Pan*.)
 The new simulation (red) is much more similar to the measured discharge (green). The Nash-Sutcliffe efficiency is now 0.8860. In particular, the measured and simulated base flows are very close, as a result of the 3 soil layers down to 5 m below ground.
@@ -302,7 +307,7 @@ This part changes the number of river links. On the page *Grid Module* enter the
 
 On the page *Met and other input*, under *Generation of River Links*, change *Grid Squares accumulated before river is produced* from 20 to 5. A river link is then produced where the upstream area is larger than 5 grid squares. This gives many more channels. The main ones are still in the same place, but there are more small ones further up in the catchment.
 
-On the page *Results* select a new *Previous Sim Discharge File*, `output_gg3_discharge_sim_hourly.txt`. Run SHETRAN as before.
+On the page *Results* select a new *Previous Sim Discharge File*: \ `output_gg3_discharge_sim_hourly.txt`. \ Run SHETRAN as before.
 
 @fig-gui-graph-rivers shows a part of the graph, with the previous simulation with fewer channels in blue and the new one with more channels in red. The response is complex. More channels give a higher base flow, but some of the peaks are higher and some lower.
 

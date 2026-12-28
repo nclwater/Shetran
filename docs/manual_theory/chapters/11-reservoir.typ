@@ -52,4 +52,4 @@ There is a single operation per day, so a column stays active for 24 hours.
 == Tests
 
 The module was tested when it was introduced. The tables were read and the columns selected correctly, the simulations were numerically stable, and the water balance was the same as in previous versions.
-In a simulation of Crummock Water with constant rainfall, the water level rose until the outflow was in balance. As expected, the columns changed one after the other (which represents the gradual closing of the gate), and the flow changed when the level passed the sluice, the fish pass and the crest of the weir.
+In a simulation of Crummock Water with constant rainfall, the water level rose until the outflow was in balance. As expected, the active column changed with the level (which represents the gradual closing of the gate), and the flow changed when the level passed the sluice, the fish pass and the crest of the weir.

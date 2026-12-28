@@ -48,12 +48,18 @@
     (52, 40, 0.1, 0.5, [Sandy \ clay]),
     (65, 24, 0.35, -0.3, [Sandy clay loam]),
     (65, 10, 0.1, -0.35, [Sandy loam]),
-    (85, 6, 0.45, 0.22, [Loamy sand]),
+    (85, 6, -2.0, -0.85, [Loamy sand]),
     (92, 5, -0.75, 0.05, [Sand]),
   ) {
     let p = _at(clay, 100 - sand - clay)
     dot(..p, radius: 2.4pt, fill: _red)
     _turned-label(p, dx, dy, 0deg, size: 8pt, align(center, name))
+  }
+
+  // the class of loamy sand is too small for its name
+  {
+    let (x, y) = _at(6, 9)
+    segment((x - 1.35, y - 0.72), (x - 0.08, y - 0.06), stroke: 0.5pt)
   }
 
   // scales

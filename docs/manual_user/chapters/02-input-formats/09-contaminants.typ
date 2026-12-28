@@ -19,7 +19,7 @@
 
 #record(":CM7",
   row()[Default cell number at base of columns],
-  row(format: "I", notes: [If NCED=-1, the default cell number at base of columns is set to cell number at base of modelled region])[NCED],
+  row(format: "I", notes: [If NCED=-1, the default cell number at base of columns is set to cell number at base of modelled region (NLYRBT(IEL,1))])[NCED],
 )
 
 #record(":CM9",

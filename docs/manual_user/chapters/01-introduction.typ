@@ -1,4 +1,5 @@
 #import "../../manual_common/records.typ": line-ref
+#import "../../manual_common/links.typ": manual-ref
 
 = Introduction to Running SHETRAN <ch-introduction>
 
@@ -11,7 +12,7 @@ SHETRAN-prepare.exe and SHETRAN.exe are usually run sequentially using the start
 This is the preferred method of setting up and running a SHETRAN simulation.
 
 The SHETRAN-prepare.exe is not described here.
-There are some missing capabilities using the SHETRAN-prepare.exe, if these are needed the following User Guide is useful.
+There are some missing capabilities using the SHETRAN-prepare.exe (for example most boundary conditions, see #manual-ref("setup", "ch-ways")), if these are needed the following User Guide is useful.
 
 To run SHETRAN do the following:
 
@@ -161,7 +162,7 @@ The order of the files and the file unit number correspond to those in @tab-file
     [11], [VSD], [Variable saturated subsurface data], [input],
     [12], [OCD], [Overland/channel data], [input],
     [13], [ETD], [Evapotranspiration data], [input],
-    [14], [PPD], [\*], [\*],
+    [14], [PPD], [Output data; no longer used], [\*],
     [15], [SMD], [Snowmelt data], [input (optional)],
     [16], [BKD], [Bank element data], [input (optional)],
     [17], [SYD], [Sediment yield data], [input (optional)],
@@ -177,7 +178,7 @@ The order of the files and the file unit number correspond to those in @tab-file
     [27], [RES], [Results of the old output method (BSTORE, line #line-ref("FR13"))], [unformatted output],
     [28], [HOT], [Hotstart file], [ASCII input / output],
     [29], [VSI], [VSS initial conditions], [input initial conditions],
-    [30], [VED], [\*], [\*],
+    [30], [VED], [Vegetation data; no longer used], [\*],
     [31], [WLD], [Well abstraction], [input (optional time-varying)],
     [32], [LFB], [Lateral subsurface flow boundary], [input (optional time-varying)],
     [33], [LHB], [Lateral subsurface head boundary], [input (optional time-varying)],
@@ -262,7 +263,7 @@ The elevation of the impermeable bed at each bank element must be at least 0.5 m
 === Output <sec-output>
 
 The standard method of obtaining results from SHETRAN is via HDF files, with the type of output specified in the visualisation\_plan.txt file.
-When SV4 is run, an echo file is written automatically in the catchment's #emph[output] sub-directory as a file named check\_visualisation\_plan.txt.
+When SV4 is run, its content is echoed to the file with unit number 49 (@tab-file-units).
 ASCII print output is held in a separate file for flow (PRI), sediment (SPR), contaminants (CPR) and nitrate (MNPR).
 These contain initialisation phase information, diagnostic warning and error messages, some further data output and summary statistics.
 During normal simulations these need not be used for data output.

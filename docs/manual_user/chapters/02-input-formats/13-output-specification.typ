@@ -111,11 +111,11 @@ A mask is a logical array which covers a rectangular region of the catchment's S
 It shows which gridsquares in the region are to be switched on for data recording.
 The rectangular region for a mask is specified by its lowest and highest row and column numbers.
 All characters except '=' and '.' represent on.
-For example, in @fig-plan-example, row 17 of mask 8 is `==11p...111111===`, so for this row of the catchment's grid, data will be recorded only for the 9 gridsquares marked with the characters '1' or 'p'.
+For example, in @fig-plan-example, row 13 of mask 8 is `==11p...111111===`, so for this row of the catchment's grid, data will be recorded only for the 9 gridsquares marked with the characters '1' or 'p'.
 
 A list is simply a list of SHETRAN element numbers.
 
-Full sets of lists and masks, including lists generated from masks for use when the basis is grid_as_list, is given in the catchment's _output_ sub-directory in the echo file, _check_visualisation_plan.txt_.
+Full sets of lists and masks, including lists generated from masks for use when the basis is grid_as_list, is given in the echo file (unit 49, @tab-file-units).
 
 Time sets comprise any number of pairs of timesteps and end times.
 To give an example, the pairs 1 12 and 2 24 specify that data should be recorded every hour for 12 hours and then every second hour for the rest of the first day.

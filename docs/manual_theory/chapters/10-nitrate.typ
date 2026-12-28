@@ -201,7 +201,7 @@ The total is $xi_"i" = xi_"ia" + xi_"in"$. If it is smaller than $xi_"i"^*$, lit
 
 === Denitrification <sec-mn-denitrification>
 
-Without oxygen, microbes convert nitrate to gases. Models of the root zone usually assume that there is always enough organic matter for this. Below the root zone this is often not true @korom1992. NITS therefore follows DAISY @hansen1990 and takes the smaller of two limits, one set by organic matter that can be decomposed and one by nitrate:
+Without oxygen, microbes convert nitrate to gases. Models of the root zone usually assume that there is always enough organic matter for this. In saturated ground the organic matter may be the limit @korom1992. NITS therefore follows DAISY @hansen1990 and takes the smaller of two limits, one set by organic matter that can be decomposed and one by nitrate:
 
 $ xi_"d" = min(alpha e_"d"^T e_"d"^theta xi_CO2, beta n_NO3) $ <eq-mn-denitrification>
 
@@ -290,7 +290,7 @@ The increase in mass from the time $t - 1$ to $t$ gives the potential uptake fro
 $ P^* = ((M^t - M^(t-1)) N F_"r") / (Delta t thin D_"l") $ <eq-mn-plant-uptake>
 
 #symbols[
-  / $N$: fraction of nitrogen in new plant material (@tab-mn-plant-nitrogen)
+  / $N$: fraction of nitrogen in new plant material (@tab-mn-plant-nitrogen); the values are fixed in the program
   / $F_"r"$: fraction of the roots that are in this layer
   / $Delta t$: length of the time step (s)
   / $D_"l"$: thickness of the layer (m)
@@ -323,9 +323,9 @@ The error in the mass balance always stayed below 0.01 % of the nitrogen added.
 
 *Validation.* The model was compared with measurements from a plot of fertilised barley (0.54 ha) at Kjettslinge in Sweden for the years 1981 to 1983 @johnsson1987. The plot received #unit("120 kg ha^-1") of nitrogen each year. A single cell, 1 m thick, represented the soil. The rates for humus, litter and nitrification and the adsorption of ammonium had been calibrated for a neighbouring plot without fertiliser.
 The model reproduced the differences between the years, such as the fall of nitrate in a wet autumn and its rise in dry ones. The calculated leaching was #unit("14.8 kg ha^-1") of nitrogen per year, against #unit("13.7 kg ha^-1") measured.
-Differences in spring 1981 come from the single cell and the simple equation for leaching (@eq-mn-leaching).
+The differences in spring 1981 probably come from the single cell and the simple equation for leaching (@eq-mn-leaching): the plot had been fallow in 1980, so the deeper soil contained much nitrate at the start.
 
-*Sensitivity.* The concentration of nitrate at the end of the simulation depended most on the decomposition rate of humus ($k_"h"$) and on the limit for the uptake of nitrate by plants ($k_(p,NO3)$).
+*Sensitivity.* Two parameters had a strong effect on the final nitrate concentration: the decomposition rate of humus ($k_"h"$) and the limit for the uptake of nitrate by plants ($k_(p,NO3)$).
 
 == Parameters <sec-mn-parameters>
 
@@ -360,7 +360,7 @@ Differences in spring 1981 come from the single cell and the simple equation for
 ) <tab-mn-parameters>
 ]
 
-At Kjettslinge the need of the plants, added up from 3 June, was taken as $20 \/ (1 + 19 e^(-0.12 t))$ #unit("g m^-3") of nitrogen, with $t$ in days. The daily uptake then grows from 0.11 to its maximum of #unit("0.6 g m^-3 day^-1") on 28 June and ends with the harvest on 25 August.
+At Kjettslinge the need of the plants, added up from 3 June, was taken as $20 \/ (1 + 19 e^(-0.12 t))$ #unit("g m^-3") of nitrogen, with $t$ in days. (The paper calls this expression a daily rate, but it only fits the values given there as a sum.) The daily uptake then grows from 0.11 to its maximum of #unit("0.6 g m^-3 day^-1") on 28 June and ends with the harvest on 25 August.
 
 == Symbols <sec-mn-symbols>
 

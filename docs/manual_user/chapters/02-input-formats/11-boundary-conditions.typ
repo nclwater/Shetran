@@ -13,7 +13,7 @@ The eight types of boundary data files are given in @tab-boundary-files.
 #figure(
   caption: [Time-varying boundary data files],
   table(
-    columns: (auto, auto, 1fr, auto),
+    columns: (4.6cm, 3.6cm, 1fr, 3.2cm),
     align: (left + horizon, center + horizon, center + horizon, center + horizon),
     table.header[Description][Units][Number of Categories][File Only Read If],
     [Pumping well], [m#super[3]/s], [NVSWL (#line-ref("VS11"))], [NVSWL \>0],
@@ -23,7 +23,7 @@ The eight types of boundary data files are given in @tab-boundary-files.
     [Bottom flow boundary], [m/s], [NVSBF (#line-ref("VS11"))], [NVSBF \>0],
     [Bottom head boundary], [metres above datum], [NVSBH (#line-ref("VS11"))], [NVSBH \>0],
     [Overland/channel flow boundary], [m#super[3]/s], [NOCFB (#line-ref("OC21")) plus the number of channel links of type 10(F)], [NOCFB\>0 or such links],
-    [Overland/channel head boundary], [metres above datum], [NOCHB (#line-ref("OC21")) plus the number of channel links of type 9(H)], [NOCHB\>0 or such links],
+    [Overland/channel head boundary], [metres of water depth above the ground or the channel bed], [NOCHB (#line-ref("OC21")) plus the number of channel links of type 9(H)], [NOCHB\>0 or such links],
   ),
 ) <tab-boundary-files>
 

@@ -59,7 +59,7 @@ In soil and rock, water moves faster in the middle of a pore than at its wall, a
 In surface water, mixing is due to turbulence and to differences of velocity over the cross-section.
 As the two processes can rarely be told apart, they are treated together as dispersion.
 
-#cite(<taylor1953>, form: "prose") showed that a diffusion equation describes the dispersion in a tube well. Strictly, dispersion is something else, and the equation holds only after some distance, when most molecules have experienced all velocities that occur in the flow.
+#cite(<taylor1953>, form: "prose") showed that a diffusion equation describes well the dispersion in a tube. Strictly, dispersion is something else, and the equation holds only after some distance, when most molecules have experienced all velocities that occur in the flow.
 With such a term the convection-dispersion equation is
 
 $ (partial c) / (partial t) = partial / (partial x) (D (partial c) / (partial x)) - (partial (u c)) / (partial x) $ <eq-cm-dispersion>

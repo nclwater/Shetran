@@ -549,7 +549,7 @@ $ "FBETA"_f < "FBICRIT" $ <eq-sed-clogging>
 
 with $"FBETA"_f$ the fraction of fine sediment in the bed (both layers) and FBICRIT a limit set by the user (FBIC in line #input-line("SY12") of the #emph[User Guide]).
 
-The infiltration cannot exceed the rate at which fine sediment settles (@eq-sed-settling), and this in turn is limited by the fine sediment available from inflow and erosion.
+Two limits apply: no more can infiltrate than settles (@eq-sed-settling), and no more can settle than inflow and erosion supply.
 
 === Mobilisation of bed sediment
 
