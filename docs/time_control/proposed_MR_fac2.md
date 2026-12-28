@@ -156,6 +156,7 @@ costs at most 3 % (`Slapton`, `Aire_at_Kildwick_Bridge-simple`, with 2 and 3 % m
 | Each step undone once, all 62 examples | 59 identical. The other three stop by design, already in the undone step; one line of the message differs |
 | `check_hotstart.py`, gfortran and ifx | 24 of 24 exact with both. Also `foston100m` (40 repeats), restarts at 240 h and 960 h |
 | ifx, all 62 examples | Exit codes as with gfortran. Steps, discharge and balance too, except `reservoir-ZQmodule-example`, see below |
+| ifx 2026.1 on Windows: clean build, unit tests, `check_hotstart.py`, all 62 examples | 49 of 49; 24 of 24 exact. Exit codes as expected. Steps, repeats, balance residual and slugs as in the table above, except `reservoir-ZQmodule-example` (172874 + 1550 steps, as ifx on Linux) |
 | Debug build with bounds checks, 60 examples | No errors, results as in Release |
 | Address and undefined-behaviour sanitizer, 59 examples | No errors, results as in Release |
 
@@ -175,6 +176,5 @@ costs at most 3 % (`Slapton`, `Aire_at_Kildwick_Bridge-simple`, with 2 and 3 % m
 
 ## Open checks
 
-* Windows build.
 * No example has flow above `QMAX`. This was tested on copies of `Cobres` (record 5.5).
 * `docs/user_manual`: the changes are collected in [`user_manual_corrections.md`](implementation_record/user_manual_corrections.md).
