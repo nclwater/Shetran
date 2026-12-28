@@ -84,6 +84,7 @@ SHETRAN consists of 10 main modules
 
 #table(
   columns: (auto, auto),
+  table.header[Code][Module],
   [FR], [Frame module],
   [ET], [Evapotranspiration module],
   [OC], [Overland/channel module],

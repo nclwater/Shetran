@@ -64,7 +64,7 @@ The following are rules for writing items:
   caption: [Properties for items in _visualisation_plan.txt_],
   table(
     columns: (auto, 1.7cm, 1fr, 2.7cm),
-    align: left + horizon,
+    align: (left + horizon, center + horizon, left + horizon, center + horizon),
     table.header[Property][Format][Comments and _Allowable Values (in bold italics)_][Default Value],
     [BASIS], [word], [*_grid_as_grid_* - a grid has been entered and should be used \
       *_grid_as_list_* - a grid has been entered and should be used to create a list that holds all the elements in the grid \

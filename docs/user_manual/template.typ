@@ -14,7 +14,8 @@
     fill: (_, y) => if y == 0 { luma(215) } else if calc.even(y) { band },
   )
   set table.cell(align: horizon, breakable: false)
-  show table.cell.where(y: 0): strong
+  // The title row is bold and centred, whatever the alignment of its columns.
+  show table.cell.where(y: 0): it => align(center + horizon, block(inset: it.inset, strong(it.body)))
   show table: set par(justify: false)
   show link: set text(fill: rgb("#1a4f8a"))
   show ref: set text(fill: rgb("#1a4f8a"))

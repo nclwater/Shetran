@@ -66,3 +66,5 @@ Tick an item when it is corrected in the Typst source.
 - [ ] 3.1: links to HDFView differ between 1.1 and 3.1, and the second may be out of date.
 - [ ] 2.3, ET18: refers to `DDZ(I,L)` in "the UZ data file (line UZ21)", which no longer exists. VS08a?
 - [ ] 2.9, CM51: the symbol `kd#1` looks like a lost special character.
+- [ ] Two texts are red in the Word file, now black: `BMETDATES` with its description (2.3, ET2) and the unit
+      "m/s" of the bottom flow boundary (Table 2.2). Marks for something unfinished, or just recent changes?

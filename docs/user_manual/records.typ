@@ -50,7 +50,8 @@
 #let _description(r, columns) = {
   // vars is a dictionary, or an array of (name, description) if a name needs markup.
   let vars = if type(r.vars) == dictionary { r.vars.pairs() } else { r.vars }
-  grid(columns: columns, column-gutter: _gutter, row-gutter: 7pt, align: horizon,
+  grid(columns: columns, column-gutter: _gutter, row-gutter: 7pt,
+    align: (center + horizon, horizon),  // the format column is centred
     if r.format != none { _format(r.format) },
     { show ",": it => it + sym.zws; r.items },  // lists without spaces may wrap, too
     ..for (name, description) in vars {
@@ -136,6 +137,6 @@
   if found.len() > 0 {
     let layout = _layouts.at(found.first().value)
     set text(size: 9pt, weight: "bold")
-    pad(x: 4pt, grid(columns: layout.columns, column-gutter: _gutter, ..layout.titles))
+    pad(x: 4pt, grid(columns: layout.columns, column-gutter: _gutter, align: center + horizon, ..layout.titles))
   }
 }, doc)
