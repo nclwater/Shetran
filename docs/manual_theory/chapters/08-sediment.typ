@@ -392,7 +392,7 @@ $tau_"bc"$ is calculated like the critical shear stress for overland flow (@sec-
 @eq-sed-bank describes erosion by shear stress only. If banks also collapse, this has to be covered by the value of $k_b$.
 The detached material at first has the size distribution of the bank material.
 
-As on the hillslopes, the erosion in a channel link is calculated for one face only, the one with the largest outflow. Flow through other faces adds nothing.
+As on the hillslopes, the erosion in a channel link is calculated for one face only, the one with the largest flow into or out of the link. Flow through other faces adds nothing.
 The eroded sediment leaves through all faces with outflow in proportion to the discharge.
 
 === Transport capacity of channel flow <sec-sediment-channel-capacity>
@@ -487,6 +487,8 @@ The modification by #cite(<day1980>, form: "prose") allows for the effect of thi
     0.17 & "otherwise",
   ) $ <eq-sed-critical-motion>
 
+  The program limits $D_"gra"$ to at least 1, so that $A' = 0.37$ for smaller values.
+
 The following is repeated for every size group:
 
 #[
@@ -515,7 +517,7 @@ $ f_i = max[0.05, med "FDEL"_i / (sum "FDEL"_i), med d_(c,i) / d_c] $ <eq-sed-sh
 #symbols[
   / $"FDEL"_i$: concentration by volume of the moving sediment of non-fine group $i$; the sum is over all non-fine groups (-)
   / $d_(c,i)$: notional depth of group $i$ in the active layer (m)
-  / $d_c$: notional depth of all non-fine sediment in the active layer (m)
+  / $d_c$: thickness of the active layer, all size groups (m)
 ]
 
 (It simplifies the calculation to assign a notional depth to each group. The depths of all groups add up to that of the bed sediment.)

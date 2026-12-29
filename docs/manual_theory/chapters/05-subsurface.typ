@@ -1,4 +1,5 @@
 #import "../../manual_common/boxes.typ": code-warning, source-note, symbols, unnumbered
+#import "../../manual_common/links.typ": manual-ref
 #import "../figures/subsurface.typ": soil-characteristics, subsurface-processes
 
 // vector x and tensor K, underlined in the report
@@ -128,6 +129,7 @@ where $q_w$ accounts for well abstraction (@sec-wells), $q_(s p)$ accounts for s
 The relationship between $theta$ and $psi$ is usually termed the water retention curve or the soil moisture characteristic (an example is given in @fig-soil-characteristics).
 SHETRAN allows for any shape of a single-valued retention curve, and does not take hysteresis into account.
 A table of $theta$ and $psi$ values is required and intermediate values are then calculated, using a cubic spline method, and tabulated.
+Instead of a table, the curve can also be given by the van Genuchten parameters or by an exponential function (#manual-ref("user", "sec-subsurface")).
 
 #figure(soil-characteristics,
   caption: [Example of soil characteristics for variably saturated subsurface module],
@@ -215,6 +217,10 @@ where $psi_c$ is the pressure potential at the aquifer cell from which discharge
 
 The published report has no equation at this place.
 @eq-spring is what the program does (`VSmod.f90`, subroutine VSSPR), divided by the volume of the cell to give a specific discharge as in @eq-sinks.
+
+#code-warning(source: "VSmod.f90, VSSIM (QVSSPR)")[
+  The water of a spring does not reach a stream channel or any other element. It is taken out of the cell and is then *lost from the simulated catchment*, also if a target element is given.
+]
 
 === Bottom boundary conditions <sec-bottom-boundary>
 

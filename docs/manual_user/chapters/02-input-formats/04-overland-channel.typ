@@ -37,8 +37,8 @@ The formats below show the usual layout.
     CDRS: [Default value of overland flow roughness parameter. \
       \> 0 The value of CDRS will be used in all grids. \
       \= 0 The roughness parameters will be defined by STRX and STRY, see below (#line-ref("OC14")-#line-ref("OC19")).],
-    TDC: [Time (hours) for start of print control output (for KONT\>1).],
-    TFC: [Time (hours) for termination of print control output (for KONT\>1).],
+    TDC: [Time (hours) for start of print control output. Read in but has no effect in the current version.],
+    TFC: [Time (hours) for termination of print control output. Read in but has no effect in the current version.],
     DET: [Homogeneous detention storage parameter (metres) applied all over the grid (not currently used).],
   ))[SMIN, CDRS, TDC, TFC, DET]
 
@@ -56,7 +56,7 @@ The formats below show the usual layout.
 
 #record("OC7", format: "(10G7.0)", repeat: [NY],
   vars: (
-    HRF: [Initial depth of overland water (m) at all elements in model line NY.],
+    HRF: [Initial depth of overland water (m) at all elements in model line IY.],
   ))[(HRF(J,IY), J=1, NX)]
 
 #record("OC14", format: "(20A4)", only-if: [CDRS=0 (#line-ref("OC3a"))])[TITLE]

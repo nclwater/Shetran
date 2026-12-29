@@ -120,7 +120,7 @@ Enter the file in the rundata file:
 input_output_dunsop_hot.txt
 ```
 
-Switch on the writing in the frame file (#line("FR26")):
+Switch on the writing in the frame file (#line("FR27"), after the title FR26):
 
 ```
 :FR26 - HOTSTART PARAMETERS

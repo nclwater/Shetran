@@ -203,6 +203,7 @@ Then, via @eq-snowpack-balance
 $ macron(T)^(t+1) = macron(T)^t + (Delta t) / (cp(i) macron(rho)_s Z^t) "HFT" $ <eq-snowpack-temperature>
 
 where $Z^t$ = depth of the pack at time $t$.
+The program has two limits for this: a pack of up to 100~mm that loses heat takes the temperature of the air, and no pack becomes colder than −50~°C.
 
 If this calculation produces a value of $macron(T)^(t+1)$ which is less than 0~°C, the assumption that MH = 0 is correct.
 There is no snowmelt and the hypothesis that the heat flux contributes only to a temperature change is also correct.
@@ -237,7 +238,7 @@ This is added directly to the snowpack.
 If the air temperature is above 0~°C, precipitation is in the form of rain and is added directly to the meltwater in the snowpack, i.e. it does not affect snowpack depth.
 All rainfall reaching the snowpack is net rainfall after interception in the canopy (unless the canopy is buried by the snowpack).
 
-The snowpack thickness can increase only as a result of snowfall and can decrease only as a result of melting or sublimation.
+The snowpack thickness can increase only as a result of snowfall and can decrease only as a result of melting or sublimation. (In the energy budget method condensation on a pack below 0~°C also increases it.)
 No allowance is made for settling of the snow or effects due to ageing.
 
 == Numerical algorithms

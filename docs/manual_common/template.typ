@@ -7,11 +7,12 @@
 #let _in-chapter(pattern) = n => numbering(pattern, counter(heading).get().first(), n)
 
 // Commit and date are passed in by cmake/BuildUserManual.cmake; they are absent in editor previews.
+//   short-name:    name used by the other manuals, if it is not part of the subtitle
 //   authors:       names on the title page; if a person is known: ("A. Name", "SHETRAN Team")
 //   summary-title: heading of the text before the contents
 //   equations:     number the block equations
 //   bibliography:  list the cited works of references.bib at the end
-#let manual(title: "", subtitle: "", authors: ("SHETRAN Team",), summary: none, summary-title: [Executive Summary],
+#let manual(title: "", subtitle: "", short-name: none, authors: ("SHETRAN Team",), summary: none, summary-title: [Executive Summary],
     equations: false, bibliography: false, doc) = {
   let commit = sys.inputs.at("commit", default: none)
   let date = sys.inputs.at("date", default: none)
@@ -48,6 +49,7 @@
     text(26pt, strong(title))
     v(0.6cm)
     text(17pt, subtitle)
+    if short-name != none { v(0.1cm); text(13pt, [(#short-name)]) }
     v(1.6cm)
     text(14pt, authors.join(", ", last: " and "))
     v(0.6cm)

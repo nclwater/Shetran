@@ -87,3 +87,27 @@ corrected as well:
 | Setup | Table 7.1: QOC is positive to the east and north (`OCmod.f90:2375-2378`), only QSA into the element. The name "Loamy sand" is now outside the triangle. |
 | Theory | Chapter 10: "in saturated ground"; the sentence on sensitivity was too close to the paper. Unit of u with its equation. |
 | Developer | The examples name the nitrate files, but do not contain the output; meaning of −1 in the HDF5 file. |
+
+## Review of the finished manuals (step 7, `review_final.md`)
+
+34 findings, 9 of them errors. Each was looked up in the source code or in the manual before it was corrected.
+
+| Finding | Answer |
+|:--|:--|
+| F1 to F9 (errors) | all confirmed and corrected |
+| F10 | corrected in the box of theory 7; short notes in theory 1 and 3 |
+| F11 | added to the box and to the list of possible code errors, marked as not tested by a run |
+| F12 | sentence below equation 10.26 and in table 10.2 |
+| F13, F14, F16 | corrected |
+| F15 | sign of equation 10.12 corrected; named in the source box, as is the missing θ of 10.30 |
+| F17, F18 | "Read in but has no effect in the current version" |
+| F19 to F24, F26, F29 | corrected |
+| F25 | text says that the report gives no unit and that it is probably inches |
+| F27 | **open**: "2\*DBI" in line CM17 probably means 2\*DBS; question for the user |
+| F28 | remark in the text before the figure |
+| F30 | both sentences deleted |
+| F31 | short names on the title pages of the setup and theory manuals |
+| F32, F34 | space after the note; lists of up to 10 symbols stay on one page; "(Equation 3.4)" moved |
+| F33 | places corrected in `code_check.md` |
+| Second look: S1 to S8 | confirmed in the source code and corrected; S1 (water from springs is lost) with warning boxes in theory 5.4.7 and setup 4.3.2. S8 and S9 are in the list of possible code errors, S9 as uncertain |
+| Weir coefficients in setup 4.2 (6, 10 and 50) | same values in the report (5.3); kept, unusual jump mentioned to the user |

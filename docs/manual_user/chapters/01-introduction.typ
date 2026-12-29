@@ -112,7 +112,7 @@ These are now set to be very large and the main issue will be long run times rat
     columns: (auto, 1fr, auto),
     align: (center, left, center),
     table.header[Parameter][Meaning][Dimension],
-    [NXEE], [Number of basic grid elements in the x direction], [1000],
+    [NXEE], [Number of basic grid elements in the x direction (at most 500 because of the format of #line-ref("FR35"))], [1000],
     [NYEE], [Number of basic grid elements in the y direction], [1000],
     [NELEE], [Number of elements], [250000],
     [NLFEE], [Number of channel links], [20000],
@@ -322,5 +322,3 @@ Three types of message are written, of increasing severity:
 / ERRORS: error messages may be written due to inconsistencies in input data sets, or where unphysical values have occurred during a simulation, but where the situation is recoverable;
 / FATAL ERRORS: a fatal error is written if the simulation terminates prematurely, as a result of either errors in input data sets, or non-recoverable unphysical situations during the simulation.
 
-A complete listing and summary of all errors may be found in a subdirectory ‘helpmessages’ within the main #emph[program] directory.
-Note: this needs updating

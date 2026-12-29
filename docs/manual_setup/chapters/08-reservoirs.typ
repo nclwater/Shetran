@@ -127,8 +127,9 @@ The number of tables appears only once, at the start of the file. All other line
 
 The header of the table contains `Z` and at least one `ZQ` column. Each column is named after the lowest water level at which it is valid. For example, `ZQ>95.00` holds the discharges for when the water level of the reservoir is higher than 95 m above Ordnance Datum.
 Each day at the operation hour the column for the current water level is activated. For the following 24 hours the discharge is looked up in this column for the current water level.
+The hour of operation H is counted differently from what one would expect, as the column changes 24 − H hours after the start of each day of the simulation; see the box in #manual-ref("user", "sec-zq-file").
 
-The number of rows is free, but they must cover all water levels that may occur in the simulation. The interval should be small enough to avoid large steps in the discharge. An interval of 0.001 m has given good results.
+The number of rows is free, but they must cover all water levels that may occur in the simulation: above the last row the discharge is set to −999 m#super[3]/s. The interval should be small enough to avoid large steps in the discharge. An interval of 0.001 m has given good results.
 
 *Example.* #example("reservoir-ZQmodule-example") contains three tables: for the dynamic weir at Crummock and for the lake outlets of Buttermere and Loweswater.
 

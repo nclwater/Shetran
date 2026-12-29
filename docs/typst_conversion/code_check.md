@@ -13,7 +13,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | Item | Result | Evidence |
 |:--|:--|:--|
 | Order of the modules | agrees | `run_sim.f90:264-404`: ET (with SM), VSS, OC, SY, CM |
-| Length of the timestep | agrees | `rest.f90:1079-1388` (PMAX, PALFA). Not in the text: small steps at the start (5 % of the largest, growing by 3 %), at most 0.5 h with melting snow, a tenth or a hundredth after convergence errors |
+| Length of the timestep | agrees | `rest.f90:1079-1388` (PMAX, PALFA). Added to the text: small steps at the start (5 % of the largest, growing by 3 %), at most 0.5 h with melting snow, a tenth or a hundredth after convergence errors |
 
 ### Chapter 3, Evapotranspiration
 
@@ -23,7 +23,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 3.2 psychrometric constant | not calculated | fixed values in `ETmod.f90`: γ = 0.659, λ = 2465000, ρ = 1.2, c_p = 1003 |
 | 3.3 definition of the resistance | definition | used through 3.4 |
 | 3.4 aerodynamic resistance | agrees | `FRmod.f90:5234` (RTOP = ln²/κ²), divided by the wind speed in `ETmod.f90`; 1e10 without wind |
-| 3.5 Penman-Monteith | **differs**, box | `ETmod.f90:571-575, 611-612` equation agrees; AE = PE for ψ ≥ 0 |
+| 3.5 Penman-Monteith | **differs**, box | `ETmod.f90:571-575, 611-612` equation agrees; AE = PE for ψ ≥ 0 in MODE 1 and 3, last canopy resistance of the table in MODE 2 (584-585) |
 | Soil evaporation | **differs**, box | `ETmod.f90:651`: `ESOIL = 0.5D0*AE*(1.0D0 - CPLAI)` |
 | Transpiration | **differs**, box | `ETmod.f90:637`: only without surface water |
 | 3.6 Rutter | agrees | `ETmod.f90:465-530`, integrated exactly over the timestep; drainage only for C > S |
@@ -52,6 +52,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 5.3 storage coefficient | agrees | `VSmod.f90:4769, 4816, 4844` (VSSOIL) |
 | Relative conductivity | **differs**, box | `VSmod.f90:4891-4895`: ((θ − θ_r)/(θ_s − θ_r))² for every soil; the derivative dk_r/dψ is not calculated again |
 | 5.4 sinks | agrees | VSCOLM: wells, springs, transpiration |
+| Water from springs | **differs**, box | `VSmod.f90:3870, 4528`: NVSSPT and QVSSPR are only written to the result and restart files (`FRmod.f90:3258, 3573`); for wells the water is added (`run_sim.f90:289`, `ETmod.f90:825`) |
 | 5.5 initial head | agrees | `VSmod.f90:2396` (VSIN) |
 | 5.6 head at the channel side | **differs**, box | `VSmod.f90:4115`: `DH = CZS - CZ - CPSI` for all cells above the bed |
 | 5.7 flow through the channel side | agrees | `VSmod.f90:4115-4134` (VSSAI) |
@@ -74,7 +75,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 6.5 convection | agrees | `SMmod.f90:370` |
 | 6.6 sublimation | agrees | `SMmod.f90:384-396` |
 | 6.7 heat of phase change | agrees, sign explained in the text | `SMmod.f90:399`, subtracted in 402 |
-| 6.8 total heat flux | agrees | `SMmod.f90:402`; a limit applies to packs of up to 100 mm (406-408) |
+| 6.8 total heat flux | agrees | `SMmod.f90:402`; packs of up to 100 mm that lose heat take the air temperature (406-408), said in the text |
 | 6.9 transfer, neutral | **differs**, box | `SMmod.f90:357`: thickness of the pack not subtracted; κ = 0.4 (corrected in the text, report 0.41) |
 | 6.10, 6.11 stable, unstable | agrees | `SMmod.f90:363-367` |
 | 6.12 Richardson number | **differs**, box | `SMmod.f90:320, 360`: EFFDEP = 0 |
@@ -86,8 +87,8 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 
 | Item | Result | Evidence |
 |:--|:--|:--|
-| Extraction of channel water by plants, Q_E | **differs**, box | `ETmod.f90:703` (ETCHK2): RDL must be 0 |
-| Infiltration into a dry bed, Q_I | **differs**, box | `VSmod.f90:5075` (VSUPPR), not in the ET module |
+| Extraction of channel water by plants, Q_E | **differs**, box | RDL is read (`FRmod.f90:5058-5069`) but not used; ETCHK2 (`ETmod.f90:691`) is never called |
+| Infiltration into a dry bed, Q_I | **differs**, box | `VSmod.f90:5075` (VSUPPR), not in the ET module; evaporation limited to the water present, `run_sim.f90:286-287` |
 | Other flows | agrees | `VSmod.f90:4261` (VSSIM) |
 
 ### Chapter 8, Sediment
@@ -110,10 +111,10 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 8.22–8.25 bank erosion | agrees | `SYmod.f90:745-758` (SYBKER) |
 | 8.26 Engelund-Hansen, channel | agrees | `SYmod.f90:1607` (SYENGH) |
 | 8.27–8.36 Ackers-White and Day | agrees | `SYmod.f90:407-493` (SYACKW); D_gr limited to 1 … 61.05 |
-| 8.37, 8.38 share, deposition | agrees | `SYmod.f90:990-1014` (SYCLTR); the layer depth includes fine sediment |
+| 8.37, 8.38 share, deposition | agrees | `SYmod.f90:999-1009` (SYCLTR), `2796-2798`; the layer depth includes fine sediment, corrected in the text |
 | 8.39–8.41 settling, infiltration | agrees | `SYmod.f90:2781-2799` (SYFINE) |
-| 8.42, 8.43 clogging, held sediment | agrees | `SYmod.f90:2805-2808` |
-| 8.44 routing in channels | agrees | `SYmod.f90:3188-3190` (SYLINK) |
+| 8.42, 8.43 clogging, held sediment | agrees | `SYmod.f90:2805-2809, 3188-3190` |
+| 8.44 routing in channels | agrees | `SYmod.f90:3150-3223` (SYLINK) |
 | 8.45–8.49 rate and speed of particles | agrees | `SYmod.f90:962-969` |
 | Boundary conditions | no effect; said in the user manual (SY62–64) | `SYmod.f90:528` (SYBC) is empty |
 
@@ -124,7 +125,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 9.1–9.14 derivation | definition | used in the form of 9.15 to 9.30; decay 9.12 in the coefficients of COLM and LINK |
 | 9.15, 9.16 column, both regions | agrees | `CMmod.f90:816-1031` (COLM); horizontal dispersion left out, as the text says |
 | 9.17–9.20 retardation | agrees | `CMmod.f90:2924` (RET) |
-| 9.21 exchange with moving water | agrees, ζ see below | `CMmod.f90:1080` (COLMSM) |
+| 9.21 exchange with moving water | agrees, ζ see below | `CMmod.f90:1589-1590` (COLMW) |
 | 9.22, 9.23 boundaries | agrees | COLM |
 | 9.24–9.27 overland transport | agrees | COLM, top cell; `3144` (FRET). Water in the loose sediment fixed at 1e-4 (1627) |
 | 9.28–9.30 channel and bed layers | agrees | `CMmod.f90:2502-2621` (LINK) |
@@ -142,7 +143,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 10.7 nitrate | agrees | `MNmod.f90:3739-3787` |
 | 10.8, 10.9 inputs | agrees | `MNmod.f90:3008`; deposition only in the top cell |
 | 10.10, 10.11 limits of uptake | agrees | `MNmod.f90:289-295, 3752-3768` |
-| 10.12 leaching | not in the program | replaced by the transport component, as the text says |
+| 10.12 leaching | not in the program | sign corrected; replaced by the transport component, as the text says |
 | 10.13 temperature | agrees, table of fixed values added to the text | `MNmod.f90:1087-1097, 1251-1261` |
 | 10.14 matric potential | agrees | `MNmod.f90:1004-1014` |
 | 10.15 nitrification | agrees | `MNmod.f90:282` |
@@ -151,9 +152,9 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 10.18–10.21 mineralisation, immobilisation | agrees | `MNmod.f90:278, 3739`; without the factor θ, see the possible errors |
 | 10.22, 10.23 denitrification | agrees | `MNmod.f90:3744, 420-422` |
 | 10.24 saturation | agrees | `MNmod.f90:931-939` |
-| 10.25, 10.26 adsorption | agrees | `MNmod.f90:260, 269`: 1 + K/θ, because K has another definition in the input |
+| 10.25, 10.26 adsorption | agrees | `MNmod.f90:260, 269`: 1 + K/θ: K has another definition in the input, said in the text |
 | 10.27, 10.28 sources of both regions | agrees | `MNmod.f90:3774-3787` |
-| 10.29, 10.30 transport | agrees | COLM, see 9.15, 9.16 |
+| 10.29, 10.30 transport | agrees | `CMmod.f90:870-875`; the missing θ of the publication in 10.30 is added |
 | Soil temperature | **differs**, box | `MNmod.f90:839-841`: `TA(I) = 10.0D0`; surface + 2 °C, start 12 °C (`5057`) |
 | 10.31 plant mass | agrees | `MNmod.f90:4235` (MNPLANT); L_max = 2, ρ from RHOPL |
 | 10.32 uptake, table 10.1 | agrees, factor 0.5 (DELONE) added to the text | `MNmod.f90:4305-4312` |
@@ -168,8 +169,9 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 
 | Item | Result | Evidence |
 |:--|:--|:--|
-| 2.x size of the grid | corrected | 1000 squares in each direction (`sglobal.f90`, NXEE, NYEE), not 72 |
+| 2.x size of the grid | corrected | 500 squares in x (format of FR35, `FRmod.f90:5593`), 1000 in y (NYEE), not 72 |
 | 3.4 conductivity function | **differs**, box | `VSmod.f90:4891-4895` |
+| 4.3 springs | **differs**, box | see theory manual, chapter 5 |
 | 4.3 lateral head gradient | **differs**, box | `VSmod.f90:584-587` (VSBC): only a message |
 | 4.3 flow at the base | corrected | number 6, file BFB, unit m/s (`VSmod.f90:2894`); the report had 7, BHB and m³/s |
 | 4.3 free drainage | **differs**, box | `VSmod.f90:2906-2909` |
@@ -184,6 +186,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 
 | Item | Result | Evidence |
 |:--|:--|:--|
+| VS13a target of springs | corrected in the notes | see theory manual, chapter 5 |
 | Input lines | agrees | every label CM, MN, SY and VS that the program reads is described (compared by script). Lines without a label were checked earlier (commits 33dc0b5, 7a7ea41) |
 | 1.1 end of the program | corrected | see setup manual, chapter 6 |
 | 1.2 command line | agrees | `getdirqq.f90`; the FORD warning there about the manual is out of date |
@@ -196,7 +199,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 |:--|:--|:--|
 | 4.6 unit of `snow_dep` | **differs**, box | `visualisation_interface_left.f90:921`: mm, attribute says m |
 | Groups, codes, dimensions | agrees | compared with the HDF5 files of the examples |
-| Magnification of the map | agrees | 20, `visualisation_map.f90` |
+| Magnification of the map | agrees | 20, `visualisation_hdf5.f90:489, 881` |
 
 ## Possible errors in the code
 
@@ -204,21 +207,28 @@ For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the br
 
 | Place | Remark | `time_step_fac2` |
 |:--|:--|:--|
+| `VSmod.f90:3870, 4528` | **Water from springs is lost**: it is taken out of the ground but not added to the target element | open |
+| `VSmod.f90:578` | Derivative at a lateral head boundary has `+ KDUM*AOL`; it should be minus, as in VSSAI and VSLOWR. The flow itself is right, so it probably affects only the convergence | open |
+| `VSmod.f90:4820` | Averjanov function (type 4) stops the program as unfinished | open |
+| `CMmod.f90:1911, 2620` | Uncertain: water rising through the channel bed gets the concentration of cell 1 of the bank column | not looked at |
 | `VSmod.f90:4891-4895` | k_r of every soil is overwritten, the derivative is not | open |
 | `VSmod.f90:2906` | Free drainage (type 8) is read but has no effect; lateral gradient (type 5) only prints a message | open |
 | `VSmod.f90:4115` | Head z_s also for bank cells above the water level | open |
-| `ETmod.f90:651` | Factor 0.5 for soil evaporation without explanation | open |
+| `ETmod.f90:651` | Fixed factor 0.5 for soil evaporation; a comment of 2015 says that it should be less than that of short grass. Intended, but not an input | open |
 | `MNmod.f90:839-841` | TA is overwritten with 10 °C in the nitrate component | changed (3.1) |
 | `MNmod.f90:4194` | Growth table kept only for the last vegetation type | fixed (3.11) |
 | `MNmod.f90:278, 3739` | Immobilisation limit without θ, other rates with θ | open |
 | `MNmod.f90` (Q10M, Q10N) | Undefined if the Q10 option is off | open |
 | `CMmod.f90:1815, 2657` | DISP and PHI ignore the input | open |
-| `CMmod.f90:2081` | CCPBK is used with the index NCONT; probably the current contaminant is meant | open |
-| `CMmod.f90:2030` | SUMD seems to be used twice | open |
+| `CMmod.f90:2081` | the second index of CCPBK is the cell and must be NCETOP, not NCONT; matters with non-linear adsorption only | open |
+| `CMmod.f90:2030` | SUMD is used where SUMS is meant; no effect at present, as both are equal | open |
 | `is_cc.f90:47`, `plant_cc.f90:106` | ISPLT and XXI never assigned: undefined values | open |
+| `CMmod.f90:655`, `MNmod.f90:839` | With a MED file and timesteps shorter than its interval, snowmelt also gets the 10 °C of the nitrate component (found by reading, not by a run) | see 3.1 |
+| `ETmod.f90:691` | ETCHK2 is never called, so RDL is not checked | open |
+| `visualisation_interface_centre.f90:335` | The y coordinate of `centroid` uses `GRID_DY(ix)` instead of `iy`; matters if the grid sizes differ | open |
 | `SYmod.f90:1393` | R* limited to 400, so the last Shields class is never reached | open |
 | `SYmod.f90:528, 4668` | SYBC and BALSED are empty | open |
-| `OCmod.f90:135` | Local TDC/TFC hide the module variables, so the print times are never set | open |
+| `OCmod.f90:149` | Local TDC/TFC hide the module variables, so the print times are never set | open |
 | `ZQmod.f90` | Hour of operation counts as 24 − H; −999 m³/s above the table | −999 fixed (1.3), hour open |
 | `visualisation_interface_left.f90` | `snow_dep` in mm with the unit m | open |
 

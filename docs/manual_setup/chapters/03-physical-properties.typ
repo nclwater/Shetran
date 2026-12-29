@@ -81,7 +81,7 @@ As for the characteristic function, the composition of the soil in texture and s
 The conductivity function is also required for any rock in the catchment, but there are few data on $K$-$theta$ values for rocks.
 
 #code-warning(source: "VSmod.f90, VSSOIL")[
-  The program uses an Averjanov function with $n = 2$ for *all* soils and rocks. Pairs of $K$-$theta$ values, the van Genuchten parameters and other values of $n$ have no effect on the conductivity. The methods below are described as in the report.
+  The program uses an Averjanov function with $n = 2$ for *all* soils and rocks. Pairs of $K$-$theta$ values, the van Genuchten parameters and other values of $n$ have no effect on the conductivity. Do not choose the Averjanov function in line #input-line("VS05") (number 4): the program then stops with an error message. The methods below are described as in the report.
 ]
 
 === Pairs of $K$-$theta$ values
@@ -131,7 +131,7 @@ Measured seasonal values for several crops are given by #cite(<burman1994>, form
 
 === Standard vegetation types
 
-@sec-canopy-library gives values for standard vegetation types. The plant area index ranges from 0.3 for urban areas to 0.9 for forests, and the canopy leaf area index at its seasonal maximum from 1 to 4.
+@sec-canopy-library gives values for standard vegetation types. The plant area index ranges from 0.3 for urban areas to 1.0 for forests, and the canopy leaf area index at its seasonal maximum from 1 to 6.
 For some vegetation types, particularly arable and deciduous land, the value can be considerably smaller at certain times of the year, and values that vary with time should be used.
 
 === Input lines
@@ -156,7 +156,7 @@ Traditionally the canopy storage is measured indirectly. Rainfall is measured in
 === Literature values
 
 #cite(<zinke1967>, form: "prose") compiled values of the canopy storage capacity for forests. They range from 0.1 to 2.0 mm for deciduous forest and from 0.3 to 8.0 mm for coniferous forest. #cite(<klaassen1998>, form: "prose") have similar values for forests.
-#cite(<leyton1967>, form: "prose") compiled values for several types of vegetation, which range from 0.007 to 0.026 for grassland and from 0.036 to 0.090 for bracken. The values compiled by #cite(<rutter1975cycle>, form: "prose") for several vegetation types are in the same range.
+#cite(<leyton1967>, form: "prose") compiled values for several types of vegetation, which range from 0.007 to 0.026 for grassland and from 0.036 to 0.090 for bracken (the report does not give the unit, which is probably inches). The values compiled by #cite(<rutter1975cycle>, form: "prose") for several vegetation types are in the same range.
 @sec-canopy-library gives values for seven standard vegetation types.
 
 === Input lines
@@ -170,7 +170,7 @@ SHETRAN is not very sensitive to them.
 
 Literature values for both parameters are given by #cite(<rutter1971>, form: "prose"), #cite(<rutter1975>, form: "prose"), #cite(<calder1990>, form: "prose", supplement: [p. 11]) and #cite(<dunn1995>, form: "prose"). Values for $k$ range from $3.3 times 10^(-5)$ to $4.6 times 10^(-6)$ mm/s and those for $b$ from 1.76 to 5.1 #unit("mm^-1").
 
-@sec-canopy-library gives values for standard vegetation types. The Rutter $k$ (CK in SHETRAN) ranges from $1.4 times 10^(-5)$ to $1.9 times 10^(-5)$ mm/s and the Rutter $b$ (CB in SHETRAN) from 3.7 to 5.1 #unit("mm^-1").
+@sec-canopy-library gives values for standard vegetation types. The Rutter $k$ (CK in SHETRAN) is $1.4 times 10^(-5)$ mm/s and the Rutter $b$ (CB in SHETRAN) 5.1 #unit("mm^-1").
 
 Both parameters are entered for each vegetation type in #line("ET8").
 
@@ -298,4 +298,4 @@ However, these values come from small erosion plots and have their limits, in pa
 
 === Input lines
 
-The same value for the whole catchment is specified with lines #input-line("OC1a") and #input-line("OC3a"). Categories of similar vegetation or soil types are specified with lines #input-line("OC1a"), #input-line("OC16") for the x direction and #input-line("OC19") for the y direction. Values for each grid square are specified with lines #input-line("OC1a"), #input-line("OC3a"), #input-line("OC16") for the x direction and #input-line("OC19") for the y direction.
+The same value for the whole catchment is specified with lines #input-line("OC1a") and #input-line("OC3a"). Categories of similar vegetation or soil types are specified with lines #input-line("OC1a"), #input-line("OC3a") (CDRS = 0), #input-line("OC4") for the values, #input-line("OC16") for the x direction and #input-line("OC19") for the y direction. Values for each grid square are specified with lines #input-line("OC1a"), #input-line("OC3a"), #input-line("OC16") for the x direction and #input-line("OC19") for the y direction.

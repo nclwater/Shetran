@@ -64,7 +64,7 @@ For the steps to set up such a model see #manual-ref("setup", "ch-reservoirs"), 
 - The tables are printed to the file `output_readZQTable.txt` in the current directory, so that they can be checked.
 
 #code-warning(source: "ZQmod.f90, get_ZQTable_value", title: [Take care])[
-  - The operation hour is not the hour of the day. The column is selected when 24 − H hours of each day of the simulation have passed, counted from its start. For a simulation that starts at midnight, H = 12 stands for noon, but H = 6 for 18:00.
+  - The operation hour is not the hour of the day. The column is selected when 24 − H hours of each day of the simulation have passed, counted from its start. For a simulation that starts at midnight, H = 0 stands for midnight and H = 12 for noon, but H = 6 for 18:00.
   - The table must cover all water levels. Above the last row the discharge is set to −999~m#super[3]/s, without a message.
 ]
 

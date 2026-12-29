@@ -65,7 +65,7 @@ From here on the author uses the standard version of SHETRAN, although most of t
 
 === Step 3: check the mass balance
 
-The first calibration is to get the annual mass balance right. Plot the simulated and measured discharge by month and year as in step 1. The simulated mass balance is also in the file `output_CATCHMENT_mb.txt`.
+The first calibration is to get the annual mass balance right. Plot the simulated and measured discharge by month and year as in step 1. The simulated mass balance is also in the file `output_CATCHMENT_mass_balance.csv`.
 
 The important parameter here is the ratio of actual to potential evaporation (AE/PE) of the vegetation type. If the simulated discharge is too large, more evaporation is needed, so the AE/PE ratio must be increased.
 

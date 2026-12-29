@@ -4,6 +4,7 @@
 #show: manual.with(
   title: "SHETRAN Standard Version",
   subtitle: "Equations and Algorithms",
+  short-name: "Theory Manual",
   summary-title: [About this manual],
   summary: {
     import "summary.typ": summary

@@ -18,6 +18,7 @@
 
 #source-note(<birkinshaw2000-nits>)[
   In new wording. Equation 10.1 is equation 1 of the publication, and so on up to 30.
+  Two printing errors are corrected: the sign of @eq-mn-leaching, and the missing $theta$ on the left side of @eq-mn-transport-dead-space.
   The plant model (@sec-mn-plants) comes from a description of the subroutine `mnplant` in the code of version 4.
 ]
 
@@ -132,7 +133,7 @@ With enough mineral nitrogen in the soil, plants therefore take ammonium and nit
 
 *Leaching* is only needed when NITS is used alone:
 
-$ xi_"lch" = -K_"lch" L n_NO3 $ <eq-mn-leaching>
+$ xi_"lch" = K_"lch" L n_NO3 $ <eq-mn-leaching>
 
 #symbols[
   / $K_"lch"$: distribution coefficient for leaching
@@ -171,7 +172,7 @@ $ xi_"n" = k_"n" e_"n"^T e_"n"^psi n_NH4 $ <eq-mn-nitrification>
 
 $ xi_"v" = k_"v" e_"v"^T n_NH4 $ <eq-mn-volatilisation>
 
-For $e_"v"^T$ the program uses the factor for decomposition, $e_"o"^T$.
+For $e_"v"^T$ and $e_"n"^psi$ the program uses the factors for decomposition, $e_"o"^T$ and $e_"o"^psi$.
 
 === Mineralisation and immobilisation <sec-mn-mineralisation>
 
@@ -212,7 +213,7 @@ $ xi_"d" = min(alpha e_"d"^T e_"d"^theta xi_CO2, beta n_NO3) $ <eq-mn-denitrific
 #symbols[
   / $alpha$: denitrification factor
   / $beta$: diffusion constant of nitrate
-  / $e_"d"^T$, $e_"d"^theta$: reduction by temperature and by moisture
+  / $e_"d"^T$, $e_"d"^theta$: reduction by temperature and by moisture; for $e_"d"^T$ the program uses $e_"o"^T$
 ]
 
 The amount of organic matter that can be decomposed is measured by the production of carbon dioxide:
@@ -239,6 +240,8 @@ With a constant distribution coefficient $K_NH4$ the total amount becomes:
 
 $ n_NH4 + b_NH4 = (1 + K_NH4) n_NH4 = R_NH4 n_NH4 $ <eq-mn-retardation>
 
+The input value in line #input-line("MN30") has another definition: the program calculates $R_NH4 = 1 + K \/ theta$. The value to enter is thus $K = theta K_NH4$, with $theta$ the water content.
+
 == Coupling with transport <sec-mn-shetran>
 
 For transport, the pore water in each cell consists of a dynamic region, in which it moves, and of dead space, in which it is at rest (@ch-contaminants). There are thus two concentrations of nitrate in each cell. In @eq-mn-uptake-ammonium[Equations], @eq-mn-uptake-nitrate[], @eq-mn-immobilisation-nitrate[] and @eq-mn-denitrification[] each of the two enters with its share of the pore water.
@@ -256,7 +259,7 @@ These sources enter the transport equations of the contaminant component, which 
 $ partial / (partial t) {theta [ph R n_NO3^dy + (1 - ph) R^* n_NO3^ds]} = &partial / (partial z) (ph theta D (partial n_NO3^dy) / (partial z)) - (partial (ph theta u n_NO3^dy)) / (partial z) \
   &"" + sum_(j=1)^4 (v macron(n)_NO3^dy)_j \/ A + ph s_dy + (1 - ph) s_ds $ <eq-mn-transport-dynamic>
 
-$ partial / (partial t) [(1 - ph) R^* n_NO3^ds] = &delta (n_NO3^dy - n_NO3^ds) + (chi + abs(chi)) n_NO3^dy \/ 2 \
+$ partial / (partial t) [(1 - ph) theta R^* n_NO3^ds] = &delta (n_NO3^dy - n_NO3^ds) + (chi + abs(chi)) n_NO3^dy \/ 2 \
   &"" + (chi - abs(chi)) n_NO3^ds \/ 2 + (1 - ph) s_ds $ <eq-mn-transport-dead-space>
 
 The right side of @eq-mn-transport-dynamic contains, in this order, vertical dispersion, vertical flow, lateral transport through the four faces, and the sources in both regions. In @eq-mn-transport-dead-space these are the exchange between the regions, the gain and the loss of nitrate with water that moves from one region to the other, and the source in the dead space.
@@ -265,6 +268,7 @@ The right side of @eq-mn-transport-dynamic contains, in this order, vertical dis
 
 #code-warning(source: "MNmod.f90, MNCONT and MNTEMP")[
   The air temperature is set to *10~°C* at all times, and 2~°C are added for the surface. The soil therefore always has 12~°C, and the seasons have no effect on the transformations.
+  The snowmelt component uses the same variable. With a meteorological data file (MED) and timesteps shorter than its interval, it can therefore also be given 10~°C.
 ]
 
 *Order of the solution.* In each timestep the transformations are calculated after the water flow and before the transport of nitrate, with an implicit finite difference scheme and iterations:
@@ -358,7 +362,7 @@ The differences in spring 1981 probably come from the single cell and the simple
     [$k_"n"$], [nitrification], [0.6], [30.0], day, input-line("MN22b"),
     [$k_"v"$], [volatilisation of ammonia], [0.1], [0.001], day, input-line("MN24b"),
     [$K_"lch"$], [distribution coefficient for leaching], [0.00003], [1.8], [-], [-],
-    [$K_NH4$], [distribution coefficient of ammonium], [20.0], [60.0], [-], input-line("MN30"),
+    [$K_NH4$], [distribution coefficient of ammonium; enter $theta K_NH4$ (@sec-mn-adsorption)], [20.0], [60.0], [-], input-line("MN30"),
     [$k_(p,NH4)$], [limit for uptake of ammonium by plants], [0.1], [0.1], day, input-line("MN11"),
     [$k_(p,NO3)$], [limit for uptake of nitrate by plants], [0.1], [0.05], day, input-line("MN11"),
     [$k_(u,NH4)$], [limit for immobilisation of ammonium], [0.1], [0.1], day, input-line("MN11"),

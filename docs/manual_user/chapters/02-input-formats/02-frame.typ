@@ -204,6 +204,7 @@
 ) <tab-flow-codes>
 
 #align(center, text(size: 9.5pt)[† Note that overland boundary conditions are specified for individual elements in the OC data file, and are not entered in the OC definition grids.])
+#v(0.8em)
 
 #record("FR37", format: "(20A4)")[TITLE]
 #record("FR38", format: "(I7)", repeat: [NY])[IY]

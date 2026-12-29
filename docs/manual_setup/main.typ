@@ -4,6 +4,7 @@
 #show: manual.with(
   title: "SHETRAN Standard Version",
   subtitle: "Setting up a Catchment Model",
+  short-name: "Setup Guide",
   summary-title: [About this manual],
   summary: {
     import "summary.typ": summary

@@ -32,7 +32,7 @@
     ZU: [Height of anemometer above ground (m).],
   ))[ZO, ZD, ZU]
 
-#record("SM6a", format: "(20A4)", only-if: [MSM=2 (#line-ref("SM4"))], notes: [The location of each meteorological station within the catchment is required to allow for the effect of snowpack depth on the sampling of windspeed.])[TITLE]
+#record("SM6a", format: "(20A4)", only-if: [MSM=2 (#line-ref("SM4"))], notes: [The location of each meteorological station. Read in but has no effect in the current version.])[TITLE]
 
 #record("SM6b", format: "(10I7)",
   vars: (

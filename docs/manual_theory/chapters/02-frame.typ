@@ -59,6 +59,12 @@ A maximum amount of rainfall allowed in any one timestep is specified.
 If the rainfall rate within the current timestep exceeds this figure, the timestep is reduced (see example in @fig-timestep).
 At the end of the rainfall event, the timestep is increased by a fixed ratio until the basic timestep is again reached.
 
+The program shortens the timestep in three further cases:
+
+- At the start of a simulation it begins with 5% of the basic timestep, which then grows by 3% in each of about 100 steps. This is not done after a hotstart.
+- It is at most 0.5 hours when there is a snowpack and the air temperature is above 0~°C.
+- It is divided by 10 or 100 after convergence errors.
+
 #figure(timestep-example,
   caption: [Example of timestep calculations. Basic timestep = TMAX; maximum rainfall allowed per timestep = 0.5 mm],
 ) <fig-timestep>

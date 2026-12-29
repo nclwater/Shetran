@@ -11,7 +11,7 @@
 The evapotranspiration/interception (ET) module calculates (see @fig-et-processes):
 - potential evapotranspiration from vegetation, soil, and free water surfaces;
 - evaporation from a wetted canopy;
-- evaporation from bare soil and from dry channels;
+- evaporation from bare soil and from dry channels (for the latter see the box in @ch-bank-elements);
 - evaporation from a free water surface;
 - plant transpiration;
 - plant uptake from soil in the root zone;
@@ -62,6 +62,8 @@ where:
   / $p$: atmospheric pressure
   / $sigma$: ratio of density of water vapour to density of air (approximately 0.622)
 ]
+
+The program does not calculate $gamma$ but uses fixed values: $gamma = 0.659$ mb/°C, $lambda = 2465000$ J/kg, $rho = 1.2$ kg/m#super[3] and $c_p = 1003$ J/kg/°C.
 
 The value of the aerodynamic resistance $r_a$ can be given as a constant, or else calculated from the wind velocity profile if the necessary data are available.
 In the latter case, $r_a$ is defined by
@@ -131,7 +133,7 @@ Evaporation from bare soil is assumed to occur at the actual rate weighted accor
 #code-warning(source: "ETmod.f90, ET (evaporation of soil and plants)")[
   - Evaporation from bare soil is multiplied by an additional fixed factor of *0.5*.
   - There is no transpiration while water stands on the surface.
-  - The actual evapotranspiration equals the potential value where the soil water potential is zero or positive. It is not reduced near saturation, i.e. above the anaerobiosis point.
+  - The actual evapotranspiration is not reduced near saturation, i.e. above the anaerobiosis point. Where the soil water potential is zero or positive it equals the potential value; if the canopy resistance is taken from a table (MODE 2), @eq-penman-monteith is used with the last value of the table.
 ]
 
 == Interception of rainfall <sec-interception>
@@ -163,6 +165,8 @@ The rate of change of storage is then given by
 
 $ (partial C) / (partial t) = Q - k e^(b (C - S)) $ <eq-rutter>
 
+The last term, the drainage from the canopy, is only calculated in the program when $C > S$.
+
 where
 
 #math.equation(block: true, numbering: none, $
@@ -190,7 +194,7 @@ and
 The algorithms for the ET module are straightforward; the equations in this section are evaluated in the appropriate sequence, for each element in the catchment (there is no interaction between elements).
 The sequence of calculations is as follows.
 
-+ Call the snowmelt module, if required. If the temperature is below zero, no further ET calculations are performed. If the temperature is above zero, and a snowpack exists, only canopy calculations are performed.
++ Call the snowmelt module, if required. If the temperature is below zero, no further ET calculations are performed. If the temperature is above zero, and a snowpack exists, there is no evaporation from the soil, but the canopy and transpiration are calculated.
 + Calculate potential evapotranspiration.
 + Calculate evaporation from intercepted storage, canopy storage, and drainage from the canopy.
 + Calculate net precipitation as precipitation falling directly onto bare soil plus drainage from the canopy, weighted according to the proportion of ground covered by vegetation.
@@ -224,7 +228,7 @@ Equal care must be taken with the units. In the Penman-Monteith equation (@eq-pe
   / $c_p$: J #unit("kg^-1") °C#super[−1]
   / $delta e$, $p$: mb
   / $r_a$, $r_c$: s/m
-  / $u$ (@eq-resistance): m/s, measured 2 m above the vegetation
+  / $u$: m/s, in @eq-resistance, measured 2 m above the vegetation
   / $lambda$: J/kg
 ]
 

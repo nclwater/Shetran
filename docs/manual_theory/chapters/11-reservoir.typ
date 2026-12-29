@@ -50,8 +50,9 @@ The tables are read at the start of the simulation, together with the number of 
 There is a single operation per day, so a column stays active for 24 hours.
 
 #code-warning(source: "ZQmod.f90, get_ZQTable_value")[
-  - The column is chosen when 24 − H hours of each day of the simulation have passed, with H the hour of operation in the file. Only for H = 12, in a simulation that starts at midnight, this is the hour of the day.
+  - The column is chosen when 24 − H hours of each day of the simulation have passed, with H the hour of operation in the file. Only for H = 0 and H = 12, in a simulation that starts at midnight, this is the hour of the day.
   - The discharge is not interpolated but taken from the first row whose level is not below $Z_"u"$. Above the last row it is set to −999~m#super[3]/s.
+  - If $Z_"u"$ is below the lowest level of the columns at the hour of operation, the program writes a warning and keeps the previous column.
   - $Z_"u"$ is the water level in the upstream channel link, not that of the lake element.
 ]
 

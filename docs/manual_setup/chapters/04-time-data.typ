@@ -16,7 +16,7 @@ Input lines refer to the #emph[User Guide].
 
 Full meteorological data are given at regular intervals, normally hourly. For each interval the following are required:
 
-- rainfall during the interval (mm)
+- rainfall rate during the interval (mm/h)
 - net radiation (#unit("W m^-2"))
 - wind speed (m/s)
 - air temperature (°C)
@@ -71,7 +71,7 @@ With the potential evaporation the procedure is as in the two sections above.
 
 Wells extract water from the subsurface. The water can be applied to another part of the catchment, if there is irrigation.
 
-The number of wells is specified in #line("VS11") in the VSD file. For each well #line("VS12a") contains the number of the element with the well and that of the element to which the water is applied (0 if it leaves the catchment). #Line("VS12b") contains the depths of the top and the bottom of the well screen below the ground.
+The number of well categories is specified in #line("VS11") in the VSD file and the number of wells in #line("VS12"). For each well #line("VS12a") contains the number of the element with the well and that of the element to which the water is applied (0 if it leaves the catchment). #Line("VS12b") contains the depths of the top and the bottom of the well screen below the ground.
 The extraction rate over time is given in a WLD file in #breakpoint.
 
 #cite(<parkin1999>, form: "prose") used a well in their simulation of a hillslope. A negative extraction rate in the WLD file accounted for water with a solute that was pumped into the catchment.
@@ -79,6 +79,10 @@ The extraction rate over time is given in a WLD file in #breakpoint.
 === Springs
 
 Springs move water from the subsurface to the surface. The number of springs is specified in #line("VS11"). For each spring #line("VS13a") contains the number of the element with the spring and that of the element to which the water is applied (0 if it is not within the catchment). #Line("VS13b") contains the depth of the spring source, the elevation of the discharge point and the spring coefficient.
+
+#code-warning(source: "VSmod.f90, VSREAD and VSSIM (NVSSPT, QVSSPR)")[
+  The water of a spring is taken out of the ground, but *not* applied to the other element. It is lost from the simulated catchment, whatever element is given.
+]
 
 === Overland flow in or out of the catchment
 
@@ -113,7 +117,7 @@ The conditions apply to any soil or aquifer layer of any element. There are thre
 / Head data (m): specify the head in a layer. In the simulation of a hillslope plot in West Cumbria @parkin1999 the head in the sand layer at the bottom of the plot was known over time from borehole measurements and was included in the simulation.
 / Head gradient data: specify the head gradient in a layer. In the same simulation the gradients at the sides of the plot were estimated over time for the sand layer by interpolation from borehole measurements. This enabled water to flow in and out of the sides of the plot.
 
-The number of categories of each type is specified in #line("VS11"). Elements with such a condition are given the number from @tab-lateral-types in #line("VS14") and their category in #line("VS15"). For each category the number of layers with the condition is specified in #line("VS16a") and the layer numbers in #line("VS16b"). The data over time for each layer in each category are given in the file in the table, in #breakpoint.
+The number of categories of each type is specified in #line("VS11"). Elements with such a condition are given the number from @tab-lateral-types in #line("VS14") and their category in #line("VS15"). Normally the condition applies to all layers. For categories that are limited to some layers, #line("VS16") contains the number of these categories, #line("VS16a") the number of layers and #line("VS16b") the layer numbers. The data over time for each layer in each category are given in the file in the table, in #breakpoint.
 
 #figure(
   table(columns: 3, align: (left, center, center),
@@ -161,25 +165,25 @@ Take care with the units:
 - #cite(<martinec1975>, form: "prose"): cm of water day#super[−1] °C#super[−1]
 - SHETRAN: mm of snow s#super[−1] °C#super[−1]
 
-The method needs a meteorological data file (MED, @sec-full-meteorology) with the air temperature. The snowmelt component does not use the other data in this file, although the evapotranspiration component may need them.
+The method needs the air temperature, either from a meteorological data file (MED, @sec-full-meteorology) or from the files of maximum and minimum temperature (#manual-ref("user", "sec-temperature-files")). The snowmelt component does not use the other data in a MED file, although the evapotranspiration component may need them.
 
 === Energy budget
 
 This is the more complex method. It is intended for full meteorological data (@sec-full-meteorology), from which it calculates the fluxes to and from the snowpack: net radiation, heat gained by convection from the air, from condensed vapour, from precipitation and from the underlying ground. #cite(<kuusisto1986>, form: "prose") collected the contributions of these fluxes for several sites.
 
-The snowpack needs an aerodynamic resistance, zero plane displacement and anemometer height, see #manual-ref("theory", "eq-resistance"). The meteorological data file (MED) must contain precipitation, net radiation, wind speed, air temperature, the slope of the curve of saturation vapour pressure against temperature and the vapour pressure deficit of the air. The default specific gravity of the snow and the initial snow temperature must also be specified.
+The snowpack needs an aerodynamic roughness (m), zero plane displacement and anemometer height, see #manual-ref("theory", "eq-resistance"). The meteorological data file (MED) must contain precipitation, net radiation, wind speed, air temperature, the slope of the curve of saturation vapour pressure against temperature and the vapour pressure deficit of the air. The default specific gravity of the snow and the initial snow temperature must also be specified.
 
 === Input lines
 
 The method is chosen in #line("SM4") in the SMD file:
 
 - For the degree-day factor, #line("SM4") also contains the factor and the specific gravity of the snow.
-- For the energy budget, #line("SM4") also contains the initial snow temperature and the specific gravity of the snow. #Line("SM6") contains the aerodynamic resistance, zero plane displacement and anemometer height of the snowpack, and #line("SM6b") the element number of each meteorological station.
+- For the energy budget, #line("SM4") also contains the initial snow temperature and the specific gravity of the snow. #Line("SM6") contains the aerodynamic roughness, zero plane displacement and anemometer height of the snowpack, and #line("SM6b") the element number of each meteorological station.
 
 === Initial snowpack
 
 *Depth.* The depth of the snowpack at the start of the simulation should be measured. In many cases there is no snowpack and the depth is zero.
-A depth that is zero or uniform is specified in #line("SM4") and its value entered in #line("SM6"). A depth that varies in space is specified in #line("SM4") and entered for every element (m) in lines #input-line("SM10") and #input-line("SM11").
+A depth that is zero or uniform is specified in #line("SM4") and its value (mm) entered in #line("SM8"). A depth that varies in space is specified in #line("SM4") and entered for every element (mm) in lines #input-line("SM10") and #input-line("SM11").
 
 *Density.* SHETRAN needs the specific gravity of the snow. For a uniform snowpack it is specified in #line("SM4"), for one that varies in space in lines #input-line("SM13") and #input-line("SM14").
 

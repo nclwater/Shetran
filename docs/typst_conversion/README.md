@@ -37,7 +37,7 @@ records, labels and tables (`design.md`) stay valid here.
 | 4 | Review of the conversion by a different agent | done |
 | 5 | Sort into the manuals, merge duplicates | done |
 | 6 | Check against the code, warning boxes | done |
-| 7 | Review of the finished manuals by a different agent | open |
+| 7 | Review of the finished manuals by a different agent | done |
 | 8 | Project documents, clean up, hand over | open |
 
 ## Decisions (user, 2026-12-28)
@@ -83,3 +83,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 4 | One new agent per manual. 95 findings, 8 of them errors (unit in table 2.2, a wrong citation, the HDF5 chapter); all answered in `review_answers.md`. The reviewers looked at the corrections again. No equation was wrong. |
 | 2026-12-28 | 5 | Changes are listed at the end of `coverage.md`. Repetitions searched by word sequences (12 words and more) in all four PDFs: only titles, input lines, table texts and short parallel instructions remain. |
 | 2026-12-29 | 6 | 173 equations and the setup, user and developer items are in `code_check.md`; a script confirmed that no numbered equation is missing. 18 warning boxes, each with evidence. 17 possible code errors listed. The user's wishes for the layout (centred columns, joined rows, banded symbol lists, authors) are done; rules in `structure.md`. |
+| 2026-12-29 | 7 | `review_final.md`: 34 findings (9 errors), corrected except one question to the user (CM17). As some "agrees" entries were wrong, the reviewer then checked all entries of chapters 3, 7, 8, 9 and 10 and looked at the corrections: 7 more points, among them that water from springs is lost. Now 20 warning boxes. Another session of the user sent further findings, which were checked and added. |

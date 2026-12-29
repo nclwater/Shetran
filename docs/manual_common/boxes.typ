@@ -30,7 +30,8 @@
 //     / $E_p$: potential evapotranspiration
 //   ]
 #let symbols(width: 1.8cm, body) = {
-  show terms: it => block(above: 1em, below: 1.2em, grid(columns: (width, 1fr), inset: (x: 5pt, y: 0.35em),
+  // Short lists stay on one page.
+  show terms: it => block(above: 1em, below: 1.2em, breakable: it.children.len() > 10, grid(columns: (width, 1fr), inset: (x: 5pt, y: 0.35em),
     align: (center + horizon, left + horizon), fill: (_, y) => if calc.even(y) { band },
     ..it.children.map(c => (c.term, c.description)).flatten()))
   body

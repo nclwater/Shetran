@@ -234,7 +234,7 @@
 
 #record(":VS13a",
   row(format: "(C80)", only-if: [NVSSP \> 0])[Spring element data],
-  row(format: "(*)", repeat: [NVSSP], only-if: [NVSSP \> 0], notes: [If NVSSPT is less than or equal to zero the water from the spring is removed from the catchment],
+  row(format: "(*)", repeat: [NVSSP], only-if: [NVSSP \> 0], notes: [In the current version NVSSPT has no effect: the water from the spring is always removed from the catchment],
   vars: (
     IEL: [Element number of the spring],
     NVSSPT: [Target element for the water from the spring],

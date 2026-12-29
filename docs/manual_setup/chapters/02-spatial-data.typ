@@ -37,7 +37,7 @@ If only maps are available:
 
 === Input lines
 
-The catchment grid is specified in #line("FR35"). The grid can have up to 1000 squares in each direction (#manual-ref("user", "tab-array-sizes")). The grid sizes are specified in #line("FR9") for the x direction and in #line("FR11") for the y direction.
+The catchment grid is specified in #line("FR35"). The grid can have up to 500 squares in the x direction, because of the format of this line, and 1000 in the y direction (#manual-ref("user", "tab-array-sizes")). The distances between the centres of the squares are specified in #line("FR9") for the x direction and in #line("FR11") for the y direction; the program calculates the grid sizes from them.
 
 == Ground surface elevations <sec-elevations>
 
@@ -102,7 +102,7 @@ This can be done in SHETRAN Windows or by hand. SHETRAN Windows uses a parameter
 
 === Input lines
 
-The elevations of the channel beds are entered in #line("OC36"), by SHETRAN element number. The element numbers start with the river links, followed by the grid elements. River links are counted from the most southerly and, if there are several of these, from the most westerly.
+The elevations of the channel beds are entered in #line("OC36"), by SHETRAN element number. The element numbers start with the river links, followed by the bank elements, if they are used, and the grid elements. River links are counted from the most southerly and, if there are several of these, from the most westerly.
 For the channel cross-sections see @sec-cross-sections.
 
 == Distribution of rainfall and meteorological stations <sec-stations>
@@ -140,7 +140,7 @@ If aerial photography, satellite imagery or maps are available:
 
 === Input lines
 
-The number of different land uses (or vegetation types) is specified in #line("FR26") and their spatial distribution in #line("FR50"). The parameter values of each vegetation type follow in lines #input-line("ET8") to #input-line("ET18"), see @sec-cover-indices[Sections] to @sec-et-parameters[].
+The number of different land uses (or vegetation types) is specified in #line("FR29") and their spatial distribution in #line("FR50"). The parameter values of each vegetation type follow in lines #input-line("ET8") to #input-line("ET18"), see @sec-cover-indices[Sections] to @sec-et-parameters[].
 
 == Soil types and depths <sec-soils>
 
@@ -165,7 +165,7 @@ The soils must be considered together with the geology, see @sec-geology.
 
 === Input lines <sec-soil-lines>
 
-The total number of soil and geology types is specified in #line("VS03"). The distribution of both for each element is specified in #line("VS08"), and the parameter values of each type in #line("VS05"), see @sec-porosity[Sections] to @sec-storativity[].
+The total number of soil and geology types is specified in #line("VS03"). The distribution of both for each element is specified in lines #input-line("VS08a") to #input-line("VS08d"), and the parameter values of each type in #line("VS05"), see @sec-porosity[Sections] to @sec-storativity[].
 
 == Geology <sec-geology>
 
