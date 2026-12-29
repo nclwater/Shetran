@@ -38,7 +38,7 @@ records, labels and tables (`design.md`) stay valid here.
 | 5 | Sort into the manuals, merge duplicates | done |
 | 6 | Check against the code, warning boxes | done |
 | 7 | Review of the finished manuals by a different agent | done |
-| 8 | Project documents, clean up, hand over | open |
+| 8 | Project documents, clean up, hand over | open: the user decides about deleting the old documents and tests `build.bat` on Windows |
 
 ## Decisions (user, 2026-12-28)
 
@@ -84,3 +84,4 @@ Defaults chosen in planning, open to change:
 | 2026-12-28 | 5 | Changes are listed at the end of `coverage.md`. Repetitions searched by word sequences (12 words and more) in all four PDFs: only titles, input lines, table texts and short parallel instructions remain. |
 | 2026-12-29 | 6 | 173 equations and the setup, user and developer items are in `code_check.md`; a script confirmed that no numbered equation is missing. 18 warning boxes, each with evidence. 17 possible code errors listed. The user's wishes for the layout (centred columns, joined rows, banded symbol lists, authors) are done; rules in `structure.md`. |
 | 2026-12-29 | 7 | `review_final.md`: 34 findings (9 errors), corrected except one question to the user (CM17). As some "agrees" entries were wrong, the reviewer then checked all entries of chapters 3, 7, 8, 9 and 10 and looked at the corrections: 7 more points, among them that water from springs is lost. Now 20 warning boxes. Another session of the user sent further findings, which were checked and added. |
+| 2026-12-29 | 8 | README, COMPILING, CHANGELOG and `docs/manual_common/README.md` written. All four manuals build from a fresh clone: user 83, setup 75, theory 90, developer 15 pages. All pages looked at, most of them as small overviews. Nothing deleted. |
