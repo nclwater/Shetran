@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": code-warning, long-table, source-note, symbols, unit
+#import "../../manual_common/boxes.typ": changelog, code-warning, long-table, source-note, symbols, unit
 #import "../../manual_common/links.typ": input-line, manual-ref
 
 // abbreviations for the many upright indices
@@ -362,6 +362,10 @@ All columns and links are treated once per timestep, without repetition: each ca
 As a result of the first rule, the concentration of all surface water that flows into a column or link is already known for the new time level, and convection with surface water and sediment can be calculated with a fully implicit upwind scheme. This is stable in the most extreme storms, at the price of the numerical dispersion mentioned above.
 The second rule makes sure that daughter products receive exactly what their parents lose.
 The program always treats each contaminant as the parent of the one with the next number. The contaminants of a decay chain must therefore be numbered in the order of the chain.
+
+#changelog(
+  ("a4883da", "2026-12-23", [Changes of the sediment composition now apply to all contaminants, not only to the first one]),
+)
 
 == Tests
 

@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": code-warning, source-note, unnumbered
+#import "../../manual_common/boxes.typ": changelog, code-warning, source-note, unnumbered
 #import "../../manual_common/links.typ": input-line, manual-ref
 #import "../figures/snowmelt.typ": snowmelt-processes, snowpack-energy-fluxes
 
@@ -203,7 +203,11 @@ Then, via @eq-snowpack-balance
 $ macron(T)^(t+1) = macron(T)^t + (Delta t) / (cp(i) macron(rho)_s Z^t) "HFT" $ <eq-snowpack-temperature>
 
 where $Z^t$ = depth of the pack at time $t$.
-The program has two limits for this: a pack of up to 100~mm that loses heat takes the temperature of the air, and no pack becomes colder than −50~°C.
+The program has two limits for this: the heat loss of a pack of up to 100~mm is limited so that it does not become colder than the air, and no pack becomes colder than −50~°C.
+
+#changelog(
+  ("f06dfd5", "2026-12-23", [The limit for thin packs can no longer add heat]),
+)
 
 If this calculation produces a value of $macron(T)^(t+1)$ which is less than 0~°C, the assumption that MH = 0 is correct.
 There is no snowmelt and the hypothesis that the heat flux contributes only to a temperature change is also correct.

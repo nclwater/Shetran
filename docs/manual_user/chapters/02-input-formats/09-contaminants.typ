@@ -38,12 +38,12 @@
 )
 
 #record(":CM15",
-  row(notes: [Depth below river bed of the base of this layer])[Depth of bed surface layer (d#sub[bs])],
+  row(notes: [Depth below river bed of the base of this layer; must be greater than 0])[Depth of bed surface layer (d#sub[bs])],
   row(format: "F")[DBS],
 )
 
 #record(":CM17",
-  row(notes: [Depth below river bed of the base of this layer, which must be greater than DBS. It should also be greater than 2 · DBS, because the program subtracts DBS twice: DBDI = 2 · DBS leads to a division by zero, and with a smaller value the size fractions in the deep layer can be wrong])[Depth of bed deep layer (d#sub[bd])],
+  row(notes: [Depth below river bed of the base of this layer, which must be greater than 2 · DBS plus the initial depth of loose sediment on the bed (#line-ref("SY51")). The program subtracts DBS twice, so the calculated deep layer is thinner than specified. DBDI = 2 · DBS leads to a division by zero; with other values that are too small, the thickness and the size fractions of the deep layer can be wrong. The program does not check this])[Depth of bed deep layer (d#sub[bd])],
   row(format: "F")[DBDI],
 )
 

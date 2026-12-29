@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 #import "../../../manual_common/links.typ": manual-ref
 
@@ -155,4 +156,8 @@ The sediment input parameters are organized into groups:
   For grid elements it is generally better (unless additional information is know) to set either the initial depth of loose sediment to be zero or set the initial fraction in each size group to be the same as the soil.
   Setting NCAT equal to –1 here will set the initial sediment size distribution of loose/bed sediment to be the same as that for soil (see SOSDFN) throughout the catchment.
 
-/ #line-ref("SY62")-#line-ref("SY64", shown: "64"): The sediment boundary condition routines have not yet been implemented.
+/ #line-ref("SY62")-#line-ref("SY64", shown: "64"): The sediment boundary condition routines have not yet been implemented. The program stops with error 1077 if a boundary is not of type 1 with zero fluxes.
+
+#changelog(
+  ("f4e8e26", "2026-12-23", [Sediment boundary that would be ignored: error 1077]),
+)

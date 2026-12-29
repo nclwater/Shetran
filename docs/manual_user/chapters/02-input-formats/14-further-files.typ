@@ -1,4 +1,4 @@
-#import "../../../manual_common/boxes.typ": code-warning
+#import "../../../manual_common/boxes.typ": changelog, code-warning
 #import "../../../manual_common/links.typ": manual-ref
 #import "../../../manual_common/records.typ": *
 
@@ -13,8 +13,13 @@ These two files give the daily maximum and minimum air temperature (°C) for eac
 They are used together with the precipitation and potential evaporation files, if BMETAL = .TRUE. (#line-ref("ET2")).
 The program uses the mean of the two values as the air temperature, for example for snowmelt.
 Each file has a title line, followed by one line with NM values (#line-ref("FR29")) for every interval DTMET3 (#line-ref("ET4")).
-If BMETDATES = .TRUE. (#line-ref("ET2")), each line starts with the date.
-After the end of a file, 10 °C is used.
+If BMETDATES = .TRUE. (#line-ref("ET2")), each line starts with the date (@sec-dated-files).
+The files must reach the end of the simulation, otherwise the program stops with error 1075.
+
+#changelog(
+  ("f8d4fbc", "2026-12-23", [File that ends before the simulation: error 1075; 10 °C is no longer used]),
+  ("0453c1e", "2026-12-23", [Dates determine when the values apply]),
+)
 
 === Extra discharge points (unit 47) <sec-extra-discharge>
 
@@ -57,16 +62,20 @@ For the steps to set up such a model see #manual-ref("setup", "ch-reservoirs"), 
   ),
 ) <tab-zq-lines>
 
-- The heading of each discharge column gives the water level above which the column is used, e.g. `ZQ>98.10`. A heading can have up to 9 characters, the whole line up to 120.
-- Water levels and headings must be in ascending order.
+- The heading of each discharge column gives the water level above which the column is used, e.g. `ZQ>98.10`. A heading can have up to 32 characters, the whole line up to 256.
+- Water levels and headings must be in ascending order (error 1074).
+- The table must cover all water levels. If the level rises above the last row, the program stops with error 1074.
 - Once a day the program selects the last column whose heading is below the current water level, and uses it until the next day. Until the first selection it uses the first ZQ column.
 - The discharge is taken from the first row whose level is not below the current water level. There is no interpolation between rows, so the steps between them should be small.
 - The tables are printed to the file `output_readZQTable.txt` in the current directory, so that they can be checked.
 
 #code-warning(source: "ZQmod.f90, get_ZQTable_value", title: [Take care])[
-  - The operation hour is not the hour of the day. The column is selected when 24 − H hours of each day of the simulation have passed, counted from its start. For a simulation that starts at midnight, H = 0 stands for midnight and H = 12 for noon, but H = 6 for 18:00.
-  - The table must cover all water levels. Above the last row the discharge is set to −999~m#super[3]/s, without a message.
+  The operation hour is not the hour of the day. The column is selected when 24 − H hours of each day of the simulation have passed, counted from its start. For a simulation that starts at midnight, H = 0 stands for midnight and H = 12 for noon, but H = 6 for 18:00.
 ]
+
+#changelog(
+  ("cd2002e", "2026-12-23", [Level above the last row, or levels not in ascending order: error 1074; −999 is no longer used. Longer headings]),
+)
 
 === Water table points (unit 52) <sec-water-table-points>
 

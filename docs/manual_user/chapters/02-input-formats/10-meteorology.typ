@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 
 == Meteorology <sec-meteorology>
@@ -6,7 +7,7 @@
 
 This file is used only if BMETAL = .FALSE. (#line-ref("ET2")).
 
-Data are read for each station at regular time intervals DTMET (#line-ref("ET4")).
+Data are read for each station at regular time intervals DTMET (#line-ref("ET4")). They must reach the end of the simulation (@sec-met-checks).
 
 #between[*NM=NRAIN.* If NM=NRAIN the rainfall and general meteorological data are assumed to be measured at the same locations and to have the same distribution across the catchment. Both rainfall and general meteorological data are then read from the same line.]
 
@@ -69,3 +70,34 @@ This file is used only if BMETAL = .TRUE. (#line-ref("ET2")).
     OBSPE: [Measured potential evaporation (mm) in the time interval DTMET3.],
     NM: [Number of meteorological stations.],
   ))[(OBSPE(I), I=1, NM)]
+
+=== Files with dates <sec-dated-files>
+
+If BMETDATES = .TRUE. (#line-ref("ET2")), each line of the files of precipitation, potential evaporation and temperature begins with a date.
+
+- The date is the *start* of the interval that the values apply to. The length of the interval comes from #line-ref("ET4"). If the dates in a file are those of the ends of the intervals, move them by one interval.
+- The first date must not be after the start of the simulation, and the dates must increase (error 1079). Lines before the start are skipped.
+- The dates determine when the values apply. A date that is not one interval after the last one leads to warning 1079 and is used as in @tab-dated-files.
+
+#figure(
+  table(columns: (3.6cm, 1fr, 1fr, 1fr), align: left + horizon,
+    table.header[Next date][Precipitation][Potential evaporation][Temperature],
+    [later (gap)], [zero in the gap], [interpolated in the gap], [last value is kept],
+    [earlier], [the whole depth falls before the next date], [as precipitation], [next value from its date on],
+  ),
+  caption: [Use of values if the next date is not one interval later],
+) <tab-dated-files>
+
+In files without dates there are no gaps: the first line belongs to the start of the simulation, and each line follows the one before.
+
+=== Checks <sec-met-checks>
+
+- Every file must reach the end of the simulation, with a tolerance of 0.01 hours. Otherwise the program stops with error 1075.
+- A missing value (`,,`) in a line that the simulation needs stops the program as well (error 1075).
+- Blank lines at the end of a file are ignored.
+
+#changelog(
+  ("f8d4fbc", "2026-12-23", [File that ends before the simulation: error 1075]),
+  ("0453c1e", "2026-12-23", [Dates determine when the values apply; gaps and early values: warning 1079]),
+  ("0371f3d", "2026-12-23", [Blank lines at the end are ignored; missing value: error 1075]),
+)

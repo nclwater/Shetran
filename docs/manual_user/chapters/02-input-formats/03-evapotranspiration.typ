@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 
 == Evapotranspiration/Interception Module <sec-evapotranspiration>
@@ -7,22 +8,29 @@
     TITLE: [Description of data on the next line(s).],
   ))[TITLE]
 
-#record("ET2", format: "(4L7)", notes: [If BMETAL is .TRUE., only potential evapotranspiration is available, and MODE=3 (#line-ref("ET8")) must be used.],
+#record("ET2", format: "(4L7)", notes: [If BMETAL is .TRUE., only potential evapotranspiration is available, so MODE=3 (#line-ref("ET8")) and MEASPE=1 (#line-ref("ET6")) must be used. BMETDATES = .TRUE. needs BMETAL = .TRUE. Other combinations stop the program (error 1077).],
   vars: (
     BMETP: [If .TRUE., the meteorological input data are printed once they have been read in.],
     BINETP: [If .TRUE., the ET input data are printed once they have been read in.],
     BMETAL: [If .TRUE., the reading procedure for the PRD and EPD data files is used.],
-    BMETDATES: [Optional. If .TRUE., the first column in PRD and EPD data files must have dates in ISO8601 format. The default is no dates are present. The use of “T” in the ISO8601 format is optional. The setting also applies to the maximum and minimum temperature files. Data before the start of the simulation are skipped; the simulation stops if the data start later than the simulation.],
+    BMETDATES: [Optional. If .TRUE., the first column in PRD and EPD data files must have dates in ISO8601 format. The default is no dates are present. The use of “T” in the ISO8601 format is optional. The setting also applies to the maximum and minimum temperature files. For the meaning of the dates see @sec-dated-files.],
   ))[BMETP, BINETP, BMETAL, BMETDATES]
 
 #record("ET3")[TITLE]
 
-#record("ET4", format: "(*)",
+#record("ET4", format: "(*)", notes: [The values for the files that are used must be greater than 0 (error 1077).],
   vars: (
     DTMET: [Timestep (hours) for updating of full meteorological data (MED) file],
     DTMET2: [Timestep (hours) for updating of precipitation data (PRD) file],
     DTMET3: [Timestep (hours) for updating of potential evaporation data (EPD) file],
   ))[DTMET,DTMET2,DTMET3]
+
+#changelog(
+  ("f4e8e26", "2026-12-23", [Options in #line-ref("ET2"), #line-ref("ET6") and #line-ref("ET8") that do not fit together: error 1077]),
+  ("0453c1e", "2026-12-23", [The dates determine when the data apply (BMETDATES)]),
+  ("06f9e8c", "2026-12-23", [Without BMETDATES in the line, files are always read without dates]),
+  ("a69a110", "2026-12-27", [Interval not greater than 0: error 1077]),
+)
 
 #record("ET5", format: "(20A4)")[TITLE]
 
@@ -76,17 +84,23 @@
 
 #record("ET12", format: "(I7)", repeat: [NV],
   vars: (
-    NUMCST: [Number of rows in the table giving the variation of the parameter with time.],
+    NUMCST: [Number of rows in the table giving the variation of the parameter with time (1 to 140).],
   ))[NUMCST(I)]
 
 #record("ET13", format: "(20A4)", repeat: [NV])[TITLE]
 
-#record("ET14", format: "(*)", repeat: [NV, NUMCST (#line-ref("FR29"), #line-ref("ET12"))], notes: [The last value of TIMCST must exceed the length of the simulation period and the differences between successive values of TIMCST must exceed the difference between successive values of METIME. \ Lines #line-ref("ET11")-#line-ref("ET14") are repeated for the other time-varying parameters, in the order CSTCAP, PLAI, CLAI, VHT.],
+#record("ET14", format: "(*)", repeat: [NV, NUMCST (#line-ref("FR29"), #line-ref("ET12"))], notes: [The first value of TIMCST must be 0, the values must increase, and the last one must not be before the end of the simulation (error 1075). The parameter is interpolated in every timestep. \ Lines #line-ref("ET11")-#line-ref("ET14") are repeated for the other time-varying parameters, in the order CSTCAP, PLAI, CLAI, VHT.],
   vars: (
     RELCST: [Ratio of value of CSTCAP at time TIMCST to the initial value of CSTCAP at time zero (specified in line #line-ref("ET8")).],
     TIMCST: [Specified time (days).],
     J: [Row index.],
   ))[RELCST(I,J), TIMCST(I,J)]
+
+#changelog(
+  ("d91d01b", "2026-12-23", [Tables are checked: error 1075]),
+  ("68c9464", "2026-12-23", [More than 140 rows: error 1076]),
+  ("94ff23f", "2026-12-23", [Parameters are updated in every timestep, also with a MED file]),
+)
 
 #record("ET15", format: "(20A4)", repeat: [NV], only-if: [MODE=2 or 3 (#line-ref("ET8"))])[TITLE]
 

@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 
 == Variably Saturated Subsurface Module <sec-subsurface>
@@ -78,12 +79,16 @@
   vars: (
     IS: [Soil type],
   ))[IS],
-  row(format: "(*)", repeat: [IVSNTB (IS) for each soil type IS for which IVSFLG = 2 or 4], notes: [The rows must run from wet to dry and cover potentials from -0.01 m to -10#super[4] m. At most 20 rows are allowed. \ For IVSFLG = 4 the values for K#sub[r] are not used (although they must still be entered)],
+  row(format: "(*)", repeat: [IVSNTB (IS) for each soil type IS for which IVSFLG = 2 or 4], notes: [The rows must run from wet to dry and cover potentials from -0.01 m to -10#super[4] m; the program stops if the table ends before the driest value that it needs (error 1075). At most 20 rows are allowed (error 1076). \ For IVSFLG = 4 the values for K#sub[r] are not used (although they must still be entered)],
   vars: (
     ([Ψ], [Soil water potential (m), less than zero]),
     ([θ], [Soil moisture content relative to saturation (0 to 1). The program multiplies it by θ#sub[sat]]),
     ([K#sub[r]], [Relative hydraulic conductivity]),
   ))[Ψ, θ, K#sub[r]],
+)
+
+#changelog(
+  ("68c9464", "2026-12-23", [Table that ends too early: error 1075. Too many rows: error 1076]),
 )
 
 #record(":VS06",

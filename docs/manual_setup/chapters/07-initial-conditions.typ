@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": changelog, source-note
 #import "../../manual_common/links.typ": input-line, manual-ref
 #let line(code) = [line #input-line(code)]
 
@@ -109,7 +109,10 @@ input_cob_vsi.txt
 
 == Hotstart <sec-hotstart>
 
-With a hotstart, a simulation continues from the state of an earlier one. This takes two stages, which are shown by the examples `examples/dunsop-hot1` and `examples/dunsop-hot2`.
+SHETRAN can write its state to a hotstart file at regular times. A later simulation can start from it (#line("FR27")):
+
+- to *continue* the first simulation, for example over a longer period or after it was stopped,
+- to use the water and the snow as the *initial state* of another simulation, for example after a run-in period.
 
 === Write the hotstart file
 
@@ -127,44 +130,81 @@ Switch on the writing in the frame file (#line("FR27"), after the title FR26):
       F      T     0.   168.
 ```
 
-In this case the data are written to `input_output_dunsop_hot.txt` every 168 hours.
+In this case the state is written every 168 hours and at the end of the simulation. With an interval of 0 it is only written at the end. The times are exact if the interval is a multiple of the basic timestep; otherwise the state is written at the end of the first timestep after them.
+This example is `examples/dunsop-hot1`.
 
-Each output time starts with `time=`, and each variable is preceded by its name. @tab-hotstart-file lists the contents in their order.
+=== Continue a simulation
 
-#figure(
-  table(columns: (3.4cm, 1fr), align: left,
-    table.header([Name in the file], [Contents]),
-    [`time=`], [current time (hours), next time (hours) and the number of the top cell],
-    [`cstore=`], [canopy storage (mm)],
-    [`HRF=`], [elevation of the surface water (m)],
-    [`QSA=`], [surface water flow through each of the 4 faces of the elements, positive into the element (#box[m#super[3]/s])],
-    [`QOC=`], [the same flow, but positive to the east and to the north],
-    [`DQ0ST=`, `DQIST=`, `DQIST2=`], [derivatives of the flow],
-    [`SD=`], [depth of the snowpack],
-    [`TS=`], [temperature of the snow],
-    [`NSMC=`], [number of slugs of meltwater that are still moving through the snowpack],
-    [`SMELT=`], [water in each slug of meltwater (mm)],
-    [`TMELT=`], [time at which each slug of meltwater reaches the bottom of the snowpack (hours)],
-    [`vspsi=`], [soil water potentials],
-  ),
-  caption: [Contents of the hotstart file for each output time],
-) <tab-hotstart-file>
-
-=== Read the hotstart file
-
-The file must also be in the rundata file of the second simulation, with the same entry. In the example it was copied from `dunsop-hot1`.
-
-Switch on the reading in the frame file:
+The file must also be in the rundata file of the second simulation. Switch on the reading in the frame file:
 
 ```
 :FR26 - HOTSTART PARAMETERS
       T      F  500.0    0.0
 ```
 
-In this case the data are read for the next output time after 500 hours, which is 504.77 hours. The meteorological data start from this time as well.
+The first state at or after 500 hours is read, and the simulation starts at its time.
+The results are exactly those of the first simulation after this time, if both have the same input. This includes sediment, contaminants and nitrate.
 
-The results of `dunsop-hot2`, which only starts after 504 hours, should therefore be the same as those of `dunsop-hot1` from 504 hours on, which runs for 1460 hours. Tests show that they are very similar but not identical.
+- To simulate a longer period, change only the end of the simulation (#line("FR7")), not its start.
+- The output files contain only the time after the restart. Use another folder, otherwise the results of the first simulation are overwritten.
+- If the second simulation also writes hotstart data, they are added to the same file after the state that was read. Later states that are already in the file are removed.
 
-=== Edit the hotstart file
+`examples/dunsop-hot2` continues `dunsop-hot1` at 504.77 hours. Its hotstart file is in the format of older versions, which do not contain everything. Such files can still be read, with warning 1081, but the results are only very similar to those of the first simulation.
 
-The hotstart file can be edited. For example, the data for one output time can be selected and their time changed: make a new hotstart file with only the data for the last time and change this time to 1 hour. If the hotstart is then set to start after 0.5 hours, these data are used for the entire simulation.
+=== Use the state as initial conditions
+
+A third setting (mode) and a date can follow after the two times:
+
+```
+:FR26 - HOTSTART PARAMETERS
+      T      F 480.00   0.00      2   1977     10     26      0      0
+```
+
+#figure(
+  table(columns: (1.6cm, 1fr, 1fr, 3.4cm), align: (center + horizon, left + horizon, left + horizon, left + horizon),
+    table.header[Mode][Use][The simulation starts][Example],
+    [0, or none], [continue the simulation], [at the time of the state], [`dunsop-hot2`],
+    [1], [initial state: water levels, soil water potentials, water on the canopy, snow], [at the start of the simulation (#line("FR5"))], [`timestep-hotstart-` \ `initial-start`],
+    [2], [as mode 1], [at the date after the mode: year, month, day, hour, minute], [`timestep-hotstart-` \ `initial-date`],
+  ),
+  caption: [Modes of a hotstart],
+) <tab-hotstart-modes>
+
+In modes 1 and 2 only the state counts, not the time at which it was written. Sediment, contaminants and nitrate start from their own input files (warning 1081), and the totals of the mass balance start at zero.
+
+Mode 2 is for a start in the middle of the input files. With mode 1 and a changed start of the simulation,
+
+- meteorological files without dates are read from their first line, so they must begin at the new start,
+- the times in the vegetation tables and in the visualisation plan count from the new start.
+
+If such a simulation writes hotstart data itself, they are written to a new file with `_new` at the end of its name.
+
+=== Messages
+
+- Error 1080: there is no complete state at or after the given time, or it belongs to another grid or to other numbers of soils, vegetation types, sediment sizes or contaminants.
+- Warning 1081: the simulation is not continued exactly, or something is not taken from the file. The message names it.
+
+Changed parameter values, for example of soils, are not detected.
+
+=== The hotstart file
+
+The hotstart file is a text file. The data for each time start with `time=` and end with `end_dump`. In between, each value has a line with its name, its type and its size:
+
+```
+ time=  4.8000000000000000E+002  5.0000000000000000E-001 24 version= 5
+item run/time real
+ 4.8000000000000000E+002
+...
+end_dump
+```
+
+Values can be changed by hand, for example the water levels (`oc/water_level`). Do not change the time: many other values depend on it, and the program does not continue from such data. Use mode 1 or 2 to start at another time.
+
+#changelog(
+  ("371ffd2", "2026-12-23", [Checks of the hotstart file: error 1080]),
+  ("3258d4f", "2026-12-23", [New file format; a simulation is continued exactly (water, snow)]),
+  ("8a2ac66", "2026-12-23", [The same with sediment]),
+  ("a2e9861", "2026-12-23", [The same with contaminants]),
+  ("acdee08", "2026-12-23", [The same with nitrate]),
+  ("b95f6de", "2026-12-23", [Added modes 1 and 2]),
+)

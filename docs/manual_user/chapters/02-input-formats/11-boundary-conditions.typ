@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 
 == Time-Varying Boundary Conditions <sec-boundary-conditions>
@@ -30,7 +31,8 @@ The eight types of boundary data files are given in @tab-boundary-files.
 † A category that applies only to selected layers (lines #line-ref("VS16a")-#line-ref("VS16b")) has one value for each of its NLDUM layers.
 
 Positive flows are into the catchment, except for wells.
-The data must cover the whole simulation; the program stops if a file ends too early.
+The data must cover the whole simulation; the program stops if a file ends too early (error 1075).
+Lines before the start of the simulation are skipped.
 Lateral subsurface head data are depths below ground if BHELEV = .FALSE. (#line-ref("VS02")).
 #v(6pt)
 
@@ -46,3 +48,9 @@ Lateral subsurface head data are depths below ground if BHELEV = .FALSE. (#line-
     VALUE: [Input value (constant flux since the last breakpoint, or head).],
     NCAT: [Number of categories (see @tab-boundary-files).],
   ))[I1, I2, I3, I4, I5, (VALUE(J), J=1, NCAT)]
+
+#changelog(
+  ("f8d4fbc", "2026-12-23", [File that ends before the simulation: error 1075]),
+  ("68c9464", "2026-12-23", [More categories than the program can store: error 1076]),
+  ("b75bccd", "2026-12-23", [A line before the start no longer changes the first flow]),
+)

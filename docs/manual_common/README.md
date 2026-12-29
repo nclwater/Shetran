@@ -51,7 +51,7 @@ In `docs/manual_common`:
 |:--|:--|
 | `template.typ` | Title page, contents, page layout, table style |
 | `records.typ` | How input lines are laid out and linked (user guide) |
-| `boxes.typ` | Warning and source boxes, lists of symbols, units, long tables |
+| `boxes.typ` | Warning, source and changelog boxes, lists of symbols, units, long tables |
 | `links.typ` | References from one manual to another |
 | `drawing.typ` | Helpers for drawings |
 | `references.bib` | Literature of all manuals, in the style Harvard (Newcastle University) |
@@ -84,10 +84,15 @@ In `docs/manual_common`:
 | Citation | `@shaw1994` for "(Shaw, 1994)", `#cite(<shaw1994>, form: "prose")` for "Shaw (1994)" |
 | Source of a chapter | `#source-note(<lukey1995>)[...]` |
 | Difference between text and program | `#code-warning(source: "SMmod.f90, SM")[Melting starts at 2 °C.]` |
+| Change of the program | `#changelog(("cd2002e", "2026-12-23", [Level above the table: error 1074]))` |
 
 The source code decides. If a text from a report differs from it, correct small things; for a different equation,
 threshold, unit or default use a warning box. When the code changes, search for its file name in the boxes:
 `grep -rn "code-warning" docs/manual_*`. The evidence for each box is in `docs/typst_conversion/code_check.md`.
+
+When a change of the program changes what a manual says, correct the text and add a line to the changelog box below it,
+or a new box at the end of the section or below the input line. Each line has the commit, its date and a few words, oldest first.
+The text itself describes the current program and does not repeat the history.
 
 ## Input lines
 

@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": code-warning, long-table, source-note, symbols, unit
+#import "../../manual_common/boxes.typ": changelog, code-warning, long-table, source-note, symbols, unit
 #import "../../manual_common/links.typ": input-line, manual-ref
 #import "../figures/nitrate.typ": carbon-nitrogen-pools, nitrogen-cycle
 
@@ -268,8 +268,11 @@ The right side of @eq-mn-transport-dynamic contains, in this order, vertical dis
 
 #code-warning(source: "MNmod.f90, MNCONT and MNTEMP")[
   The air temperature is set to *10~°C* at all times, and 2~°C are added for the surface. The soil therefore always has 12~°C, and the seasons have no effect on the transformations.
-  The snowmelt component uses the same variable. With a meteorological data file (MED) and timesteps shorter than its interval, it can therefore also be given 10~°C.
 ]
+
+#changelog(
+  ("b0d1a9c", "2026-12-23", [The 10~°C no longer replace the air temperature of the snowmelt component]),
+)
 
 *Order of the solution.* In each timestep the transformations are calculated after the water flow and before the transport of nitrate, with an implicit finite difference scheme and iterations:
 
@@ -297,9 +300,12 @@ $ M = L_"p" / L_"max" F_"pl" G rho $ <eq-mn-plant-mass>
   / $rho$: density of the growing plant material at its maximum (#unit("kg m^-2"))
 ]
 
-#code-warning(source: "MNmod.f90, MNPLANTINITIALISE and MNPLANT")[
-  The table of the growth function $G$ is kept only for the last vegetation type. The tables of the other types are read but stored in the wrong place, so that $G$ does not follow them.
-]
+Each vegetation type has its own table of $G$. After the end of the table the last value is kept, so that there is no more uptake.
+
+#changelog(
+  ("ad08e39", "2026-12-23", [Each vegetation type has its own table]),
+  ("499ff18", "2026-12-23", [The last value of the table is kept]),
+)
 
 The increase in mass from the time $t - 1$ to $t$ gives the potential uptake from a layer:
 

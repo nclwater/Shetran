@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": code-warning, source-note, symbols, unit, unnumbered
+#import "../../manual_common/boxes.typ": changelog, code-warning, source-note, symbols, unit, unnumbered
 #import "../../manual_common/links.typ": input-line, manual-ref
 #let line(code) = [line #input-line(code)]
 #let Line(code) = [Line #input-line(code)]
@@ -59,11 +59,16 @@ With the potential evaporation the procedure is as in the two sections above.
 
 == Individual parameters <sec-individual-parameters>
 
-*Basic timestep.* It is usually 1 or 2 hours and is reduced automatically during rainfall. It is set in #line("FR21").
+*Basic timestep.* It is usually 1 or 2 hours, at most 2 hours, and is reduced automatically, for example during rainfall. The time of the output should be a multiple of it. It is set in #line("FR21").
 
-*Maximum river discharge.* This value (#unit("m^3 s^-1")) is set slightly larger than the largest possible flow. It stops the simulation if problems with the numerical solution produce spurious results. An approximate value is the catchment area (km#super[2]) × the maximum rainfall rate (mm/h) × 0.28. It is set in #line("FR21").
+*Maximum river discharge.* This value (#unit("m^3 s^-1")) is set slightly larger than the largest possible flow. If problems with the numerical solution produce a larger flow, the timestep is calculated again with half its length. The simulation only stops if even very short timesteps do not help. An approximate value is the catchment area (km#super[2]) × the maximum rainfall rate (mm/h) × 0.28. It is set in #line("FR21").
 
 *Weirs.* The locations, the sill elevations, the downstream water elevation (at the edge of the catchment) and the coefficients should all be known from the design of the weir. The submergence ratio is usually set to 0.7. The weir coefficient depends on the size of the catchment, with approximately 6 for 1 km#super[2], 10 for 50 km#super[2] and 50 for 100 km#super[2]. These values are set in #line("OC38").
+
+#changelog(
+  ("0e91689", "2026-12-23", [Basic timestep above 2 hours: error 1070]),
+  ("cbff9d7", "2026-12-23", [Flow above the maximum river discharge: the timestep is repeated]),
+)
 
 == Boundary data (optional) <sec-boundary-data>
 

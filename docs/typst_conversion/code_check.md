@@ -13,7 +13,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | Item | Result | Evidence |
 |:--|:--|:--|
 | Order of the modules | agrees | `run_sim.f90:264-404`: ET (with SM), VSS, OC, SY, CM |
-| Length of the timestep | agrees | `rest.f90:1079-1388` (PMAX, PALFA). Added to the text: small steps at the start (5 % of the largest, growing by 3 %), at most 0.5 h with melting snow, a tenth or a hundredth after convergence errors |
+| Length of the timestep | rewritten after the merge | `mod_time_control.f90`: steps TMAX/2^k, repeats, doubling. Small steps at the start (5 % of the largest, growing by 3 %) and at most 0.5 h with melting snow are as before |
 
 ### Chapter 3, Evapotranspiration
 
@@ -160,14 +160,14 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 10.29, 10.30 transport | agrees | `CMmod.f90:870-875`; the missing θ of the publication in 10.30 is added |
 | Soil temperature | **differs**, box | `MNmod.f90:839-841`: `TA(I) = 10.0D0`; surface + 2 °C, start 12 °C (`5057`) |
 | 10.31 plant mass | agrees | `MNmod.f90:4235` (MNPLANT); L_max = 2, ρ from RHOPL |
-| Growth function G | **differs**, box | `MNmod.f90:4194-4195`: stored under NV instead of the current type; used in `4275-4286` |
+| Growth function G | fixed after the merge, box removed | before: `MNmod.f90:4194-4195`: stored under NV instead of the current type; used in `4275-4286` |
 | 10.32 uptake, table 10.1 | agrees, factor 0.5 (DELONE) added to the text | `MNmod.f90:4305-4312` |
 
 ### Chapter 11, Reservoir
 
 | Item | Result | Evidence |
 |:--|:--|:--|
-| 11.1 and procedure | **differs**, box | `ZQmod.f90` (get_ZQTable_value), `OCmod2.f90:1197-1206`: hour of operation, next higher row, −999 above the table, level of the upstream link |
+| 11.1 and procedure | **differs**, box | `ZQmod.f90` (get_ZQTable_value), `OCmod2.f90:1197-1206`: hour of operation, next higher row, level of the upstream link. −999 above the table is now error 1074 |
 
 ## Setup manual
 
@@ -185,7 +185,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 4.4 melting above 0 °C | corrected | 2 °C, `SMmod.f90:346` |
 | 5 `start.exe` | note | not in the repository |
 | 6 end of the simulation | corrected | `mod_error.f90` (ERR_STOP) waits for Enter after a start with the dialog |
-| 7 hotstart file | agrees | read `FRmod.f90:1360-1376`, written `run_sim.f90:375-384`, same order as the table |
+| 7 hotstart file | rewritten after the merge | from `docs/Hotstart.md` (new format, modes 1 and 2) |
 | 9 PPD file, SHEGRAPH | corrected | unit 14 is no longer used |
 | Programs of the report | note | Saxton, van Genuchten fit, Blaney-Criddle, `met2fullshe.f`, `met2she.f`, stage/discharge are not in the repository |
 
@@ -197,7 +197,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | Input lines | agrees | every label CM, MN, SY and VS that the program reads is described (compared by script). Lines without a label were checked earlier (commits 33dc0b5, 7a7ea41) |
 | 1.1 end of the program | corrected | see setup manual, chapter 6 |
 | 1.2 command line | agrees | `getdirqq.f90`; the FORD warning there about the manual is out of date |
-| CM17, DBDI | corrected | "2\*DBI" meant 2\*DBS: `FRmod.f90:4682` has already subtracted DBS, `FRmod.f90:4770` and `CMmod.f90:2039` subtract it again |
+| CM17, DBDI | corrected | "2\*DBI" meant 2\*DBS: `FRmod.f90:4682` has already subtracted DBS, `FRmod.f90:4770` and `CMmod.f90:2039` subtract it again. The initial depth of loose sediment must be added to 2·DBS (`docs/time_control/questions_01/14_bed_layers.md`) |
 | Input lines FR, ET, OC, SM, SY, BK | agrees | read against the READ statements (`FRmod.f90`, `ETmod.f90`, `OCmod.f90`, `SYmod.f90`): order, formats, conditions. Added at ET14: order of the time-varying tables, `FRmod.f90:5089-5170` |
 | 2.14.3 ZQ file | **differs**, box | see theory manual, chapter 11 |
 | Snow depth in line BK (array 10) | agrees | mm, as in SM8 and SM11; `FRmod.f90:4171` |
@@ -213,29 +213,30 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 ## Possible errors in the code
 
 For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the branch `time_step_fac2`, judged by its commit messages; the fixes were not tested here.
+Line numbers are those before the merge (`5acf588`), unless the text says "now". "Question" refers to `docs/time_control/questions_01`.
 
 | Place | Remark | `time_step_fac2` |
 |:--|:--|:--|
 | `VSmod.f90:3870, 4528` | **Water from springs is lost**: it is taken out of the ground but not added to the target element | open |
-| `VSmod.f90:578` | Derivative at a lateral head boundary has `+ KDUM*AOL`; it should be minus, as in VSSAI and VSLOWR. The flow itself is right, so it probably affects only the convergence | open |
+| `VSmod.f90:578` | Derivative at a lateral head boundary has `+ KDUM*AOL`; it should be minus, as in VSSAI and VSLOWR. The flow itself is right, so it probably affects only the convergence. Now `VSmod.f90:605` | open, question 11 |
 | `VSmod.f90:4820` | Averjanov function (type 4) stops the program as unfinished | open |
 | `CMmod.f90:1911, 2620` | Uncertain: water rising through the channel bed gets the concentration of cell 1 of the bank column | not looked at |
-| `VSmod.f90:4891-4895` | k_r of every soil is overwritten, the derivative is not | open |
+| `VSmod.f90:4891-4895` | k_r of every soil is overwritten, the derivative is not. Now `VSmod.f90:5004` | open; comment in the code (`da04f01`) |
 | `VSmod.f90:2906` | Free drainage (type 8) is read but has no effect; lateral gradient (type 5) only prints a message | open |
 | `VSmod.f90:4115` | Head z_s also for bank cells above the water level | open |
 | `ETmod.f90:637` | Uptake of bank elements below the channel bed divided by 1 + UZALFA, but multiplied by the area of the bank only (`VSmod.f90:4413`); the rest is not taken from anywhere | not looked at |
 | `ETmod.f90:651` | Fixed factor 0.5 for soil evaporation; a comment of 2015 says that it should be less than that of short grass. Intended, but not an input | open |
-| `MNmod.f90:839-841` | TA is overwritten with 10 °C in the nitrate component | changed (3.1) |
+| `MNmod.f90:839-841` | TA is overwritten with 10 °C in the nitrate component | changed (3.1): the global TA is no longer overwritten; the nitrate component still uses 10 °C |
 | `MNmod.f90:4194` | Growth table kept only for the last vegetation type | fixed (3.11) |
 | `MNmod.f90:278, 3739` | Immobilisation limit without θ, other rates with θ | open |
 | `MNmod.f90` (Q10M, Q10N) | Undefined if the Q10 option is off | open |
 | `CMmod.f90:1815, 2657` | DISP and PHI ignore the input | open |
 | `CMmod.f90:2081` | the second index of CCPBK is the cell and must be NCETOP, not NCONT; matters with non-linear adsorption only | open |
 | `CMmod.f90:2030` | SUMD is used where SUMS is meant; no effect at present, as both are equal | open |
-| `FRmod.f90:4770` (INCM), `CMmod.f90:2039` (LINKSM) | DBS is subtracted twice from the depth of the bed deep layer. With DBDI = 2·DBS and no loose sediment there is a division by zero; with DBDI < 2·DBS the area of the parent material is negative and the size fractions are wrong if there is loose sediment. Tested with one month of the Slapton example, DBS = 0.1: DBDI = 0.2 gives NaN concentrations from the first hours, yet "Normal completion"; 0.5 and 0.15 run normally (no loose sediment there) | open |
+| `FRmod.f90:4770` (INCM), `CMmod.f90:2039` (LINKSM) | DBS is subtracted twice from the depth of the bed deep layer. With DBDI = 2·DBS and no loose sediment there is a division by zero; with DBDI < 2·DBS the area of the parent material is negative and the size fractions are wrong if there is loose sediment. Tested with one month of the Slapton example, DBS = 0.1: DBDI = 0.2 gives NaN concentrations from the first hours, yet "Normal completion"; 0.5 and 0.15 run normally (no loose sediment there). DBDI > 2·DBS is not sufficient with loose sediment. Now `FRmod.f90:4721, 4809`, `CMmod.f90:2171` | open, question 14 |
 | `is_cc.f90:47`, `plant_cc.f90:106` | ISPLT and XXI never assigned: undefined values | open |
-| `CMmod.f90:655`, `MNmod.f90:839` | With a MED file and timesteps shorter than its interval, snowmelt also gets the 10 °C of the nitrate component (found by reading, not by a run) | see 3.1 |
-| `FRmod.f90:4628-4654` (INCM) | Uncertain, found by reading: the overlap fraction FOLDUM is calculated but never used; FNOLBD gets FNDUM, the fraction of the *cell*. The two are equal only if a cell has one overlap. Would affect the bed layers of the contaminant component | not looked at |
+| `CMmod.f90:655`, `MNmod.f90:839` | With a MED file and timesteps shorter than its interval, snowmelt also gets the 10 °C of the nitrate component (found by reading, not by a run) | fixed (3.1) |
+| `FRmod.f90:4628-4654` (INCM) | The overlap fraction FOLDUM is calculated but never used; FNOLBD gets FNDUM, the fraction of the *cell*. The two are equal only if a cell has one overlap. Affects the bed layers of the contaminant component: the bed is one cell too thin. Now `FRmod.f90:4667` | confirmed, open, question 14 |
 | `ETmod.f90:691` | ETCHK2 is never called, so RDL is not checked | open |
 | `visualisation_interface_centre.f90:335` | The y coordinate of `centroid` uses `GRID_DY(ix)` instead of `iy`; matters if the grid sizes differ | open |
 | `SYmod.f90:1393` | R* limited to 400, so the last Shields class is never reached | open |
@@ -243,6 +244,9 @@ For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the br
 | `OCmod.f90:149` | Local TDC/TFC hide the module variables, so the print times are never set | open |
 | `ZQmod.f90` | Hour of operation counts as 24 − H; −999 m³/s above the table | −999 fixed (1.3), hour open |
 | `visualisation_interface_left.f90` | `snow_dep` in mm with the unit m | open |
+| `VSmod.f90:2874` now (VSINTC) | The storage term η·Δψ does not agree with the table of θ. The solver creates or loses water, 180 mm in `foston100m` | open, question 11 |
+| `VSmod.f90:5090, 5289` now (VSSPR, VSWELL) | Derivatives of springs and wells incomplete or missing; affects only the convergence | open, question 11 |
+| `run_sim.f90:372` now | The limit of the evaporation from channels uses the cross-section without the length of the link | open, question 13 |
 
 ## Doubts and corrections in the sources
 

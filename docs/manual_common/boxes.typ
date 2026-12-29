@@ -52,5 +52,23 @@
   body
 }
 
+// Changes of the program that affect the text above, oldest first: commit, its date, and what changed in a few words.
+//   #changelog(
+//     ("cd2002e", "2026-12-23", [Level above the table: error 1074]),
+//   )
+// Commit and date: git log -1 --format="%h %cs" <commit>
+#let changelog(..entries) = {
+  let colour = rgb("#3f7d58")
+  block(above: 1.4em, below: 1.4em, table(
+    columns: (2.6cm, 1fr),
+    stroke: 0.5pt + colour.lighten(40%),
+    fill: (x, y) => if y == 0 { colour.lighten(75%) } else if x == 0 { colour.lighten(90%) },
+    table.header(table.cell(colspan: 2)[Changelog]),
+    ..for (commit, date, what) in entries.pos() {
+      (table.cell(align: center + horizon)[#raw(commit) \ #text(size: 9pt, date)], table.cell(align: left + horizon, what))
+    },
+  ))
+}
+
 // Text about programs that are no longer in use or not part of the repository.
 #let old-program(body) = _box(rgb("#b8560f"), [Old programs], body)

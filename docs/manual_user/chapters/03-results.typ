@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": changelog, source-note
 #import "../../manual_common/links.typ": manual-ref
 #import "../../manual_common/records.typ": line-ref
 
@@ -45,7 +45,7 @@ Date_yyyy-mm-dd_HH:MM:SS,Time(hours),Outlet_Discharge(m3/s)
 1980-01-01 00:03:45,.06250,0.00000
 ```
 
-The standard timestep of SHETRAN is one or two hours. It is reduced at the start of the simulation and in heavy rain, and then gradually returns to the standard value.
+The standard timestep of SHETRAN is one or two hours. It is halved, several times if necessary, at the start of the simulation, in heavy rain and if there is no valid solution, and doubles again later (@sec-timestep-length).
 
 === `output_Aire_at_Kildwick_Bridge_discharge_sim_regulartimestep.csv`
 
@@ -77,11 +77,20 @@ A log of the files that are read. It is only useful if something does not work. 
 === `output_Aire_at_Kildwick_Bridge_mass_balance.csv`
 
 A very important file, and the first one to look at after a simulation. For every day it contains the cumulative totals, averaged over the catchment (mm).
-First check whether the totals of precipitation, evapotranspiration and discharge are as expected. In the example the precipitation after one year is 886 mm, the evapotranspiration 297 + 79 + 161 mm (canopy evaporation, soil evaporation and transpiration) and the discharge 389 mm. The losses are larger than the precipitation, so the water stored in the catchment has fallen by about 40 mm. The stores have their own columns.
+First check whether the totals of precipitation, evapotranspiration and discharge are as expected. In the example the precipitation after one year is 886 mm, the evapotranspiration 297 + 79 + 161 mm (canopy evaporation, soil evaporation and transpiration) and the discharge 389 mm. The losses are larger than the precipitation, so the water stored in the catchment has fallen by about 40 mm. The stores have their own columns. The snow includes the meltwater on its way through the snowpack, and the soil evaporation includes the evaporation from the snowpack.
+
+#changelog(
+  ("2634694", "2026-12-23", [Meltwater in the snowpack and evaporation from it are included]),
+)
 
 === `output_Aire_at_Kildwick_Bridge_pri.txt`
 
-Another important file. If the simulation does not work, the error messages are at the end of this file. The start contains a lot of other useful information.
+Another important file. If the simulation does not work, the error messages are at the end of this file. The start contains a lot of other useful information. The end also contains the number of timesteps that were calculated again and, with snow, the highest number of amounts of meltwater on their way through a snowpack.
+
+#changelog(
+  ("2634694", "2026-12-23", [Added the highest number of amounts of meltwater]),
+  ("cbff9d7", "2026-12-23", [Added the number of repeated timesteps]),
+)
 
 === `output_Aire_at_Kildwick_Bridge_shegraph.h5`
 
@@ -99,6 +108,17 @@ The phreatic surface levels and the heads for each finite difference cell at the
 
 If the sediment or the contaminant component is used, the sediment discharge (all sediment, and fine sediment) and the relative concentration of the first contaminant at the outlet are written at the same regular intervals as the discharge.
 The depth of the water table is written for selected elements if these are given in the file with unit number 52 (@sec-water-table-points).
+
+=== Output times and hotstart
+
+- The mass balance and the regular output are exactly at their times if these are multiples of the basic timestep TMAX. Otherwise see @sec-timestep-length.
+- If a simulation is continued from a hotstart file, its output files contain only the time after the restart. The totals and the output times continue. The first record in the HDF5 file is the state at the restart, with flows of zero.
+
+#changelog(
+  ("8aa4982", "2026-12-23", [Totals and output times continue after a hotstart]),
+  ("ce51f62", "2026-12-23", [Output exactly at multiples of TMAX]),
+  ("96a81b3", "2026-12-27", [Output times that are dates are no longer one timestep late because of rounding]),
+)
 
 === `river_network_Aire_at_Kildwick_Bridge.txt`
 

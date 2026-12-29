@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 
 == Frame Module <sec-frame>
@@ -28,7 +29,7 @@
   ))[ISYEAR, ISMTH, ISDAY, ISHOUR, ISMIN]
 
 #record("FR6")[TITLE]
-#record("FR7", format: "(*)",
+#record("FR7", format: "(*)", notes: [The end must be after the start (#line-ref("FR5")), otherwise the program stops with error 1070.],
   vars: (
     IEYEAR: [End year of simulation.],
     IEMTH: [End month of simulation.],
@@ -88,14 +89,39 @@
   ))[DTAO, IAOUT, BINFRP, BFRTS1, BFRTS2, BSTORE, PSTART]
 
 #record("FR20", format: "(20A4)")[TITLE]
-#record("FR21", format: "(4F7.0,L7)", notes: [The maximum allowable value for TMAX is 2 hours; larger values are reduced to this. \ With QMAX greater than zero, the simulation stops if the flow in a channel link exceeds QMAX. With zero there is no check. \ In version 4.4.5 PMAX was fixed at 1.0 and PALFA at 0.15, and the values in the file were ignored. Values in older files now take effect. \ The ‘soft start’ facility shortens the timestep at the start of the simulations, to enable the system to cope with imbalances in initial conditions],
+#record("FR21", format: "(4F7.0,L7)", notes: [For the length of the timesteps see @sec-timestep-length. \ PMAX and TMAX must be greater than 0, TMAX at most 2 hours, and QMAX and PALFA not negative. Other values stop the program (error 1070). \ In version 4.4.5 PMAX was fixed at 1.0 and PALFA at 0.15, and the values in the file were ignored. Values in older files now take effect.],
   vars: (
-    PMAX: [Maximum rainfall volume (mm) allowed in one timestep (hours).],
-    PALFA: [Rate of increase of timestep after reduction. The timestep is increased until the basic timestep TMAX is reached.],
-    QMAX: [Maximum river discharge (m#super[3]/s) allowed.],
-    TMAX: [Basic timestep (hours).],
-    BSOFT: [=TRUE to activate ‘soft start’ facility. Ignored if the simulation starts from a hotstart file.],
+    PMAX: [Maximum depth of rainfall (mm) in one timestep, at any station. Usually 1.0.],
+    PALFA: [Sets how soon the timestep can grow again after a reduction. Usually 0.15, that is after 5 timesteps.],
+    QMAX: [Maximum discharge (m#super[3]/s) in a channel link. Above it, the timestep is calculated again with half its length. \= 0 for no check.],
+    TMAX: [Basic timestep (hours), which is also the longest one.],
+    BSOFT: [\= .TRUE. for a ‘soft start’: short timesteps at the start of the simulation, as the initial conditions may not be in balance. Ignored if a simulation is continued from a hotstart file.],
   ))[PMAX, PALFA, QMAX, TMAX, BSOFT]
+
+=== Length of the timesteps <sec-timestep-length>
+
+A timestep has the length TMAX, TMAX/2, TMAX/4 and so on. Every multiple of TMAX is the end of a timestep.
+
+- *Shorter.* The timestep is halved until the rainfall in it is not above PMAX. During the soft start and while snow can melt (0.5 hours at most) it is limited as well.
+- *Calculated again.* A timestep without a valid solution is calculated again with half its length. This happens if a correction of the overland or channel flow creates water or does not converge (1024, 1030, 1060), if the subsurface does not converge (1039), or if the discharge in a channel link is above QMAX (1029). If this does not help down to 0.0003 hours, the program stops with error 1073, which names the reason. The number of repeats is at the end of the PRI file.
+- *Longer.* The timestep can double if the last _n_ timesteps were valid, and if the calculated values are low or the last _n_ timesteps had the same length. PALFA sets _n_ (@tab-palfa). With PALFA = 0 the timestep never grows again.
+- *Output and hotstart intervals* that are multiples of TMAX are reached exactly. With other intervals, a line of the mass balance or a set of hotstart data comes at the end of the first timestep after this time, and the regular output is averaged over parts of timesteps.
+
+#figure(
+  table(columns: 6, align: center,
+    table.header[PALFA][0.05][0.10][0.15][0.25][≥ 1],
+    [_n_], [15], [8], [5], [4], [1],
+  ),
+  caption: [Number of valid timesteps before the timestep can double: ln 2 / ln(1 + PALFA), rounded up],
+) <tab-palfa>
+
+#changelog(
+  ("0e91689", "2026-12-23", [Checks of #line-ref("FR7") and #line-ref("FR21"): error 1070, warning 1072. TMAX above 2 hours is no longer reduced]),
+  ("3c712ab", "2026-12-23", [Lengths TMAX, TMAX/2, TMAX/4 …; new meaning of PALFA]),
+  ("cbff9d7", "2026-12-23", [Timesteps without a valid solution are calculated again; QMAX no longer stops the program; error 1073]),
+  ("396668b", "2026-12-23", [Also if the subsurface does not converge]),
+  ("7a9d2ae", "2026-12-27", [Doubling also depends on the calculated values]),
+)
 
 #record("FR22", format: "(20A4)", only-if: [IAOUT=2 (#line-ref("FR13"))])[TITLE]
 #record("FR23", format: "(10L7)", notes: [The values are read in but have no effect in the current version.],
@@ -124,13 +150,27 @@
     Component execution control parameters]
 
 #record("FR26", format: "(20A4)")[TITLE]
-#record("FR27", format: "(2L7, 2F7.2)",
+#record("FR27", format: "(2L7, 2F7.2), then (*)", notes: [MODE and the date are optional; without them, MODE is 0. The date (IHYEAR to IHMIN) is only for MODE = 2. \ With MODE = 1 or 2, sediment, contaminants and nitrate start from their own input files (warning 1081), and hotstart data are written to a new file with `_new` at the end of its name. \ Files in the format of older versions can still be read, but the simulation is then not continued exactly (warning 1081). \ Without usable data in the file, the program stops with error 1080. \ For the procedure see the Setup Guide.],
   vars: (
     BHOTRD: [\= .TRUE. for reading of initial conditions from hotstart file.],
     BHOTPR: [\= .TRUE. for printing of relevant variables on hotstart file.],
-    BHOTTI: [Time (hours) for hotstart of simulation.],
-    BHOTST: [Timestep (hours) for storing data on hotstart file.],
-  ))[BHOTRD, BHOTPR, BHOTTI, BHOTST]
+    BHOTTI: [The first hotstart data at or after this time (hours) are read.],
+    BHOTST: [Interval (hours) for writing hotstart data. They are also written at the end of the simulation. \= 0 for the end only.],
+    MODE: [Use of the hotstart data. \
+      \= 0 to continue the simulation that wrote them, exactly as if it had not stopped. \
+      \= 1 as initial state (water, snow) at the start of the simulation (#line-ref("FR5")). \
+      \= 2 as initial state at the date that follows.],
+    IHYEAR: [Year, and in the same way month, day, hour and minute, at which the simulation starts.],
+  ))[BHOTRD, BHOTPR, BHOTTI, BHOTST, MODE, IHYEAR, IHMTH, IHDAY, IHHOUR, IHMIN]
+
+#changelog(
+  ("371ffd2", "2026-12-23", [Error 1080 if there are no usable hotstart data]),
+  ("3258d4f", "2026-12-23", [New file format; a simulation is continued exactly (water, snow)]),
+  ("8a2ac66", "2026-12-23", [The same with sediment]),
+  ("a2e9861", "2026-12-23", [The same with contaminants]),
+  ("acdee08", "2026-12-23", [The same with nitrate]),
+  ("b95f6de", "2026-12-23", [Added MODE and the date]),
+)
 
 #record("FR28")[TITLE]
 #record("FR29", format: "(5I7)", notes: [NRAIN must be equal to or greater than NM. In the case that NRAIN = NM, one would normally expect the meteorological and rain codes also to be the same, that is NRAINC = NMC (lines #line-ref("FR43")-#line-ref("FR47")).],

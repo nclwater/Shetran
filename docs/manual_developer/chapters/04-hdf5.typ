@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": code-warning, long-table
+#import "../../manual_common/boxes.typ": changelog, code-warning, long-table
 #import "../../manual_common/links.typ": manual-ref
 
 = Structure of the HDF5 Output File <ch-hdf5>
@@ -223,5 +223,10 @@ The tables show the units in the usual notation. In the file they are plain text
 - In the datasets `value` the time is the last dimension, but the first one in the Fortran interface of HDF5.
 - The value −1 stands for missing data: grid squares outside the catchment or outside the mask of the item, and banks or links that do not exist. In some variables, such as `ph_depth`, −1 can also be a real value. The unused constant `spatial1` also contains the largest real number (about 3.4 · 10#super[38]).
 - Use the attributes `basis`, `scope`, the limits, `element nos.`, `element types` and `extra` to reconstruct the geometry.
+- The first time is not always 0. After a hotstart, the file starts at the time of the restart. The first record is then the state at this time, with flows of 0.
 - Expect both grids and lists of elements.
 - Expect the number of the sediment fraction or contaminant at the end of the names of some subgroups, and spaces at the start of all of them.
+
+#changelog(
+  ("8aa4982", "2026-12-23", [First record after a hotstart is the state at the restart]),
+)

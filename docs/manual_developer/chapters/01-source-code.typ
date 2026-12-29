@@ -1,3 +1,4 @@
+#import "../../manual_common/boxes.typ": changelog
 #import "../../manual_common/links.typ": manual-ref
 
 = The Source Code and its Documentation <ch-source-code>
@@ -10,7 +11,7 @@ SHETRAN is written in Fortran. The source code is in the folder `src`, with one 
   table(columns: (3.6cm, 1fr, 5.4cm), align: (center, left, left),
     table.header([Folder], [Contents], [Main modules]),
     [`src`], [main program], [`Shetran` (program)],
-    [`driver`], [control of the simulation, command line, selection of the rundata file], [`run_sim`, `rest`, `getdirqq`],
+    [`driver`], [control of the simulation, hotstart, command line, selection of the rundata file], [`run_sim`, `rest`, `mod_hotstart`, `getdirqq`],
     [`frame`], [catchment frame, opening and reading of the main files, printed output], [`FRmod`],
     [`core`], [array limits, constants, kinds and shared state], [`sglobal`, `mod_parameters`, `AL_C`, `AL_D`, `AL_G`],
     [`evapotranspiration`], [interception and evapotranspiration], [`ETmod`],
@@ -22,10 +23,20 @@ SHETRAN is written in Fortran. The source code is in the folder `src`, with one 
     [`nitrate`], [nitrate component], [`MNmod`],
     [`visualisation`], [visualisation plan and HDF5 output], [`visualisation_*`],
     [`resource`], [template for the version information of the Windows program], [-],
-    [`util`], [reading of input data, error handling, numerical tools], [`mod_load_filedata`, `mod_error`, `utilsmod`],
+    [`util`], [reading of input data, time series, length of the timesteps, storage of the state, error handling, numerical tools], [`mod_load_filedata`, `mod_time_series`, `mod_time_control`, `mod_state_store`, `mod_error`, `utilsmod`],
   ),
   caption: [Folders of the source code],
 ) <tab-source-folders>
+
+The folder `test` contains unit tests, for example of the timesteps, the time series and the hotstart file. The option `--test` of the build scripts builds and runs them; `test/README.md` describes them. The models in the folder `examples` test the whole program (`examples/README.md`).
+
+#changelog(
+  ("f51a4da", "2026-12-23", [Added `mod_time_control`]),
+  ("9cdde4b", "2026-12-23", [Added `mod_time_series`]),
+  ("4dd11dc", "2026-12-23", [Added `mod_state_store`]),
+  ("3258d4f", "2026-12-23", [Added `mod_hotstart`]),
+  ("cc1ac61", "2026-12-28", [Added the option `--test`]),
+)
 
 == FORD <sec-ford>
 

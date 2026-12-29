@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": changelog, source-note
 #import "../figures/frame.typ": computational-elements, data-exchange, execution-order, timestep-example
 
 = Frame Module <ch-frame>
@@ -54,20 +54,29 @@ The SY and CM components are called, if required, at the end of a timestep, when
 Each of the components of SHETRAN uses the same timestep, but the timestep can vary throughout a simulation.
 During dry periods the timestep can be relatively large (a basic timestep of one or two hours is often used).
 During a storm event rates of infiltration into the ground and surface runoff can both vary rapidly, so a smaller timestep must be used.
-The timestep is modified in SHETRAN based on user-defined criteria for rates of rainfall.
+A timestep has the length TMAX of the basic timestep, or TMAX/2, TMAX/4 and so on. Every multiple of TMAX is the end of a timestep.
+
 A maximum amount of rainfall allowed in any one timestep is specified.
-If the rainfall rate within the current timestep exceeds this figure, the timestep is reduced (see example in @fig-timestep).
-At the end of the rainfall event, the timestep is increased by a fixed ratio until the basic timestep is again reached.
+If the rainfall in the timestep would exceed this figure, the timestep is halved until it does not (see example in @fig-timestep).
 
-The program shortens the timestep in three further cases:
+There are three further reasons for shorter timesteps:
 
-- At the start of a simulation it begins with 5% of the basic timestep, which then grows by 3% in each of about 100 steps. This is not done after a hotstart.
+- At the start of a simulation the timestep is at most 5% of the basic timestep. This limit then grows by 3% in each of about 100 steps. This ‘soft start’ is optional, and is not used if a simulation is continued from a hotstart file.
 - It is at most 0.5 hours when there is a snowpack and the air temperature is above 0~°C.
-- It is divided by 10 or 100 after convergence errors.
+- A timestep without a valid solution is calculated again from its start with half the length. This is the case if the subsurface or the surface flow does not converge, if a correction of the surface flow creates more than 0.01~mm of water in an element, or if the discharge in a channel is above a given maximum.
+
+The timestep doubles again if no such repeat was necessary in the last $n$ timesteps, and if either the values that measure the quality of the solution are low, or the last $n$ timesteps had the same length. The number $n$ follows from the growth parameter $alpha$ (PALFA) as $ln 2 \/ ln(1 + alpha)$, rounded up, so that the timestep grows on average by the fraction $alpha$ in each step while it waits.
 
 #figure(timestep-example,
   caption: [Example of timestep calculations. Basic timestep = TMAX; maximum rainfall allowed per timestep = 0.5 mm],
 ) <fig-timestep>
+
+#changelog(
+  ("3c712ab", "2026-12-23", [Timesteps are TMAX, TMAX/2, TMAX/4 …, and double instead of growing by a fixed ratio]),
+  ("cbff9d7", "2026-12-23", [Timesteps without a valid solution are calculated again; before, the next one was divided by 10 or 100]),
+  ("396668b", "2026-12-23", [Also if the subsurface does not converge]),
+  ("7a9d2ae", "2026-12-27", [Doubling also depends on the calculated values]),
+)
 
 == Data passed between flow modules
 

@@ -1,3 +1,4 @@
+#import "../../../manual_common/boxes.typ": changelog
 #import "../../../manual_common/records.typ": *
 
 == Nitrate Component <sec-nitrate>
@@ -278,9 +279,20 @@ The first depth must be zero and the depths must increase.
   row(format: "I")[NBOTCE],
 )
 
+=== Time of the external inputs <sec-nitrate-additions>
+
+This applies to the external carbon and nitrogen inputs below.
+
+- An input is applied in the timestep that contains its time, including the minutes. There can be several inputs in one timestep.
+- Inputs before the start of the nitrate simulation are skipped, with warning 1079. This start is the date of the contaminants in #line-ref("FR7d"), or the start of the simulation if that is later. The initial carbon and nitrogen should contain them.
+
+#changelog(
+  ("7ffa3f4", "2026-12-23", [Minutes are used, several inputs in one timestep are possible, earlier inputs are skipped]),
+)
+
 === External Carbon Inputs
 
-#between[The following are repeated for each external carbon (which includes organic nitrogen) input. The file must end with one more line #line-ref("MNFC01") and a time after the end of the simulation. The minutes are ignored.]
+#between[The following are repeated for each external carbon (which includes organic nitrogen) input. The file must end with one more line #line-ref("MNFC01") and a time after the end of the simulation. For the time at which an input is applied see @sec-nitrate-additions.]
 
 #record(":MNFC01",
   row()[Time for Carbon Inputs],
@@ -319,7 +331,7 @@ The first depth must be zero and the depths must increase.
 
 === External Nitrogen Inputs
 
-#between[The following are repeated for each external inorganic nitrogen (fertilizer) input. The file must end with one more line #line-ref("MNFN01") and a time after the end of the simulation. The minutes are ignored.]
+#between[The following are repeated for each external inorganic nitrogen (fertilizer) input. The file must end with one more line #line-ref("MNFN01") and a time after the end of the simulation. For the time at which an input is applied see @sec-nitrate-additions.]
 
 #record(":MNFN01",
   row()[Time for Fertilizer Inputs],
@@ -349,11 +361,17 @@ The first depth must be zero and the depths must increase.
 )
 
 #record(":MNP10",
-  row(repeat: [NV])[Number of data values for each plant type (at most 30)],
+  row(repeat: [NV])[Number of data values for each plant type (at most 30, otherwise error 1076)],
   row(format: "I")[IVAL],
 )
 
 #record(":MNP11",
-  row(repeat: [NV], notes: [*The current version keeps only the table of the last vegetation type. The tables of the other types are read in but not used correctly.* \ After the last time in the table the density function is 1.])[Pairs of values of density function and times(days from the start of the simulation)],
+  row(repeat: [NV], notes: [One table for each vegetation type. It does not repeat every year. After the last time in the table the last value is kept, so there is no more uptake; if this is before the end of the simulation, there is a warning (1075).])[Pairs of values of density function and times(days from the start of the simulation)],
   row(format: "F")[CDI(JTAB),CDIT(JTAB) JTAB=1,IVAL],
+)
+
+#changelog(
+  ("68c9464", "2026-12-23", [More than 30 values: error 1076]),
+  ("ad08e39", "2026-12-23", [Each vegetation type has its own table]),
+  ("499ff18", "2026-12-23", [The last value is kept; warning 1075]),
 )

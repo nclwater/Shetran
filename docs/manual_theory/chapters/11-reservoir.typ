@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": code-warning, source-note
+#import "../../manual_common/boxes.typ": changelog, code-warning, source-note
 #import "../../manual_common/links.typ": input-line, manual-ref
 #import "../figures/reservoir.typ": lake-boundaries
 
@@ -51,10 +51,14 @@ There is a single operation per day, so a column stays active for 24 hours.
 
 #code-warning(source: "ZQmod.f90, get_ZQTable_value")[
   - The column is chosen when 24 − H hours of each day of the simulation have passed, with H the hour of operation in the file. Only for H = 0 and H = 12, in a simulation that starts at midnight, this is the hour of the day.
-  - The discharge is not interpolated but taken from the first row whose level is not below $Z_"u"$. Above the last row it is set to −999~m#super[3]/s.
+  - The discharge is not interpolated but taken from the first row whose level is not below $Z_"u"$. Above the last row the program stops with an error (1074).
   - If $Z_"u"$ is below the lowest level of the columns at the hour of operation, the program writes a warning and keeps the previous column.
   - $Z_"u"$ is the water level in the upstream channel link, not that of the lake element.
 ]
+
+#changelog(
+  ("cd2002e", "2026-12-23", [Water level above the last row: error 1074; −999~m#super[3]/s is no longer used]),
+)
 
 == Tests
 

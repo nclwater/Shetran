@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": changelog, source-note
 #import "../../manual_common/links.typ": input-line, manual-ref
 #let line(code) = [line #input-line(code)]
 #let example(name) = raw("examples/" + name)
@@ -129,7 +129,11 @@ The header of the table contains `Z` and at least one `ZQ` column. Each column i
 Each day at the operation hour the column for the current water level is activated. For the following 24 hours the discharge is looked up in this column for the current water level.
 The hour of operation H is counted differently from what one would expect, as the column changes 24 − H hours after the start of each day of the simulation; see the box in #manual-ref("user", "sec-zq-file").
 
-The number of rows is free, but they must cover all water levels that may occur in the simulation: above the last row the discharge is set to −999 m#super[3]/s. The interval should be small enough to avoid large steps in the discharge. An interval of 0.001 m has given good results.
+The number of rows is free, but they must cover all water levels that may occur in the simulation: above the last row the simulation stops with error 1074. The interval should be small enough to avoid large steps in the discharge. An interval of 0.001 m has given good results.
+
+#changelog(
+  ("cd2002e", "2026-12-23", [Water level above the last row: error 1074]),
+)
 
 *Example.* #example("reservoir-ZQmodule-example") contains three tables: for the dynamic weir at Crummock and for the lake outlets of Buttermere and Loweswater.
 

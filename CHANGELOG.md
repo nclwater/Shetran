@@ -86,6 +86,7 @@ Documentation:
 
 - the user manual is now written in Typst (`docs/manual_user`) instead of Word, with links between input lines, tables, figures and sections
 - new manuals for setting up a catchment (`docs/manual_setup`), for the equations and algorithms (`docs/manual_theory`) and for developers (`docs/manual_developer`), made from the documents of the SHETRAN web page and of the repository. They were checked against the code; boxes mark where the program differs
+- the four manuals describe the changes above. Boxes with the title "Changelog" list the commits that changed the program at this place
 - `build.bat` and `build.sh` build the PDFs with `--manual` or `--manual-only`; CMake has the target `user_manual` (option `ENABLE_USER_MANUAL`)
 
 ## V4.7.5 121026
