@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": long-table, source-note, symbols, unit
+#import "../../manual_common/boxes.typ": code-warning, long-table, source-note, symbols, unit
 #import "../../manual_common/links.typ": input-line, manual-ref
 
 // abbreviations for the many upright indices
@@ -245,6 +245,10 @@ Erosion and the compaction of loose sediment do not change the amount of soil an
 A plant model for uptake, storage and recycling of contaminants is part of the component, but the publication does not describe it in detail.
 Uptake follows a linear form of the Michaelis-Menten equation @barber1984. Each type of plant in a column has two stores, and the size of one of them follows the canopy leaf area index given for the plant.
 
+#code-warning(source: "is_cc.f90, ISPLT; plant_cc.f90, XXI")[
+  Uptake of contaminants by plants does not take place: the switch ISPLT and the efficiency $zeta$ are never set. This does not concern the uptake of nitrate (@sec-mn-plants).
+]
+
 === Several contaminants
 
 The complete set of equations for columns and links is solved for each contaminant.
@@ -398,3 +402,10 @@ A complex model cannot be validated once and for all. A record of its performanc
   ),
   caption: [Parameters of the contaminant component. Input lines: #manual-ref("user", "sec-contaminants")],
 ) <tab-cm-parameters>
+
+#code-warning(source: "CMmod.f90, PHI and DISP")[
+  Two parameters are fixed, whatever the input file contains (lines #input-line("CM57"), #input-line("CM59") and #input-line("CM61")):
+
+  - fraction of mobile pore water $ph = 0.5$
+  - dispersion coefficient of soil and rock $D = 3 dot 10^(-8)$~#unit("m^2 s^-1")
+]

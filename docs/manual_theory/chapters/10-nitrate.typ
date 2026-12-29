@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": long-table, source-note, symbols, unit
+#import "../../manual_common/boxes.typ": code-warning, long-table, source-note, symbols, unit
 #import "../../manual_common/links.typ": input-line, manual-ref
 #import "../figures/nitrate.typ": carbon-nitrogen-pools, nitrogen-cycle
 
@@ -152,6 +152,8 @@ $ e_"o"^T = Q_(10,"o")^((T - 30) \/ 10) $ <eq-mn-temperature>
   / $Q_(10,"o")$: factor by which decomposition speeds up for a warming of 10 #sym.degree\C
 ]
 
+The program uses this equation if the $Q_10$ option is chosen. Otherwise it interpolates between fixed values: for decomposition 0 at 0 #sym.degree\C, 0.2 at 10 #sym.degree\C, 0.5 at 20 #sym.degree\C and 1 at 30 #sym.degree\C, and for nitrification the same, but 0 already at 2 #sym.degree\C.
+
 The factor for the matric potential $psi$ (in m) is 1 for moist soil and becomes smaller towards both the saturated and the dry state (log to the base 10):
 
 $ e_"o"^psi = #branches(
@@ -168,6 +170,8 @@ Nitrification and volatilisation have factors of the same kind @rijtema1991 @van
 $ xi_"n" = k_"n" e_"n"^T e_"n"^psi n_NH4 $ <eq-mn-nitrification>
 
 $ xi_"v" = k_"v" e_"v"^T n_NH4 $ <eq-mn-volatilisation>
+
+For $e_"v"^T$ the program uses the factor for decomposition, $e_"o"^T$.
 
 === Mineralisation and immobilisation <sec-mn-mineralisation>
 
@@ -259,6 +263,10 @@ The right side of @eq-mn-transport-dynamic contains, in this order, vertical dis
 
 *Soil temperature* follows from the equation of heat conduction, with the air temperature at the surface and no heat flux at a given depth.
 
+#code-warning(source: "MNmod.f90, MNCONT and MNTEMP")[
+  The air temperature is set to *10~°C* at all times, and 2~°C are added for the surface. The soil therefore always has 12~°C, and the seasons have no effect on the transformations.
+]
+
 *Order of the solution.* In each timestep the transformations are calculated after the water flow and before the transport of nitrate, with an implicit finite difference scheme and iterations:
 
 + carbon in manure
@@ -296,6 +304,8 @@ $ P^* = ((M^t - M^(t-1)) N F_"r") / (Delta t thin D_"l") $ <eq-mn-plant-uptake>
   / $D_"l"$: thickness of the layer (m)
   / $P^*$: potential uptake of nitrogen (#unit("kg m^-3 s^-1"))
 ]
+
+The program multiplies this by a fixed factor of 0.5. It also has fixed values for $L_"max"$ (2) and the density of the plant material.
 
 If the mass decreases, the plants have been harvested or have lost their leaves for the winter. The uptake is then zero.
 

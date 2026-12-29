@@ -49,3 +49,5 @@ The water flow component consists of 4 modules:
 / OC: overland/channel;
 / VSS: variably saturated subsurface;
 / SM: snowmelt.
+
+Two modules were added after V3.4: MN for the transformation of nitrogen (@ch-nitrate) and ZQ for the outflow from reservoirs (@ch-reservoir).

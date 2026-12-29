@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note, symbols, unit, unnumbered
+#import "../../manual_common/boxes.typ": code-warning, source-note, symbols, unit, unnumbered
 #import "../../manual_common/links.typ": input-line, manual-ref
 #let line(code) = [line #input-line(code)]
 #let Line(code) = [Line #input-line(code)]
@@ -79,6 +79,10 @@ When the soil dries out, the larger pores no longer hold any water. The flow is 
 As for the characteristic function, the composition of the soil in texture and structure is the most important factor.
 
 The conductivity function is also required for any rock in the catchment, but there are few data on $K$-$theta$ values for rocks.
+
+#code-warning(source: "VSmod.f90, VSSOIL")[
+  The program uses an Averjanov function with $n = 2$ for *all* soils and rocks. Pairs of $K$-$theta$ values, the van Genuchten parameters and other values of $n$ have no effect on the conductivity. The methods below are described as in the report.
+]
 
 === Pairs of $K$-$theta$ values
 

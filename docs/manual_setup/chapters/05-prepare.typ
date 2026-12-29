@@ -121,7 +121,7 @@ The folder of the programs contains three executables:
 
 / SHETRAN-Prepare: reads the library file and its maps and time series, and creates the standard input files, e.g. `input_Aire_at_Kildwick_Bridge_frd.txt`
 / SHETRAN: reads these files and writes the output, e.g. `output_Aire_at_Kildwick_Bridge_pri.txt`
-/ `start.exe`: runs both, first SHETRAN-Prepare, then SHETRAN
+/ `start.exe`: runs both, first SHETRAN-Prepare, then SHETRAN. It comes with the download of the programs and is not part of the repository
 
 To run the simulation, double-click on `start.exe` and select the library file in the folder of the example. The simulation ends after a few minutes.
 

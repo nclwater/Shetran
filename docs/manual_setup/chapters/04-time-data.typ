@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note, symbols, unit, unnumbered
+#import "../../manual_common/boxes.typ": code-warning, source-note, symbols, unit, unnumbered
 #import "../../manual_common/links.typ": input-line, manual-ref
 #let line(code) = [line #input-line(code)]
 #let Line(code) = [Line #input-line(code)]
@@ -25,11 +25,11 @@ Full meteorological data are given at regular intervals, normally hourly. For ea
 
 The measured potential evapotranspiration (mm/h) can also be entered but is not essential.
 
-*Meteorological data file (MED).* This file can be used if full data at regular intervals are available for the whole simulation. The data must be in the correct format. A program (`met2fullshe.f`) is available that converts data from a weather station with a Campbell logger to this format.
+*Meteorological data file (MED).* This file can be used if full data at regular intervals are available for the whole simulation. The data must be in the correct format. A program (`met2fullshe.f`, not part of the repository) converts data from a weather station with a Campbell logger to this format.
 With a MED file the actual evapotranspiration can be calculated with the Penman-Monteith equation, or with the ratio of actual to potential evapotranspiration (@sec-et-parameters).
 However, missing data are difficult to fill in, and the file is considerably larger than the rainfall (PRD) and potential evaporation (EPD) files.
 
-*Rainfall file (PRD) and potential evaporation file (EPD).* Full meteorological data can be converted to rainfall in a PRD file and potential evaporation in an EPD file. A program (`met2she.f`) is available that converts data from a weather station with a Campbell logger.
+*Rainfall file (PRD) and potential evaporation file (EPD).* Full meteorological data can be converted to rainfall in a PRD file and potential evaporation in an EPD file. A program (`met2she.f`, not part of the repository) converts data from a weather station with a Campbell logger.
 The actual evapotranspiration can then only be calculated with the ratio of actual to potential evapotranspiration, as the information is not sufficient for the Penman-Monteith equation (@sec-et-parameters).
 However, missing rainfall or potential evaporation is easy to fill in, and the files are considerably smaller than the MED file.
 
@@ -125,17 +125,25 @@ The number of categories of each type is specified in #line("VS11"). Elements wi
   caption: [Lateral boundary conditions of the subsurface],
 ) <tab-lateral-types>
 
+#code-warning(source: "VSmod.f90, VSBC")[
+  Head gradient data have no effect. The program only writes a message.
+]
+
 === Flow in or out of the base of the catchment
 
-*Flow data.* Normally there is no flow through the base of a catchment. In some cases, however, the base is not an impermeable layer, for example if there is flow to or from a deep aquifer. This flow (#unit("m^3 s^-1")) can be specified for any element.
+*Flow data.* Normally there is no flow through the base of a catchment. In some cases, however, the base is not an impermeable layer, for example if there is flow to or from a deep aquifer. This flow (#unit("m s^-1"), positive into the catchment) can be specified for any element.
 
-The number of categories of base flow conditions is specified in #line("VS11"). Elements with such a condition are given the number 7 in #line("VS17") and their category in #line("VS18"). The flows over time of each category are given in a BHB file in #breakpoint.
+The number of categories of base flow conditions is specified in #line("VS11"). Elements with such a condition are given the number 6 in #line("VS17") and their category in #line("VS18"). The flows over time of each category are given in a BFB file in #breakpoint.
 
 *Head data.* These specify a fixed head at the base of any element. In the simulation of a hillslope plot in West Cumbria @parkin1999 the whole base had a head of −1 m.
 
 The number of categories of head conditions at the base is specified in #line("VS11"). Elements with such a condition are given the number 7 in #line("VS17") and their category in #line("VS18"). The heads over time of each category are given in a BHB file in #breakpoint.
 
 *Free drainage* can be specified for any element. The number of categories is specified in #line("VS11"). Elements with free drainage are given the number 8 in #line("VS17") and their category in #line("VS18").
+
+#code-warning(source: "VSmod.f90, VSLOWR")[
+  Free drainage has no effect; the base is treated as impermeable. A small flow out of the base or a fixed head can be used instead.
+]
 
 == Snowmelt data (optional) <sec-snowmelt-data>
 
@@ -144,7 +152,7 @@ The accumulation and melting of a snowpack have an important effect on the hydro
 === Degree-day factor
 
 This is the simpler method. It relies on the fact that, of all meteorological variables, the air temperature is usually the most highly correlated with the rate of snowmelt @zuzel1975.
-The snowmelt depends on the air temperature (snow melts above 0~°C), on the degree-day factor and on the specific gravity of the snow, which is usually around 0.1 for new snow and increases as the snow gets older.
+The snowmelt depends on the air temperature (the program lets snow melt only above 2~°C, see #manual-ref("theory", "ch-snowmelt")), on the degree-day factor and on the specific gravity of the snow, which is usually around 0.1 for new snow and increases as the snow gets older.
 
 The degree-day factor is empirical and varies considerably between sites, depending for example on the vegetation, slope, aspect and weather patterns. #cite(<morris1985>, form: "prose", supplement: [p. 159]) gives values for several sites. #cite(<martinec1975>, form: "prose", supplement: [p. 91]) shows that the simulation can be improved by modifying the factor for the snow density.
 Take care with the units:

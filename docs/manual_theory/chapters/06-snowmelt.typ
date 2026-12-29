@@ -145,6 +145,7 @@ The heat flux from this phase change (condensation or evaporation of vapour) is 
 $ V = [L_(v w) + L_(w i) - cp(i) macron(T)] E $ <eq-heat-phase-change>
 
 where $L_(v w)$ = latent heat of vaporisation of water and $L_(w i)$ = latent heat of fusion of ice.
+With $E$ from @eq-sublimation, which is positive for evaporation, this is a loss of heat; the program therefore subtracts it in @eq-heat-total.
 
 Finally the total heat flux HFT (apart from the contribution MH) is calculated as
 
@@ -154,7 +155,7 @@ For neutral conditions in the boundary air layer (no gradient in air temperature
 
 $ D_h = (kappa^2 u) / [ln((z' - Z - d) / z_o)]^2 $ <eq-transfer-neutral>
 
-where $kappa$ = von Karman's constant (= 0.41); $u$ = wind speed, measured at $z'$, the height of the anemometer above the solid ground surface; $Z$ = snowpack thickness at the anemometer site; $d$ = zero plane displacement; and $z_o$ = the aerodynamic roughness of the snow surface.
+where $kappa$ = von Karman's constant (= 0.4 in the program); $u$ = wind speed, measured at $z'$, the height of the anemometer above the solid ground surface; $Z$ = snowpack thickness at the anemometer site; $d$ = zero plane displacement; and $z_o$ = the aerodynamic roughness of the snow surface.
 
 For stable or unstable conditions, a correction to @eq-transfer-neutral is implemented, following a method by #cite(<price1976>, form: "prose").
 For stable conditions ($T_a > T_s$), $D_h$ is replaced by
@@ -172,6 +173,10 @@ The Richardson number is
 $ "Ri" = g (z' - Z - d) ((T_a - T_s) / u^2) 1 / ((T_a + 273)) $ <eq-richardson>
 
 where $g$ = acceleration due to gravity and the temperatures are in~°C.
+
+#code-warning(source: "SMmod.f90, SM")[
+  The thickness $Z$ of the snowpack is not subtracted in @eq-transfer-neutral and @eq-richardson: the program uses $z' - d$.
+]
 
 Meteorological data used in the energy budget method consist of: precipitation, $P$; wind speed, $u$; air temperature, $T_a$; specific humidity, $q_a$; and net radiation, $R_n$; all measured at a height $z'$ above the ground.
 

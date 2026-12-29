@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": long-table, source-note, symbols, unit, unnumbered
+#import "../../manual_common/boxes.typ": code-warning, long-table, source-note, symbols, unit, unnumbered
 #import "../../manual_common/links.typ": input-line, manual-ref
 
 = Sediment Transport <ch-sediment>
@@ -203,6 +203,10 @@ where $rho_s$ is the density of the sediment particles (#unit("kg m^-3")), $D_50
 $ R_* = max[0.03, med (D_50 (tau \/ rho)^0.5) / nu] $ <eq-sed-reynolds>
 
 with $nu$ the kinematic viscosity of water (#unit("m^2 s^-1")). The value 0.03 is a lower limit.
+
+#code-warning(source: "SYmod.f90, SYCRIT")[
+  $R_*$ is also limited to at most 400. The last class of @tab-sed-shields is therefore never used; for coarse sediment the factor is $0.03 times 400^0.1 = 0.0546$ instead of 0.056.
+]
 
 The Shields curve was made for sediment without cohesion.
 For other soils there is the relation that #cite(<smerdon1961>, form: "prose") found in experiments:

@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": code-warning, source-note
 #import "../figures/overland-channel.typ": flow-type-key, flow-types, overbank-cases, overland-processes
 
 = Overland and Channel Flow <ch-overland-channel>
@@ -80,6 +80,11 @@ $ macron(C) = alpha C_u + (1 - alpha) C_d $ <eq-mean-conveyance>
 
 where $C_u$ and $C_d$ are the values of conveyance at the upstream and downstream channel links and $alpha$ is a weighting coefficient between 0 and 1.
 Similarly, weighted means for the values of $K_x h_o^(5\/3)$ and $K_y h_o^(5\/3)$ between two adjacent grid squares or bank elements are used in @eq-flow-x and @eq-flow-y.
+
+#code-warning(source: "OCmod2.f90, OCQGRD and OCQLNK")[
+  No weighting coefficient can be set. The conveyance is calculated with the water depth of the *upstream* element only, i.e. $alpha = 1$.
+  Between two grid squares the Strickler coefficient is the mean of both, weighted with the distances. For water depths below 1~mm the conveyance is smoothed towards zero.
+]
 
 == Overbank flow <sec-overbank>
 

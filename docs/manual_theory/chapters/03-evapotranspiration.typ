@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note, symbols, unit
+#import "../../manual_common/boxes.typ": code-warning, source-note, symbols, unit
 #import "../../manual_common/links.typ": manual-ref
 #import "../figures/evapotranspiration.typ": canopy-cover, et-processes, et-ratio, transpiration-model
 
@@ -127,6 +127,12 @@ Several of these parameters vary seasonally.
 It is assumed that transpiration occurs at the actual rate and from the total leaf area.
 However, if the canopy is totally wetted (i.e. the canopy storage $C$ exceeds the canopy storage capacity $S$, which is the amount of moisture needed to wet the canopy totally) evaporation of intercepted water occurs at the potential rate so transpiration must be zero.
 Evaporation from bare soil is assumed to occur at the actual rate weighted according to the proportion of ground which is not covered by vegetation.
+
+#code-warning(source: "ETmod.f90, ET (evaporation of soil and plants)")[
+  - Evaporation from bare soil is multiplied by an additional fixed factor of *0.5*.
+  - There is no transpiration while water stands on the surface.
+  - The actual evapotranspiration equals the potential value where the soil water potential is zero or positive. It is not reduced near saturation, i.e. above the anaerobiosis point.
+]
 
 == Interception of rainfall <sec-interception>
 

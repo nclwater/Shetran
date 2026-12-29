@@ -37,7 +37,7 @@ If only maps are available:
 
 === Input lines
 
-The catchment grid is specified in #line("FR35"). A maximum of 72 elements in the x direction is permitted. The grid sizes are specified in #line("FR9") for the x direction and in #line("FR11") for the y direction.
+The catchment grid is specified in #line("FR35"). The grid can have up to 1000 squares in each direction (#manual-ref("user", "tab-array-sizes")). The grid sizes are specified in #line("FR9") for the x direction and in #line("FR11") for the y direction.
 
 == Ground surface elevations <sec-elevations>
 

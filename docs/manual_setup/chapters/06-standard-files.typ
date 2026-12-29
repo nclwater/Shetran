@@ -81,7 +81,6 @@ These are the first rows of the grid from north to south:
 + Double-click on the SHETRAN executable.
 + Select the rundata file of the example, `rundata_cob.txt`.
 
-The simulation starts and shows its progress. When it has finished successfully, the window disappears.
-Messages normally appear in the window, and the simulation pauses; press Enter to continue. The messages are also in the file `output_cob_pri.txt`.
+The simulation starts and shows its progress. At the end, also after an error, it waits until you press Enter, so that the messages can be read. They are also in the file `output_cob_pri.txt`.
 
-If the simulation crashes and the window disappears too, open a command prompt, drag the executable from the File Explorer into it, start it there and select the rundata file. The window then stays open at the end. For the options of the command line see #manual-ref("user", "sec-command-line").
+If the window disappears nevertheless, open a command prompt, drag the executable from the File Explorer into it, start it there and select the rundata file. The window then stays open at the end. For the options of the command line see #manual-ref("user", "sec-command-line").

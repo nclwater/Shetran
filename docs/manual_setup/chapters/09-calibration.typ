@@ -16,9 +16,9 @@ SHETRAN is now also validated with a different method, the "blind validation" @e
 Both methods need the discharge of a river or spring.
 
 *Stage/discharge relationship.* The discharge is usually obtained from such a relationship. For single points, the depth of the water (stage) at a point in the river is measured and the flow calculated. With points for a wide variety of flows the relationship is complete, and the discharge is known for any measured water level.
-The flow is usually calculated with the velocity-area method, in which the velocity is measured with current meters @shaw1994[pp. 106–112]. A computer program is available that calculates a theoretical stage/discharge relationship for flumes and weirs from their dimensions.
+The flow is usually calculated with the velocity-area method, in which the velocity is measured with current meters @shaw1994[pp. 106–112]. A computer program (not part of the repository) calculates a theoretical stage/discharge relationship for flumes and weirs from their dimensions.
 
-*Comparison of measured and simulated discharge.* SHETRAN can give the flow of any river link or grid element. The data required are specified in a PPD file at the start of the simulation. With SHEGRAPH, a program that makes text files and graphs of SHETRAN output, they can be written as a time series and compared with the measured discharge using standard software.
+*Comparison of measured and simulated discharge.* SHETRAN can give the flow of any river link or grid element. The discharge at the outlet is written to a text file and other discharges to the HDF5 file (#manual-ref("user", "ch-results")). They can be compared with the measured discharge using standard software.
 #cite(<parkin1996>, form: "prose") show such comparisons for a blind validation.
 
 === Water table and piezometric levels

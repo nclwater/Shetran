@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note
+#import "../../manual_common/boxes.typ": code-warning, source-note
 #import "../figures/banks.typ": bank-exchange-key, bank-exchanges
 
 = Bank Elements <ch-bank-elements>
@@ -24,3 +24,8 @@ In this case, $Q_I$ is transferred to the variably saturated subsurface module a
 
 A further flow is calculated for bank elements (compared with grid elements) to allow for the direct extraction of channel water by plants in the bank elements ($Q_E$).
 This is computed in the evapotranspiration module, based on an extension to the root density function for bank elements only.
+
+#code-warning(source: "ETmod.f90, ETCHK2; VSmod.f90, VSUPPR")[
+  - Plants cannot take water from the channel ($Q_E$). The root density that this needs (RDL) must be zero, otherwise the program stops.
+  - The infiltration into a dry channel bed ($Q_I$) is calculated in the variably saturated subsurface module, with net rainfall and evaporation as the boundary condition.
+]

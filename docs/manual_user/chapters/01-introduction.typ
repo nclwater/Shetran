@@ -21,7 +21,7 @@ To run SHETRAN do the following:
 + Run a simulation.
   To run Shetran double-click Shetran.exe in the Shetran-Model folder.
   This opens a window (@fig-rundata-dialog).
-  Use this to find the catchment's rundata directory, then double-click on the catchment's rundata file. \[Note, if Shetran immediately stops and the window disappears then run from a command prompt window, the error message will then remain in the window\]
+  Use this to find the catchment's rundata directory, then double-click on the catchment's rundata file. At the end, or after an error, press Enter to close the window. \[Note, if the window disappears before the message can be read then run from a command prompt window, the error message will then remain in the window\]
 + Look for a file named #emph[output\_CATCHMENT-NAME\_shegraph.h5].
 + Examine the output using any HDF5 application.
   If, for example, HDFView is the default HDF5 application (it will be, if it is the only HDF5 application you have installed), double-clicking on #emph[\_CATCHMENT-NAME\_shegraph.h5] will automatically open HDFView and load #emph[shegraph.h5].

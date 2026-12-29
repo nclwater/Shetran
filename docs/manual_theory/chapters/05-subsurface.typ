@@ -1,4 +1,4 @@
-#import "../../manual_common/boxes.typ": source-note, symbols
+#import "../../manual_common/boxes.typ": code-warning, source-note, symbols, unnumbered
 #import "../figures/subsurface.typ": soil-characteristics, subsurface-processes
 
 // vector x and tensor K, underlined in the report
@@ -133,6 +133,12 @@ A table of $theta$ and $psi$ values is required and intermediate values are then
   caption: [Example of soil characteristics for variably saturated subsurface module],
 ) <fig-soil-characteristics>
 
+#code-warning(source: "VSmod.f90, VSSOIL")[
+  The relative conductivity is the same function for *all* soils, whatever the input file contains:
+  #unnumbered($ k_r = ((theta - theta_r) / (theta_s - theta_r))^2 $)
+  with $theta_s$ the saturated and $theta_r$ the residual water content. Values from a table, from the van Genuchten parameters or from the exponential function are replaced by it.
+]
+
 == Initial and boundary conditions
 
 === Initial conditions
@@ -163,6 +169,11 @@ where $K_(e x)^"eff"$ is the effective hydraulic conductivity, defined as the we
 $ K_(e x)^"eff" = ((d_x + d_B) K_a K_B) / (d_x K_B + d_B K_a) $ <eq-effective-conductivity>
 
 where $d_x$ is the distance from the stream channel side to the adjacent computational node, and $K_a$ is the saturated hydraulic conductivity of the aquifer (= $K_x$ or $K_y$, depending upon the channel orientation).
+
+#code-warning(source: "VSmod.f90, VSSAI")[
+  - The head at the channel side is the water level $z_s$ for all cells above the bed, also for those above the water level, where @eq-channel-side-head gives $h = z$.
+  - The bed sediments ($d_B$, $K_B$) are not included. The conductivity is that of the adjacent element alone, not @eq-effective-conductivity. For flow out of the channel the area is reduced where the water is less deep than the cell.
+]
 
 === Precipitation/evaporation <sec-surface-flux>
 
@@ -218,6 +229,10 @@ The default case is for the lower boundary to be an impermeable bed, so that $q_
 To allow for the possible use of the model to simulate freely draining soil in a column, a free drainage flux lower boundary condition is included, given as a unit head gradient
 
 $ (partial h) / (partial z)|_(z = z_b) = 1 $ <eq-free-drainage>
+
+#code-warning(source: "VSmod.f90, VSLOWR")[
+  Free drainage has no effect. The program reads this type of boundary (number 8), but treats it as an impermeable bed.
+]
 
 Alternatively, a prescribed time-varying spatially-varying head boundary condition can be defined, as
 

@@ -15,7 +15,7 @@ There are three ways to create the input files of SHETRAN:
   Section 1 of the report. The report, which describes itself as not quite finished, also is the source of @ch-spatial-data, @ch-physical-properties and @ch-time-data, of parts of other chapters and of the appendices.
 ]
 
-This section lists the data for a simulation, with possible sources and the ways to process them. The following chapters give the details.
+This section lists the data for a simulation, with possible sources and the ways to process them. The following chapters give the details. The Fortran programs called "available" belonged to the report and are not part of the SHETRAN repository.
 Some of the steps can be done with the program SHETRAN Windows of that time (@ch-gui).
 
 // Title within a table; as a second header it never stands alone at the end of a page.

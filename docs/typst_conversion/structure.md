@@ -90,7 +90,7 @@ typed. No Python is needed for this, contrary to the first draft of this plan.
 
 | File in `docs/manual_common/` | Contents |
 |:--|:--|
-| `template.typ` | title page, contents, numbering, table style; `equations: true` numbers block equations by chapter |
+| `template.typ` | title page with authors ("SHETRAN Team", after a known person as second author), contents, numbering, table style; `equations: true` numbers block equations by chapter |
 | `records.typ` | input lines (from the user manual) |
 | `links.typ` | `manual-ref`, `input-line` |
 | `boxes.typ` | `code-warning`, `source-note`, `unnumbered` for equations without a number |
@@ -100,3 +100,11 @@ typed. No Python is needed for this, contrary to the first draft of this plan.
 | `harvard-newcastle-university.csl` | citation style of Newcastle University (user's choice), as in Zotero; changes are listed at its top |
 
 Write `0~°C` with a tilde, so that number and unit stay together.
+
+## Tables
+
+Rules of the user (2026-12-29):
+
+- A column is centred if all its entries are one "word" (letters, numbers or signs without a space), e.g. symbol, unit, dimension, name, number. Lists of such words count too. Other columns are left-aligned.
+- Rows that belong to the same property are joined in the first column (`table.cell(rowspan: n)`), not in the others.
+- Lists of symbols below an equation (`#symbols`) are banded in grey and white like tables.
