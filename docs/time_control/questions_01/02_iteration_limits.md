@@ -2,6 +2,11 @@
 
 > *Soil column iteration limit: why and how can it happen? Lower time step for that as well. Any other instances?*
 
+> **Corrected by [question 11](11_column_flip_flop.md).** The analysis of the cycles below is right, but **the recommendation to interpolate η is
+> withdrawn**: it removes the cycles, but the water balance gets worse in most models, and with fine steps the results converge to a slightly wrong
+> solution. The mixed form (item 2 of the recommendation) is the solution, together with safeguards of the iteration. Column failures are also accepted
+> more often than stated here: because the limit of 100 is even, a cycle looks like convergence.
+
 ## Answer
 
 * **Why:** in the examples, the iteration almost always jumps for ever between two neighbouring rows of the soil table. The storage coefficient is
@@ -10,8 +15,8 @@
   iterations. The message 1036 only appears if this happens in the last global iteration.
 * **Shorter step:** simple to add, but it treats the symptom. It adds 11 repeats to the 1463 of `reservoir-ZQmodule-example` and changes nothing in
   the other models tested. It must not apply to every column failure, because then the run stops.
-* **Better:** interpolate the storage coefficient like the other values. In a test (one line), the column failures disappear in six of nine models and
-  fall by 91 % or more in the others.
+* ~~**Better:**~~ *(withdrawn, see above)* interpolate the storage coefficient like the other values. In a test (one line), the column failures
+  disappear in six of nine models and fall by 91 % or more in the others.
 * **Other instances:** seven more iterations have a limit. None of them repeats the step, and two do not even reach a log file. See the end of this
   document.
 
@@ -126,11 +131,11 @@ the step without a change of the order, and their state would have to be saved a
 
 ## Recommendation
 
-1. **Interpolate η.** One line, removes the cause. Results change slightly in all models, and the baselines need to be renewed. Decide together with
-   item 2, so that the results change once.
+1. *(Withdrawn, see question 11: use the mixed form.)* **Interpolate η.** One line, removes the cause. Results change slightly in all models, and the
+   baselines need to be renewed. Decide together with item 2, so that the results change once.
 2. In the same step, check the mixed form (θ instead of η·Δψ) and the missing derivatives. This is a separate piece of work with its own validation.
-3. **Report 1036 as a failure** (`time_report_failure`, last global iteration only). Then an accepted step has no unfinished column. It is one line,
-   and the cost is negligible.
+3. *(Only together with question 11, then for each unfinished column.)* **Report 1036 as a failure** (`time_report_failure`, last global iteration
+   only). Then an accepted step has no unfinished column. It is one line, and the cost is negligible.
 4. **`OCNODE` 1028** ("bad failure"): report as a failure as well. It is before the acceptance, so this is one line. Leave 1027 as a warning.
 5. **`SNL3`**: use `RAISE_ERROR` instead of `PRINT`. **`SLVCLM`**: test the last change and warn. Repeats for these components are not worth the
    effort as long as no model needs them.
@@ -138,5 +143,5 @@ the step without a change of the order, and their state would have to be saved a
 
 ## To decide
 
-1. May the results of all models change for item 1?
+1. ~~May the results of all models change for item 1?~~ Replaced by the decision in question 11.
 2. Items 3 and 4 now, independent of item 1?

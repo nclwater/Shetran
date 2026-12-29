@@ -2,6 +2,10 @@
 
 > *Proposal for error estimate controlled time step control?*
 
+> **Note:** the runs here use the interpolated storage coefficient of question 2. [Question 11](11_column_flip_flop.md) shows that its solution differs
+> from the correct one by a 1−NSE of up to 9·10⁻⁴ even with fine steps. Comparisons between the variants stay valid, because all have the same error.
+> The numbers should be repeated with the mixed form before anything is decided on small differences.
+
 ## Answer
 
 **It works with moderate tolerances and is recommended as the next larger step, first as an option.** A prototype estimates the error of each step

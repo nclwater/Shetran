@@ -3,6 +3,10 @@
 > *"please quantify the error impact of "Run-on water depth depends on time step" - make a recommendation with regards possible time step halfing if
 > appropriate."*
 
+> **Note:** the runs here use the interpolated storage coefficient of question 2. [Question 11](11_column_flip_flop.md) shows that its solution differs
+> from the correct one by a 1−NSE of up to 9·10⁻⁴ even with fine steps. Comparisons between the variants stay valid, because all have the same error.
+> The numbers should be repeated with the mixed form before anything is decided on small differences.
+
 ## Answer
 
 * **Water balance and discharge: small.** The discharge volume changes by less than 0.1 % in the two models with the strongest effect.
