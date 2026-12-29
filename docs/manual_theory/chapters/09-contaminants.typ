@@ -361,6 +361,7 @@ All columns and links are treated once per timestep, without repetition: each ca
 
 As a result of the first rule, the concentration of all surface water that flows into a column or link is already known for the new time level, and convection with surface water and sediment can be calculated with a fully implicit upwind scheme. This is stable in the most extreme storms, at the price of the numerical dispersion mentioned above.
 The second rule makes sure that daughter products receive exactly what their parents lose.
+The program always treats each contaminant as the parent of the one with the next number. The contaminants of a decay chain must therefore be numbered in the order of the chain.
 
 == Tests
 
@@ -402,6 +403,8 @@ A complex model cannot be validated once and for all. A record of its performanc
   ),
   caption: [Parameters of the contaminant component. Input lines: #manual-ref("user", "sec-contaminants")],
 ) <tab-cm-parameters>
+
+$K'_"d"$ of a soil is not an input. The program calculates it from the values $K_"d"^(\#')$ of the sediment sizes (#input-line("CM51")), weighted by the fractions of these sizes in the soil. The fractions come from the sediment component or, without it, from #input-line("CM41").
 
 #code-warning(source: "CMmod.f90, PHI and DISP")[
   Two parameters are fixed, whatever the input file contains (lines #input-line("CM57"), #input-line("CM59") and #input-line("CM61")):

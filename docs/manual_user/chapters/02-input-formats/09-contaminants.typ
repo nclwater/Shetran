@@ -43,7 +43,7 @@
 )
 
 #record(":CM17",
-  row(notes: [Depth below river bed of the base of this layer, which must be greater than DBS. There is a bug in the code so that DBDI must not equal 2\*DBI])[Depth of bed deep layer (d#sub[bd])],
+  row(notes: [Depth below river bed of the base of this layer, which must be greater than DBS. It should also be greater than 2 · DBS, because the program subtracts DBS twice: DBDI = 2 · DBS leads to a division by zero, and with a smaller value the size fractions in the deep layer can be wrong])[Depth of bed deep layer (d#sub[bd])],
   row(format: "F")[DBDI],
 )
 

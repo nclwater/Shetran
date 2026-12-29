@@ -196,7 +196,7 @@ The library file has three additional lines:
 </MinTempTimeSeriesData>
 ```
 
-The unit of the degree-day factor is mm s#super[−1] °C#super[−1].
+The unit of the degree-day factor is mm of snow (not of water) s#super[−1] °C#super[−1], see @sec-snowmelt-data.
 
 Among the files for SHETRAN, these are different or new:
 
@@ -293,8 +293,8 @@ Only the tags marked with an asterisk (\*) are compulsory. For the others SHETRA
     tag("ThreeDimensionalH5Output"), [timestep (hours) for three-dimensional output such as soil moisture, default 730, about a month. Small values can make the file extremely large],
     group[Boundary conditions and additional output],
     tag("BaseFlowBoundary"), [soil category and flow through the base of the catchment (mm/day), positive into the catchment. Missing categories are zero],
-    tag("ExtraDischargePoints"), [number of a channel for which the discharge is also written to `output_NAME_discharge_sim_regulartimestep.csv`. The numbers are in `input_NAME_river_location.txt`; others are ignored],
-    tag("WaterTableDepthPoint"), [number of an element for which the depth of the water table is written to `output_NAME_water_table_depth.csv`. The numbers are in `input_NAME_element_number.asc`; larger numbers are ignored],
+    tag("ExtraDischargePoints"), [number of a channel for which the discharge is also written to `output_NAME_discharge_sim_regulartimestep.csv`. The numbers are in `info_NAME_river_location.csv`; others are ignored],
+    tag("WaterTableDepthPoint"), [number of an element for which the depth of the water table is written to `output_NAME_water_table_depth.csv`. The numbers are in `info_NAME_element_number.asc`; larger numbers are ignored],
   ),
   caption: [Tags of the library file. `NAME` is the name of the catchment],
 ) <tab-prepare-tags>

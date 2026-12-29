@@ -103,7 +103,7 @@ corrected as well:
 | F17, F18 | "Read in but has no effect in the current version" |
 | F19 to F24, F26, F29 | corrected |
 | F25 | text says that the report gives no unit and that it is probably inches |
-| F27 | **open**: "2\*DBI" in line CM17 probably means 2\*DBS; question for the user |
+| F27 | solved: "2\*DBI" means 2\*DBS, found in the code (`FRmod.f90:4682, 4770`, `CMmod.f90:2039-2042`) and confirmed with runs of the Slapton example. CM17 corrected, error added to the list in `code_check.md` |
 | F28 | remark in the text before the figure |
 | F30 | both sentences deleted |
 | F31 | short names on the title pages of the setup and theory manuals |

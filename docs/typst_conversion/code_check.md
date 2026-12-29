@@ -89,6 +89,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 |:--|:--|:--|
 | Extraction of channel water by plants, Q_E | **differs**, box | RDL is read (`FRmod.f90:5058-5069`) but not used; ETCHK2 (`ETmod.f90:691`) is never called |
 | Infiltration into a dry bed, Q_I | **differs**, box | `VSmod.f90:5075` (VSUPPR), not in the ET module; evaporation limited to the water present, `run_sim.f90:286-287` |
+| Uptake by plants below the channel bed | **differs**, box | `ETmod.f90:637, 940-945`: divided by 1 + UZALFA; `VSmod.f90:4400, 4413` multiplies by `cellarea`, which is the bank alone (`FRmod.f90:299-303, 383`); no uptake in links (`VSmod.f90:4402-4404`) |
 | Other flows | agrees | `VSmod.f90:4261` (VSSIM) |
 
 ### Chapter 8, Sediment
@@ -130,6 +131,8 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 9.24–9.27 overland transport | agrees | COLM, top cell; `3144` (FRET). Water in the loose sediment fixed at 1e-4 (1627) |
 | 9.28–9.30 channel and bed layers | agrees | `CMmod.f90:2502-2621` (LINK) |
 | φ and D | **differs**, box | `CMmod.f90:2657` (PHI = 0.5), `1815` (DISP = 3e-8) |
+| K'_d of the soil | added to the text | `FRmod.f90:4510-4513`: from CM51 and the size fractions of the soil |
+| Decay chain | added to the text | `CMmod.f90` (COLM, LINK): contaminant n is always the parent of n + 1 |
 | Uptake by plants, ζ | **differs**, box | `is_cc.f90:47` (ISPLT) and `plant_cc.f90:106` (XXI) are never assigned |
 
 ### Chapter 10, Nitrate
@@ -157,6 +160,7 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | 10.29, 10.30 transport | agrees | `CMmod.f90:870-875`; the missing θ of the publication in 10.30 is added |
 | Soil temperature | **differs**, box | `MNmod.f90:839-841`: `TA(I) = 10.0D0`; surface + 2 °C, start 12 °C (`5057`) |
 | 10.31 plant mass | agrees | `MNmod.f90:4235` (MNPLANT); L_max = 2, ρ from RHOPL |
+| Growth function G | **differs**, box | `MNmod.f90:4194-4195`: stored under NV instead of the current type; used in `4275-4286` |
 | 10.32 uptake, table 10.1 | agrees, factor 0.5 (DELONE) added to the text | `MNmod.f90:4305-4312` |
 
 ### Chapter 11, Reservoir
@@ -171,7 +175,10 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 |:--|:--|:--|
 | 2.x size of the grid | corrected | 500 squares in x (format of FR35, `FRmod.f90:5593`), 1000 in y (NYEE), not 72 |
 | 3.4 conductivity function | **differs**, box | `VSmod.f90:4891-4895` |
+| 4.3 wells, VS12b | corrected | `VSmod.f90` (VSREAD): bottom of the screen first, then top |
 | 4.3 springs | **differs**, box | see theory manual, chapter 5 |
+| 4.3 polynomial flow | sign added | `OCmod2.f90:697`: FROMQ = −Q, so a positive Q leaves the element |
+| 4.3 lateral head, base head | meaning added | `VSmod.f90:545-556` (VSBC, BHELEV); `2899-2904` (VSLOWR, always an elevation) |
 | 4.3 lateral head gradient | **differs**, box | `VSmod.f90:584-587` (VSBC): only a message |
 | 4.3 flow at the base | corrected | number 6, file BFB, unit m/s (`VSmod.f90:2894`); the report had 7, BHB and m³/s |
 | 4.3 free drainage | **differs**, box | `VSmod.f90:2906-2909` |
@@ -190,6 +197,8 @@ Paths: `ETmod.f90`, `OCmod.f90`, `VSmod.f90` and so on are in the folders of `sr
 | Input lines | agrees | every label CM, MN, SY and VS that the program reads is described (compared by script). Lines without a label were checked earlier (commits 33dc0b5, 7a7ea41) |
 | 1.1 end of the program | corrected | see setup manual, chapter 6 |
 | 1.2 command line | agrees | `getdirqq.f90`; the FORD warning there about the manual is out of date |
+| CM17, DBDI | corrected | "2\*DBI" meant 2\*DBS: `FRmod.f90:4682` has already subtracted DBS, `FRmod.f90:4770` and `CMmod.f90:2039` subtract it again |
+| Input lines FR, ET, OC, SM, SY, BK | agrees | read against the READ statements (`FRmod.f90`, `ETmod.f90`, `OCmod.f90`, `SYmod.f90`): order, formats, conditions. Added at ET14: order of the time-varying tables, `FRmod.f90:5089-5170` |
 | 2.14.3 ZQ file | **differs**, box | see theory manual, chapter 11 |
 | Snow depth in line BK (array 10) | agrees | mm, as in SM8 and SM11; `FRmod.f90:4171` |
 
@@ -214,6 +223,7 @@ For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the br
 | `VSmod.f90:4891-4895` | k_r of every soil is overwritten, the derivative is not | open |
 | `VSmod.f90:2906` | Free drainage (type 8) is read but has no effect; lateral gradient (type 5) only prints a message | open |
 | `VSmod.f90:4115` | Head z_s also for bank cells above the water level | open |
+| `ETmod.f90:637` | Uptake of bank elements below the channel bed divided by 1 + UZALFA, but multiplied by the area of the bank only (`VSmod.f90:4413`); the rest is not taken from anywhere | not looked at |
 | `ETmod.f90:651` | Fixed factor 0.5 for soil evaporation; a comment of 2015 says that it should be less than that of short grass. Intended, but not an input | open |
 | `MNmod.f90:839-841` | TA is overwritten with 10 °C in the nitrate component | changed (3.1) |
 | `MNmod.f90:4194` | Growth table kept only for the last vegetation type | fixed (3.11) |
@@ -222,8 +232,10 @@ For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the br
 | `CMmod.f90:1815, 2657` | DISP and PHI ignore the input | open |
 | `CMmod.f90:2081` | the second index of CCPBK is the cell and must be NCETOP, not NCONT; matters with non-linear adsorption only | open |
 | `CMmod.f90:2030` | SUMD is used where SUMS is meant; no effect at present, as both are equal | open |
+| `FRmod.f90:4770` (INCM), `CMmod.f90:2039` (LINKSM) | DBS is subtracted twice from the depth of the bed deep layer. With DBDI = 2·DBS and no loose sediment there is a division by zero; with DBDI < 2·DBS the area of the parent material is negative and the size fractions are wrong if there is loose sediment. Tested with one month of the Slapton example, DBS = 0.1: DBDI = 0.2 gives NaN concentrations from the first hours, yet "Normal completion"; 0.5 and 0.15 run normally (no loose sediment there) | open |
 | `is_cc.f90:47`, `plant_cc.f90:106` | ISPLT and XXI never assigned: undefined values | open |
 | `CMmod.f90:655`, `MNmod.f90:839` | With a MED file and timesteps shorter than its interval, snowmelt also gets the 10 °C of the nitrate component (found by reading, not by a run) | see 3.1 |
+| `FRmod.f90:4628-4654` (INCM) | Uncertain, found by reading: the overlap fraction FOLDUM is calculated but never used; FNOLBD gets FNDUM, the fraction of the *cell*. The two are equal only if a cell has one overlap. Would affect the bed layers of the contaminant component | not looked at |
 | `ETmod.f90:691` | ETCHK2 is never called, so RDL is not checked | open |
 | `visualisation_interface_centre.f90:335` | The y coordinate of `centroid` uses `GRID_DY(ix)` instead of `iy`; matters if the grid sizes differ | open |
 | `SYmod.f90:1393` | R* limited to 400, so the last Shields class is never reached | open |
@@ -258,8 +270,8 @@ For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the br
 | Contaminants | 16.2.3 | Equations 5 and 7 and the text have a handwritten correction from sθ and K_dθ to s/θ and K_d/θ; the corrected form is used. It agrees with equation 17 |
 | Contaminants | eq. 28 | The symbol for bank erosion in the integral looks like ν; read as the rate of erosion υ of the symbol list |
 | Contaminants | 16.6 | Purnama and Bathurst (1991): "NSS/R233, 136 pp." here, NSS/R232 in the sediment report with the same title and number of pages; R232 used |
-| Nitrate | eq. 7, 12 | Leaching has a minus sign in both equations, so that it would increase nitrate. Kept as printed; only needed when NITS is used alone |
-| Nitrate | eq. 30 | θ is missing on the left side, compared with equation 29 and with equation 9.16 of the contaminant component. Kept as printed |
+| Nitrate | eq. 7, 12 | Leaching has a minus sign in both equations, so that it would increase nitrate. Corrected in step 7: 10.12 now without the minus sign |
+| Nitrate | eq. 30 | θ is missing on the left side, compared with equation 29 and with equation 9.16 of the contaminant component. Corrected in step 7: θ added in 10.30 |
 | Nitrate | tables 1, 3, 4 | Unit of time is given as day⁻¹; now day |
 | Nitrate | 3.2 | Potential plant uptake "20/(1 + 19 e^(−0.12 t)) g N m⁻³ day⁻¹": only its derivative gives the 0.11 and 0.6 of the text, so the formula is the accumulated demand in g N m⁻³. Text written accordingly |
 | Nitrate | 3.1 | Initial nitrate is 10 g N m⁻³ in the text, but figures 5b and 6b start at 8. Text value used |
@@ -280,25 +292,27 @@ For the user and Steve Birkinshaw. Nothing was changed. "Fixed" refers to the br
 | Data Requirements | App. A | Line between loam and clay loam classes is drawn at 19 % clay; the British classification has 18 %. Drawn as in the report |
 | Data Requirements | App. B2 | Urban, 0.2 m: "03" is 0.3 (sum is then 1) |
 | Data Requirements | App. C3 | Page "4.150" of Shuttleworth (1993) is 4.15; E_o and E_p both stand for potential evaporation, now E_p |
+| Data Requirements | References | Title of Ma et al. (1999) completed ("and water-balance predictions") |
 | Data Requirements | References | Names corrected: Klaassen, Tarboton, Mualem (title "macroscopic"), Beven, Russell, O'Donnell, Neyman-Scott, Campbell |
 | Reservoir guide | User Guide 2, 3 | Elevations "in FR37" and links "in OC35/OC37, FR35": these are the title lines used in the files. The user manual calls the data lines FR39, OC36, FR35b and FR35d. Both now named |
 | Reservoir guide | User Guide 5 | Text says the abstraction is at element 241, the example file has 247; 247 used |
-| Reservoir guide | example of step 1 | `TIMES^9` for daily output: check with the visualisation plan of the example |
-| Reservoir guide | "Used as the flow between the two channel links" | The text speaks of the lake level, the code uses the water level in the upstream link; check in step 6 |
+| Reservoir guide | example of step 1 | `TIMES^9` for daily output: check with the visualisation plan of the example **Checked:** list 9 of the plan is every 24 hours |
+| Reservoir guide | "Used as the flow between the two channel links" | The text speaks of the lake level, the code uses the water level in the upstream link; check in step 6 **Checked:** level of the upstream link, `OCmod2.f90:1200`; in the box of theory 11 |
 | Standard Version | 1 to 4 | Program names (`sv4.4.5x64.exe`), folders ("standard version") and the link to the V4 User Guide are outdated; left out |
-| Standard Version | 4 | "The window disappears", "press Enter to continue" and starting from the command prompt: check with the present program |
+| Standard Version | 4 | "The window disappears", "press Enter to continue" and starting from the command prompt: check with the present program **Checked:** see setup manual, chapter 6, above |
 | Easy Setup | 4 | Soil category 3 has the aquifer soil 4 in the guide, soil 2 in the present library file. Present file used |
 | Easy Setup | library file | SHETRAN-Prepare is not in this repository. Tags and defaults are taken from the comments of the example library file |
+| Easy Setup | library file | The comments name `input_NAME_river_location.txt` and `input_NAME_element_number.asc`. The examples contain `info_NAME_river_location.csv` and `info_NAME_element_number.asc`; these names are used |
 | Easy Setup | 5 | `start.exe` and "a few minutes": check whether `start.exe` is still distributed |
 | Sediment and Snow | 5 | Lists the file with the maximum temperature twice; the second is the minimum |
-| Sediment and Snow | 5 | "Average temperature from the mean of min and max": check in the code. Degree-day factor in mm s⁻¹ °C⁻¹: of water or of snow (see Data Requirements 9)? |
-| Shetran Outputs | file names | `_mb.txt`, `_log.txt` and `.txt` for the discharges; the present example writes `_mass_balance.csv`, `info_NAME_SHETRAN_log.txt` and `.csv`. Column layout and date format have changed too (header line, ISO date); check all listings of section 3.2 |
+| Sediment and Snow | 5 | "Average temperature from the mean of min and max": check in the code. Degree-day factor in mm s⁻¹ °C⁻¹: of water or of snow (see Data Requirements 9)? **Checked:** mean of the two, `rest.f90:850`; the factor is in mm of snow, `SMmod.f90:346, 442-449, 474` (multiplied by RHOS afterwards). Now said in setup 5.4 and in line SM4 |
+| Shetran Outputs | file names | `_mb.txt`, `_log.txt` and `.txt` for the discharges; the present example writes `_mass_balance.csv`, `info_NAME_SHETRAN_log.txt` and `.csv`. Column layout and date format have changed too (header line, ISO date); check all listings of section 3.2 **Corrected** (U2, U3, F26) |
 | Shetran Outputs | 3 | Timestep of the discharge "FR52": title line in the file; the user manual calls the data line FR53 |
-| HDF5 Outputs | 1 | "Each grid square 20 grid points, channels 4, gaps 2": check in `visualisation_map.f90` |
-| HDF5 Outputs | Phreatic depth | "Values at the first time are all zero": check |
-| Hotstart | file contents | Compare the list with the `WRITE` statement of the present code; order, titles and additional variables may have changed. "Similar but not identical": check, as the hotstart was corrected since |
+| HDF5 Outputs | 1 | "Each grid square 20 grid points, channels 4, gaps 2": check in `visualisation_map.f90` **Checked:** 20, `visualisation_hdf5.f90:489, 881` |
+| HDF5 Outputs | Phreatic depth | "Values at the first time are all zero": check **Checked** in the output of `Aire_at_Kildwick_Bridge-simple`: zero in all grid squares at time 0, not at 24 h |
+| Hotstart | file contents | Compare the list with the `WRITE` statement of the present code; order, titles and additional variables may have changed. "Similar but not identical": check, as the hotstart was corrected since **Checked:** contents as in table 7.1. Hourly discharge of `dunsop-hot1` and `dunsop-hot2` (`output_should`): at most 1.1 % apart in the first hours, at most 0.4 % after 10 hours, so "very similar but not identical" is right |
 | Good simulation | step 3 | `output_CATCHMENT_mb.txt`: now `_mass_balance.csv`, name set in the rundata file |
-| GUI Userguide | FAQ | Signs: water positive to the north and east; sediment positive out of the grid square. Check for the HDF5 output |
+| GUI Userguide | FAQ | Signs: water positive to the north and east; sediment positive out of the grid square. Check for the HDF5 output **Checked:** `ovr_flow` is QOC, positive to the north and east (`OCmod.f90:2370-2378`); `s_dis` is QSED, positive outwards |
 | GUI Userguide | FAQ | "Flow from a grid square is from the west … into the grid square": wording corrected |
 | GUI worked example | Part 2 | Mass balance file is called `outut\pej2-mb.txt`; means the file of project gg2 |
 | GUI worked example | Figure 10.1 | The map of the upper Eden seems to come from a publication of the CHASM project ("Fig. 1"). The source is not named: ask Steve Birkinshaw whether it may be used |

@@ -297,6 +297,10 @@ $ M = L_"p" / L_"max" F_"pl" G rho $ <eq-mn-plant-mass>
   / $rho$: density of the growing plant material at its maximum (#unit("kg m^-2"))
 ]
 
+#code-warning(source: "MNmod.f90, MNPLANTINITIALISE and MNPLANT")[
+  The table of the growth function $G$ is kept only for the last vegetation type. The tables of the other types are read but stored in the wrong place, so that $G$ does not follow them.
+]
+
 The increase in mass from the time $t - 1$ to $t$ gives the potential uptake from a layer:
 
 $ P^* = ((M^t - M^(t-1)) N F_"r") / (Delta t thin D_"l") $ <eq-mn-plant-uptake>

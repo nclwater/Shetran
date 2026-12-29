@@ -26,7 +26,8 @@ In this case, $Q_I$ is transferred to the variably saturated subsurface module a
 A further flow is calculated for bank elements (compared with grid elements) to allow for the direct extraction of channel water by plants in the bank elements ($Q_E$).
 This is computed in the evapotranspiration module, based on an extension to the root density function for bank elements only.
 
-#code-warning(source: "FRmod.f90 (RDL); VSmod.f90, VSUPPR; run_sim.f90")[
+#code-warning(source: "FRmod.f90 (RDL); ETmod.f90, ETSIM and ET; VSmod.f90, VSSIM and VSUPPR; run_sim.f90")[
   - Plants cannot take water from the channel ($Q_E$). The root density for this (RDL, #input-line("ET8")) is read but has no effect.
+  - Below the channel bed, the water uptake of plants in bank elements is divided by $1 + W \/ (2 B)$, with the channel width $W$ and the width of the bank element $B$ (10~m), as if the roots also reached under half of the channel. The result is multiplied by the area of the bank element alone. Plants on banks therefore take up less water from these cells than calculated from their potential evapotranspiration; the rest is not taken from anywhere else.
   - The infiltration into a dry channel bed ($Q_I$) is calculated in the variably saturated subsurface module, with net rainfall as the boundary condition. There is no evaporation from a dry channel bed, as the evaporation is limited to the water present.
 ]

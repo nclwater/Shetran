@@ -71,7 +71,7 @@ With the potential evaporation the procedure is as in the two sections above.
 
 Wells extract water from the subsurface. The water can be applied to another part of the catchment, if there is irrigation.
 
-The number of well categories is specified in #line("VS11") in the VSD file and the number of wells in #line("VS12"). For each well #line("VS12a") contains the number of the element with the well and that of the element to which the water is applied (0 if it leaves the catchment). #Line("VS12b") contains the depths of the top and the bottom of the well screen below the ground.
+The number of well categories is specified in #line("VS11") in the VSD file and the number of wells in #line("VS12"). For each well #line("VS12a") contains the number of the element with the well and that of the element to which the water is applied (0 if it leaves the catchment). #Line("VS12b") contains the depths of the bottom and the top of the well screen below the ground, in this order.
 The extraction rate over time is given in a WLD file in #breakpoint.
 
 #cite(<parkin1999>, form: "prose") used a well in their simulation of a hillslope. A negative extraction rate in the WLD file accounted for water with a solute that was pumped into the catchment.
@@ -102,7 +102,7 @@ The number of categories of head boundary conditions is specified in #line("OC21
 #symbols[
   / $A$ to $E$: coefficients
   / $H$: depth of the surface water (m)
-  / $Q$: flow (#unit("m^3 s^-1"))
+  / $Q$: flow (#unit("m^3 s^-1")); a positive value is a flow *out of* the element, unlike in the flow data above
 ]
 
 This was used in the simulation of a hillslope plot in West Cumbria, UK, for the surface flow out of the bottom of the plot @parkin1999.
@@ -113,8 +113,8 @@ The number of categories is specified in #line("OC21"), the element numbers in e
 
 The conditions apply to any soil or aquifer layer of any element. There are three types:
 
-/ Flow data (#unit("m^3 s^-1")): specify the flow to or from a layer.
-/ Head data (m): specify the head in a layer. In the simulation of a hillslope plot in West Cumbria @parkin1999 the head in the sand layer at the bottom of the plot was known over time from borehole measurements and was included in the simulation.
+/ Flow data (#unit("m^3 s^-1")): specify the flow to or from a layer, positive into the catchment.
+/ Head data (m): specify the head in a layer. The values are elevations if BHELEV in #line("VS02") is true, otherwise depths below the ground. In the simulation of a hillslope plot in West Cumbria @parkin1999 the head in the sand layer at the bottom of the plot was known over time from borehole measurements and was included in the simulation.
 / Head gradient data: specify the head gradient in a layer. In the same simulation the gradients at the sides of the plot were estimated over time for the sand layer by interpolation from borehole measurements. This enabled water to flow in and out of the sides of the plot.
 
 The number of categories of each type is specified in #line("VS11"). Elements with such a condition are given the number from @tab-lateral-types in #line("VS14") and their category in #line("VS15"). Normally the condition applies to all layers. For categories that are limited to some layers, #line("VS16") contains the number of these categories, #line("VS16a") the number of layers and #line("VS16b") the layer numbers. The data over time for each layer in each category are given in the file in the table, in #breakpoint.
@@ -139,7 +139,7 @@ The number of categories of each type is specified in #line("VS11"). Elements wi
 
 The number of categories of base flow conditions is specified in #line("VS11"). Elements with such a condition are given the number 6 in #line("VS17") and their category in #line("VS18"). The flows over time of each category are given in a BFB file in #breakpoint.
 
-*Head data.* These specify a fixed head at the base of any element. In the simulation of a hillslope plot in West Cumbria @parkin1999 the whole base had a head of −1 m.
+*Head data.* These specify the head at the base of any element. The values are always elevations (m above datum); BHELEV in #line("VS02") applies only to lateral heads. In the simulation of a hillslope plot in West Cumbria @parkin1999 the whole base had a head of −1 m.
 
 The number of categories of head conditions at the base is specified in #line("VS11"). Elements with such a condition are given the number 7 in #line("VS17") and their category in #line("VS18"). The heads over time of each category are given in a BHB file in #breakpoint.
 

@@ -13,7 +13,7 @@
 
 #record("SM4", format: "(2F7.5,F7.2,2I7)", notes: [Initial snowpack temperature TSIN not used if degree-day calculation method (MSM=1) is selected],
   vars: (
-    DDF: [Degree-day factor (mm s#super[-1] °C#super[-1]).],
+    DDF: [Degree-day factor (mm of snow s#super[-1] °C#super[-1]).],
     RHOS: [Default specific gravity of snow.],
     TSIN: [Initial snow temperature (°C).],
     NSD: [\= 0 for uniform initial snowpack depth and specific gravity. \
