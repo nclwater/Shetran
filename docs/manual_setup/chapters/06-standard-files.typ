@@ -19,7 +19,7 @@ input_cob_frd.txt
 As no folder is given, the file is in the same folder as the rundata file. @tab-cobres-files lists the input files of the example.
 
 #figure(
-  table(columns: (6.4cm, 1fr), align: left,
+  table(columns: (6.4cm, 1fr), align: (center, left),
     table.header([File], [Contents]),
     [`input_cob_frd.txt`], [frame: start and end times, size and shape of the catchment, location of the channels, grids of land use and weather stations],
     [`input_cob_etd.txt`], [evapotranspiration],

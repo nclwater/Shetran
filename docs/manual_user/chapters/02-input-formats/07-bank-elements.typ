@@ -7,7 +7,7 @@ There are 13 array types, each of which must be assigned values or dummy values,
 
 #table(
   columns: (auto, auto, auto, 1fr),
-  align: (right + horizon, left + horizon, center + horizon, left + horizon),
+  align: (center + horizon, center + horizon, center + horizon, left + horizon),
   table.header[No.][Array][Type][Description],
   [1], [ZGRUND], [R], [ground surface elevation (metres above datum) (#line-ref("FR39"))],
   [2], [NMC], [I], [meteorological station codes (#line-ref("FR33"), #line-ref("FR44"))],

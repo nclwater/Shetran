@@ -70,7 +70,7 @@ The land cover map contains the number of the vegetation type for each grid squa
 ```
 
 #figure(
-  table(columns: (1.1cm, 3.2cm, 1fr, 1fr, 1fr, 1fr, 1fr), align: (center, left, center, center, center, center, center),
+  table(columns: (1.1cm, 3.2cm, 1fr, 1fr, 1fr, 1fr, 1fr), align: (center, center, center, center, center, center, center),
     table.header([No.], [Type], [Canopy storage capacity (mm)], [Leaf area index], [Maximum rooting depth (m)], [Actual / potential evaporation at field capacity], [Strickler coefficient for overland flow]),
     [1], [Arable], [1.5], [1], [0.8], [0.6], [1.5],
     [2], [BareGround], [0], [0], [0.1], [0.4], [2.0],
@@ -171,7 +171,7 @@ output_Aire_at_Kildwick_Bridge_spr.txt
 / Visualisation plan: contains three additional variables (@tab-prepare-sediment-output).
 
 #figure(
-  table(columns: (2.2cm, 4.2cm, 1fr), align: left,
+  table(columns: (2.2cm, 4.2cm, 1fr), align: (center, left, left),
     table.header([Variable], [Elements], [Meaning]),
     [`s_dis`], [rivers], [sediment discharge rate (kg/s), for each of the 7 sediment sizes],
     [`s_v_er`], [grid squares], [rate of ground surface erosion (mm/day)],
@@ -234,7 +234,7 @@ The HDF5 file then contains the variable `snow_dep`. The discharges and the mass
 
 Only the tags marked with an asterisk (\*) are compulsory. For the others SHETRAN-Prepare uses a default.
 
-#let group(body) = table.cell(colspan: 2, strong(body))
+#let group(body) = table.header(level: 2, repeat: false, table.cell(colspan: 2, strong(body)))
 #long-table[
 #figure(
   table(columns: (6.3cm, 1fr), align: left,

@@ -9,7 +9,7 @@ Many symbols have a different meaning in each component, so there is one table f
 #[
 #long-table[
 #figure(
-  table(columns: (2.3cm, 2.7cm, 1fr), align: left,
+  table(columns: (2.3cm, 2.7cm, 1fr), align: (center, center, left),
     table.header([Symbol], [Unit], [Meaning]),
     [$a$], [-], [coefficient of the Yalin equation],
     [$a_1$, $b_1$], [-], [coefficients for the raindrop momentum (@tab-sed-rain)],
@@ -133,7 +133,7 @@ Many symbols have a different meaning in each component, so there is one table f
 
 #long-table[
 #figure(
-  table(columns: (2.3cm, 2.6cm, 1fr), align: left,
+  table(columns: (2.3cm, 2.6cm, 1fr), align: (center, center, left),
     table.header([Symbol], [Dimension], [Meaning]),
     [$a$], [L#super[2]], [cross-sectional area of a layer in the channel],
     [$A$], [L#super[2]], [area of a column in plan],
@@ -177,12 +177,12 @@ Many symbols have a different meaning in each component, so there is one table f
     [$upsilon$], [L T#super[−1]], [rate of erosion],
     [$ph$], [-], [fraction of the pore water that is mobile (in the dynamic region)],
     [$psi$], [M L#super[−1] T#super[−1]], [input from tributaries and to distributaries, per unit length],
-    table.cell(colspan: 3)[*Marks*],
+    table.cell(colspan: 3, align: left + horizon)[*Marks*],
     [$*$], [], [dead space],
     [$'$], [], [reference value],
     [$\#$], [], [sediment],
     [bar], [], [value at a face of a column],
-    table.cell(colspan: 3)[*Indices*],
+    table.cell(colspan: 3, align: left + horizon)[*Indices*],
     [b], [], [bottom of a column],
     [bd, bs], [], [bed deep layer, bed surface layer],
     [bk], [], [river bank],
@@ -214,7 +214,7 @@ Many symbols have a different meaning in each component, so there is one table f
 
 #long-table[
 #figure(
-  table(columns: (2.3cm, 3cm, 1fr), align: left,
+  table(columns: (2.3cm, 3cm, 1fr), align: (center, center, left),
     table.header([Symbol], [Unit], [Meaning]),
     [$a$], unit("g m^-3 day^-1"), [input of nitrogen from outside],
     [$A$], unit("m^2"), [area of a column in plan],
@@ -252,7 +252,7 @@ Many symbols have a different meaning in each component, so there is one table f
     [$ph$], [-], [fraction of the pore water that is in the dynamic region],
     [$chi$], day, [flow of water into the dead space],
     [$psi$], [m], [matric potential],
-    table.cell(colspan: 3)[*Marks and indices*],
+    table.cell(colspan: 3, align: left + horizon)[*Marks and indices*],
     [$*$], [], [dead space (with $R$); potential value (with $P$ and $xi_"i"$)],
     [bar], [], [value at a face of a column],
     [ah, al, am], [], [added to humus, litter, manure],

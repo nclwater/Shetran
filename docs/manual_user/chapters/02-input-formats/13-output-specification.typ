@@ -22,7 +22,7 @@ The special lines seen in @tab-plan-lines should be used
   caption: [Special characters that can be used in visualisation_plan.txt],
   table(
     columns: (auto, auto),
-    align: left + horizon,
+    align: (center + horizon, left + horizon),
     table.header[Character][Meaning],
     [`!`], [ignore the rest of this line],
     [`:`], [line break],
@@ -67,7 +67,7 @@ The following are rules for writing items:
   caption: [Properties for items in _visualisation_plan.txt_],
   table(
     columns: (auto, 1.7cm, 1fr, 2.7cm),
-    align: (left + horizon, center + horizon, left + horizon, center + horizon),
+    align: (center + horizon, center + horizon, left + horizon, center + horizon),
     table.header[Property][Format][Comments and _Allowable Values (in bold italics)_][Default Value],
     [BASIS], [word], [*_grid_as_grid_* - a grid has been entered and should be used \
       *_grid_as_list_* - a grid has been entered and should be used to create a list that holds all the elements in the grid \

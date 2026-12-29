@@ -60,7 +60,7 @@ A list of the parameters which must be defined by the user is given in @tab-subs
 A list of the model variables used for initial and boundary conditions is given in @tab-subsurface-variables.
 
 #figure(
-  table(columns: (3.5cm, 1fr, 2.4cm), align: (left, left, center),
+  table(columns: (3.5cm, 1fr, 2.4cm), align: (center, left, center),
     table.header([Parameter], [Description], [Varies with]),
     [$d_B$], [thickness of stream bed sediments [L]], [$x, y$ #super[1]],
     [$C_s$], [spring discharge coefficient [L#super[2]~T#super[−1]]], [-],
@@ -82,7 +82,7 @@ A list of the model variables used for initial and boundary conditions is given 
 ) <tab-subsurface-parameters>
 
 #figure(
-  table(columns: (1.7cm, 1fr, 1.7cm, 1.7cm, 2.8cm), align: (left, left, center, center, center),
+  table(columns: (1.7cm, 1fr, 1.7cm, 1.7cm, 2.8cm), align: (center, left, center, center, center),
     table.header([Variable], [Description], [Varies with], [Source #super[1]], [Non-zero range #super[2,3]]),
     [$d_w$], [depth of ponded or stream water [L]], [$x, y, t$], [OC], [-],
     [$e_s$], [evaporation rate at the ground surface [L~T#super[−1]]], [$x, y, t$], [ET], [-],

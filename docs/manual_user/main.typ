@@ -4,6 +4,7 @@
 #show: manual.with(
   title: "SHETRAN Standard Version",
   subtitle: "User Guide and Data Input Manual",
+  authors: ("Stephen Birkinshaw", "SHETRAN Team"),
   summary: {
     import "summary.typ": summary
     summary(version)

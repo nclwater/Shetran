@@ -1,4 +1,5 @@
 // Boxes that stand out from the text.
+#import "records.typ": band
 
 #let _box(colour, title, body) = block(width: 100%, breakable: false, above: 1.4em, below: 1.4em,
   fill: colour.lighten(90%), stroke: (left: 3pt + colour, rest: 0.5pt + colour.lighten(40%)), inset: 9pt, {
@@ -24,12 +25,13 @@
   body
 })
 
-// List of symbols below an equation, written as a term list without "=":
+// List of symbols below an equation, banded like a table, written as a term list without "=":
 //   #symbols[
 //     / $E_p$: potential evapotranspiration
 //   ]
 #let symbols(width: 1.8cm, body) = {
-  show terms: it => block(above: 1em, below: 1.2em, grid(columns: (width, 1fr), row-gutter: 0.65em, column-gutter: 0.3cm,
+  show terms: it => block(above: 1em, below: 1.2em, grid(columns: (width, 1fr), inset: (x: 5pt, y: 0.35em),
+    align: (center + horizon, left + horizon), fill: (_, y) => if calc.even(y) { band },
     ..it.children.map(c => (c.term, c.description)).flatten()))
   body
 }

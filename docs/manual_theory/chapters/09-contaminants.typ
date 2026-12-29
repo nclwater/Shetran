@@ -382,7 +382,7 @@ A complex model cannot be validated once and for all. A record of its performanc
 == Parameters
 
 #figure(
-  table(columns: (2cm, 1fr, 4.3cm, 2.1cm), align: (left, left, left, left),
+  table(columns: (2cm, 1fr, 4.3cm, 2.1cm), align: (center, left, left, center),
     table.header([Symbol], [Parameter], [Varies with], [Input line]),
     [$D$], [dispersion coefficient of soil and rock], [contaminant, soil, flow velocity], [#input-line("CM61")],
     [$D_"s"$], [dispersion coefficient of river channels. Dispersion with surface water and with horizontal subsurface flow is not represented accurately (@sec-cm-catchment)], [type and size of the river, discharge], [-],

@@ -193,7 +193,7 @@ So element type 1 is the grid square, types 2, 3, 4 and 5 are the banks on the n
   caption: [Constants recorded in shegraph.h5 file],
   table(
     columns: (auto, 1fr),
-    align: left + horizon,
+    align: (center + horizon, left + horizon),
     table.header[Data Item][Meaning],
     [centroid], [Grid coordinate. i.e distance (m) of the centre of the grid square from the top-left of the catchment],
     [grid_dxy], [Grid size (m) in the x and y direction],

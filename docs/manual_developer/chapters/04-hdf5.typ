@@ -10,7 +10,7 @@ The name of the file is given under number 50 of the rundata file and usually en
 == Groups
 
 #figure(
-  table(columns: (5.6cm, 1fr, 4.6cm), align: left,
+  table(columns: (5.6cm, 1fr, 4.6cm), align: (center, left, left),
     table.header([Group], [Contents], [Created]),
     [`CONSTANTS`], [data that do not change with time], [always],
     [`VARIABLES`], [data that change with time], [always],
@@ -82,7 +82,7 @@ The table gives the order as it is seen in the file with `h5dump`, HDFView or `h
 Fortran stores arrays the other way round. A program that uses the Fortran interface of HDF5 therefore sees the dimensions in the opposite order, with the time first, while the attribute remains the same.
 
 #figure(
-  table(columns: (1.4cm, 3.8cm, 1fr), align: (center, left, left),
+  table(columns: (1.4cm, 3.8cm, 1fr), align: (center, center, left),
     table.header([Order], [Name], [Present]),
     [1], [`row`], [for a grid],
     [2], [`column` or `el-lst`], [column for a grid, index in the list for a list of elements],
@@ -107,7 +107,7 @@ The attribute `database type` is one of the codes in @tab-hdf5-types. The elemen
 For lists (`grid_as_list` and `list_as_list`) the code of the variables is always `M`, for example also for the discharge of a list of rivers. The kind of the elements is then given by the attribute `scope`.
 
 #figure(
-  table(columns: (1.4cm, 2.2cm, 1fr, 2.8cm), align: (center, left, left, center),
+  table(columns: (1.4cm, 2.2cm, 1fr, 2.8cm), align: (center, center, left, center),
     table.header([Code], [Numbers], [Elements], [Element types]),
     [`B`], [real], [banks], [4],
     [`E`], [integer], [banks], [4],
@@ -130,7 +130,7 @@ The names of the element types are
 == Extra dimensions
 
 #figure(
-  table(columns: (3cm, 6cm), align: left,
+  table(columns: (3cm, 6cm), align: (center, left),
     table.header([Value], [Names of the entries]),
     [`-`], [none],
     [`faces`], [North, East, South, West],
@@ -150,7 +150,7 @@ The tables show the units in the usual notation. In the file they are plain text
 #code-warning(source: "visualisation_interface_left.f90, SNOW_DEP")[The depth of the snowpack, `snow_dep`, is written in millimetres of snow. The attribute `units` in the file says `m`, which is wrong.]
 
 #figure(
-  table(columns: (1.1cm, 2cm, 1fr, 1.4cm, 1.8cm, 2cm), align: (center, left, left, left, left, left),
+  table(columns: (1.1cm, 2cm, 1fr, 1.4cm, 1.8cm, 2cm), align: (center, center, left, center, center, center),
     table.header([No.], [Name], [Title], [Unit], [Extra], [Varies with]),
     [−7], [`spatial1`], [Spatial1 (not used)], [-], [-], [-],
     [−6], [`soil_typ`], [Soil type], [-], [-], [layer],
@@ -166,7 +166,7 @@ The tables show the units in the usual notation. In the file they are plain text
 
 #long-table[
 #figure(
-  table(columns: (1.1cm, 2cm, 1fr, 2.2cm, 2.1cm, 2.3cm, 2.6cm), align: (center, left, left, left, left, left, center),
+  table(columns: (1.1cm, 2cm, 1fr, 2.2cm, 2.1cm, 2.3cm, 2.6cm), align: (center, center, left, center, center, center, center),
     table.header([No.], [Name], [Title], [Unit], [Extra], [Varies with], [Implemented]),
     [1], [`net_rain`], [Net rainfall], [#box[mm/hour]], [-], [-], [yes],
     [2], [`pot_evap`], [Potential Evapotranspiration], [#box[mm/hour]], [-], [-], [yes],

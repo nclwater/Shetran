@@ -110,7 +110,7 @@ These are now set to be very large and the main issue will be long run times rat
 #figure(
   table(
     columns: (auto, 1fr, auto),
-    align: (left, left, right),
+    align: (center, left, center),
     table.header[Parameter][Meaning][Dimension],
     [NXEE], [Number of basic grid elements in the x direction], [1000],
     [NYEE], [Number of basic grid elements in the y direction], [1000],

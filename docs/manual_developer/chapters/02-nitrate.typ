@@ -23,7 +23,7 @@ At the moment only one contaminant is allowed together with the nitrate componen
 The files are at the end of the rundata file (@tab-nitrate-units). The rundata files of the examples `Slapton-1D-1year-nitrate` and `Slapton-3D-1year-nitrate` name all of them.
 
 #figure(
-  table(columns: (1.7cm, 2.1cm, 1fr, 5.6cm), align: (center, left, left, left),
+  table(columns: (1.7cm, 2.1cm, 1fr, 5.6cm), align: (center, center, left, center),
     table.header([Number], [Variable], [Contents], [File in the examples]),
     [53], [`MND`], [static nitrate data], [`input_slap_mn.txt`],
     [54], [`MNFC`], [time-varying input of organic matter (carbon)], [`input_slap_mnfc.txt`],

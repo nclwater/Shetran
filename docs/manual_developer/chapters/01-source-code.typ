@@ -7,7 +7,7 @@
 SHETRAN is written in Fortran. The source code is in the folder `src`, with one subfolder for each component (@tab-source-folders). `COMPILING.md` in the root of the repository describes how to compile it.
 
 #figure(
-  table(columns: (3.6cm, 1fr, 5.4cm), align: left,
+  table(columns: (3.6cm, 1fr, 5.4cm), align: (center, left, left),
     table.header([Folder], [Contents], [Main modules]),
     [`src`], [main program], [`Shetran` (program)],
     [`driver`], [control of the simulation, command line, selection of the rundata file], [`run_sim`, `rest`, `getdirqq`],

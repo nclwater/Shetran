@@ -43,7 +43,7 @@ NODATA_value -9999
 The files must also have the right cell size, here 80 m. If the DEM has a finer resolution, e.g. 10 m, this cannot be changed in SHETRAN but must be done in ArcView.
 
 #figure(
-  table(columns: (4.5cm, 1fr, 3.6cm), align: left,
+  table(columns: (4.5cm, 1fr, 3.6cm), align: (left, left, center),
     table.header([Type of data], [Restrictions], [Example data available]),
     table.cell(colspan: 3)[*Essential data*],
     [DEM], [≤ 50 by 50], [yes],

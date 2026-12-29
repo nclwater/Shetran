@@ -334,7 +334,7 @@ The differences in spring 1981 probably come from the single cell and the simple
 #let day = unit("day^-1")
 #long-table[
 #figure(
-  table(columns: (auto, 1fr, auto, auto, auto, auto), align: (left, left, right, right, left, left),
+  table(columns: (auto, 1fr, auto, auto, auto, auto), align: (center, left, center, center, center, center),
     table.header([Symbol], [Meaning], [Verifi-\ cation], [Kjetts-\ linge], [Unit], [Input line]),
     [$a_NH4$], [input of ammonium], [0.0011], [0.0011], unit("g m^-3 day^-1"), [#input-line("MN13"), #input-line("MNFN11")],
     [$a_NO3$], [input of nitrate], [0.0011], [0.0011 #super[a]], unit("g m^-3 day^-1"), [#input-line("MN13"), #input-line("MNFN11")],
