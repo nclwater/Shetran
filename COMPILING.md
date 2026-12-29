@@ -30,6 +30,8 @@ The easiest way to build SHETRAN on Windows is by using the provided `build.bat`
 * The **HDF5 1.14.6** and **zlib-ng 2.3.3** source tarballs (`hdf5-1.14.6.tar.gz` and `zlib-ng-2.3.3.tar.gz`) placed in the `external/tarballs/` directory. If the repository is cloned, these files already exist.
 * The **Fortran stdlib 0.8.1** source tarball (`stdlib-0.8.1.tar.gz`) placed in the `external/tarballs/` directory. If the repository is cloned, this file already exists.
 
+* Optional: **[Typst](https://github.com/typst/typst/releases)** on PATH, to build the user manual (`winget install --id Typst.Typst`). Tested with version 0.15.1.
+
 #### Python Tooling Environment
 
 The recommended setup is a small conda environment named `shetran`:
@@ -79,6 +81,8 @@ On Windows, CMake also generates and compiles a version resource into `shetran.e
 * `-v, --verbose`   : Enable verbose build output.
 * `--ford`          : Generate FORD documentation after a successful build.
 * `--docs-only`     : Generate FORD documentation only (no compile).
+* `--manual`        : Build the user manual PDF after a successful build.
+* `--manual-only`   : Build the user manual PDF only (no compile).
 * `--test`          : Build and run all unit tests (CTest).
 * `-h, --help`      : Show help message.
 
@@ -92,6 +96,7 @@ build.bat -t Release -v        :: Verbose Release build
 build.bat -t ReleaseNative     :: Max local optimization (may be non-portable)
 build.bat --ford               :: Build and generate FORD docs
 build.bat --docs-only          :: Generate FORD docs without compiling
+build.bat --manual-only        :: Build the user manual PDF without compiling
 build.bat -t Debug --test      :: Build Debug and run unit tests
 ```
 
@@ -143,6 +148,7 @@ If you prefer to run CMake manually:
 * `ReleaseNative` build intent: Uses `/O3` and `/QxHost` for maximum performance on the build machine CPU. This may reduce portability to older or different CPUs.
 * `ENABLE_DEPENDENCY_ANALYSIS` (Default: `ON`): Must remain `ON` for proper automatic Fortran module dependency sorting.
 * `ENABLE_FORD_DOCS` (Default: `OFF`): Adds a `ford_docs` build target. This target can be built independently and does not build `shetran.exe`.
+* `ENABLE_USER_MANUAL` (Default: `OFF`): Adds a `user_manual` build target for the PDFs of all manuals. It does not build `shetran.exe` either.
 * `SHETRAN_BUILD_TESTS` (Default: `OFF`): Adds the visualisation parser test target and CTest entries.
 
 ### FORD Documentation
@@ -173,6 +179,29 @@ nmake ford_docs
 ```
 
 The generated entry point is `docs\ford\index.html`.
+
+### Manuals
+
+The four manuals in `docs/manual_user`, `docs/manual_setup`, `docs/manual_theory` and `docs/manual_developer` are built with Typst; no Fortran compiler or Python is needed, only CMake and, for the commit id, git:
+
+```cmd
+build.bat --manual-only
+```
+
+or after a successful compile:
+
+```cmd
+build.bat -t Release --manual
+```
+
+With CMake targets:
+
+```cmd
+cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=ifx -DENABLE_USER_MANUAL=ON ..\..
+nmake user_manual
+```
+
+The PDFs are written to `build\manual` (`shetran_user_guide.pdf`, `shetran_setup_guide.pdf`, `shetran_theory_manual.pdf`, `shetran_developer_guide.pdf`). Their title pages show the version from the top-level CMake `project()` declaration and the git commit; `-dirty` after the commit means that the source had uncommitted changes. See `docs/manual_common/README.md` for how to edit the manuals.
 
 ### Visual Studio
 
@@ -405,6 +434,7 @@ SHETRAN currently compiles and runs cleanly with both `ifx` and `gfortran` under
 * Standard build tools (for example GNU Make) installed.
 * The **HDF5 1.14.6** and **zlib-ng 2.3.3** source tarballs (`hdf5-1.14.6.tar.gz` and `zlib-ng-2.3.3.tar.gz`) placed in `external/tarballs/`.
 * The **Fortran stdlib 0.8.1** source tarball (`stdlib-0.8.1.tar.gz`) placed in `external/tarballs/`.
+* Optional: **[Typst](https://github.com/typst/typst/releases)** on PATH, to build the user manual. Tested with version 0.15.1.
 
 ### Using `build.sh` (recommended)
 
@@ -432,6 +462,8 @@ Important options:
 * `-v, --verbose`: verbose build output.
 * `--ford`: generate FORD docs after a successful build.
 * `--docs-only`: generate FORD docs only.
+* `--manual`: build the user manual PDF after a successful build.
+* `--manual-only`: build the user manual PDF only.
 * `--test`: build and run all unit tests (CTest).
 
 Examples:
@@ -442,6 +474,7 @@ Examples:
 ./build.sh -c ifx -t ReleaseNative --clean
 ./build.sh -c ifx --clean-app
 ./build.sh -c ifx -t Debug --test
+./build.sh --manual-only
 ```
 
 ### Manual CMake Build (Linux)

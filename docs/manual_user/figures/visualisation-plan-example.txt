@@ -1,0 +1,67 @@
+'visualisation plan'   !Cobres
+
+diag  !switch on the diagnostics
+
+item
+NUMBER^1 : NAME^theta : BASIS^grid_as_grid : SCOPE^squares :  EXTRA_DIMENSIONS^none
+GRID_OR_LIST_NO^7 : TIMES^9 : LAYERS^1 55 : ENDITEM
+item
+NUMBER^2 : NAME^psi : BASIS^list_as_list : SCOPE^squares :  EXTRA_DIMENSIONS^none
+GRID_OR_LIST_NO^6 : TIMES^9 : LAYERS^55 25 : ENDITEM
+
+list
+6 7  !number and size
+7 122 123 345 400 401 402
+
+mask
+7 10 12 6 8 !number and row and column limits
+                            ! (row low, row high, column low, column high)
+
+!678
+ 111 !10
+ 111 !11
+ 111 !12
+
+
+mask
+8 1 29 1 17 !number and row and column limits
+                            ! (row low, row high, column low, column high)
+     !12345678901234567
+      ================= ! 1
+      ============1==== ! 2
+      ===========11==== ! 3
+      ===========111=== ! 4
+      ==========1111=== ! 5
+      =========111111== ! 6
+      =========1111111= ! 7
+      ========11111111= ! 8
+      =======11111111== ! 9
+      ====1111111111=== ! 10
+      ===1111111111==== ! 11
+      ==11111111111==== ! 12
+      ==11p...111111=== ! 13
+      ===1111111111==== ! 14
+      ==1111111111===== ! 15
+      ==111111111====== ! 16
+      ==11111111======= ! 17
+      =11111111======== ! 18
+      =11111111======== ! 19
+      =11111111======== ! 20
+      ==1111111======== ! 21
+      ==111111========= ! 22
+      ===11111========= ! 23
+      ====1111========= ! 24
+      ====1111========= ! 25
+      ====111========== ! 26
+      ====111========== ! 27
+      =====1=========== ! 28
+      ================= ! 29
+
+times
+9 4 !number and no. of entries
+1 12
+2 24
+3 36
+48 2560
+
+stop

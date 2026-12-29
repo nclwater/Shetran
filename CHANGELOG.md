@@ -82,6 +82,12 @@ Build:
 
 - `--test` of `build.sh` and `build.bat` builds and runs all unit tests (target `shetran_tests`). Before, it built and ran only the visualisation parser tests
 
+Documentation:
+
+- the user manual is now written in Typst (`docs/manual_user`) instead of Word, with links between input lines, tables, figures and sections
+- new manuals for setting up a catchment (`docs/manual_setup`), for the equations and algorithms (`docs/manual_theory`) and for developers (`docs/manual_developer`), made from the documents of the SHETRAN web page and of the repository. They were checked against the code; boxes mark where the program differs
+- `build.bat` and `build.sh` build the PDFs with `--manual` or `--manual-only`; CMake has the target `user_manual` (option `ENABLE_USER_MANUAL`)
+
 ## V4.7.5 121026
 
 - replaced the `-error` command line option with `-wait-on-error`: a fatal error now waits for Enter only when it is given (dialog launches still always wait). `-error` is no longer accepted.
@@ -322,7 +328,7 @@ Add all the visulaisation.f90 files and up to date include and library files. Re
 
 Add Reservoir ZQ component. 
 Version is now 4.5.0. 
-See [ZQ module.md](<docs/module_docs/ZQ module.md>) for details.
+See the chapters on reservoirs in the setup, theory and developer manuals for details.
 
 
 ## 080720

@@ -32,7 +32,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT DEFINED CMAKE_Fortran_COMPILE
     endif()
 endif()
 
-project(SHETRAN VERSION 4.7.2.0 LANGUAGES Fortran C)
+project(SHETRAN VERSION 4.7.5.0 LANGUAGES Fortran C)
 
 # Windows executable metadata is compiled from a generated resource script.
 # Keep RC Windows-only so Linux builds do not need a resource compiler.
@@ -127,6 +127,7 @@ option(ENABLE_DEPENDENCY_ANALYSIS "Enable automatic Fortran module dependency an
 option(VERBOSE_DEPENDENCY_OUTPUT "Enable verbose output during dependency analysis" OFF)
 option(STATIC_RUNTIME "Link Intel and MSVC runtimes statically (portable .exe, no oneAPI on PATH required)" ON)
 option(ENABLE_FORD_DOCS "Enable FORD documentation target (ford_docs)" OFF)
+option(ENABLE_USER_MANUAL "Enable user manual PDF target (user_manual)" OFF)
 option(ENABLE_QUICKWIN "Enable Intel QuickWin file picker for no-argument and -a Windows runs" ON)
 option(SHETRAN_BUILD_TESTS "Build SHETRAN unit tests" OFF)
 
@@ -182,6 +183,17 @@ if(ENABLE_FORD_DOCS)
         COMMAND ${FORD_EXECUTABLE} -o ${CMAKE_SOURCE_DIR}/docs/ford ${CMAKE_SOURCE_DIR}/ford_project.md
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         COMMENT "Generating FORD documentation"
+        VERBATIM
+    )
+endif()
+
+# =============================================================================
+# Optional user manual target (needs typst)
+# =============================================================================
+if(ENABLE_USER_MANUAL)
+    add_custom_target(user_manual
+        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/BuildUserManual.cmake
+        COMMENT "Building the user manual"
         VERBATIM
     )
 endif()
