@@ -33,8 +33,8 @@ Options:
   -j, --jobs N            Number of parallel jobs (default: ${JOBS})
   --ford                  Generate FORD documentation after a successful build
   --docs-only             Generate FORD documentation only (no compile)
-  --manual                Build the user manual PDF after a successful build
-  --manual-only           Build the user manual PDF only (no compile)
+  --manual                Build the PDFs of the manuals after a successful build
+  --manual-only           Build the PDFs of the manuals only (no compile)
   --test                  Build and run the visualisation parser tests
   -h, --help              Show this help message
 

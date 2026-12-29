@@ -37,14 +37,21 @@ ford -o docs\ford .\ford_project.md
 
 The generated documentation entry point is [FORD index](docs/ford/index.html).
 
-### User manual
+### Manuals
 
-The user guide and data input manual is written in [Typst](https://typst.app/); its source is in [docs/user_manual](docs/user_manual/README.md).
-With Typst installed, build the PDF with
+There are four manuals, written in [Typst](https://typst.app/):
+
+- *User Guide and Data Input Manual* ([docs/manual_user](docs/manual_user/)): running SHETRAN, input files, output
+- *Setting up a Catchment Model* ([docs/manual_setup](docs/manual_setup/)): data, their preparation, calibration
+- *Equations and Algorithms* ([docs/manual_theory](docs/manual_theory/)): the theory, with notes where the program differs
+- *Developer Guide* ([docs/manual_developer](docs/manual_developer/)): overview of the source code, structure of the HDF5 file
+
+How to edit them is described in [docs/manual_common](docs/manual_common/README.md).
+With Typst installed, build the PDFs with
 
 ```cmd
 build.bat --manual-only
 ```
 
 or `./build.sh --manual-only` on Linux.
-The PDF is written to `build/manual/shetran_user_guide.pdf`. It is not kept in the repository; releases include it.
+The PDFs are written to `build/manual`. They are not kept in the repository; releases include them.

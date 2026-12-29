@@ -148,7 +148,7 @@ If you prefer to run CMake manually:
 * `ReleaseNative` build intent: Uses `/O3` and `/QxHost` for maximum performance on the build machine CPU. This may reduce portability to older or different CPUs.
 * `ENABLE_DEPENDENCY_ANALYSIS` (Default: `ON`): Must remain `ON` for proper automatic Fortran module dependency sorting.
 * `ENABLE_FORD_DOCS` (Default: `OFF`): Adds a `ford_docs` build target. This target can be built independently and does not build `shetran.exe`.
-* `ENABLE_USER_MANUAL` (Default: `OFF`): Adds a `user_manual` build target for the PDF of the user manual. It does not build `shetran.exe` either.
+* `ENABLE_USER_MANUAL` (Default: `OFF`): Adds a `user_manual` build target for the PDFs of all manuals. It does not build `shetran.exe` either.
 * `SHETRAN_BUILD_TESTS` (Default: `OFF`): Adds the visualisation parser test target and CTest entries.
 
 ### FORD Documentation
@@ -180,9 +180,9 @@ nmake ford_docs
 
 The generated entry point is `docs\ford\index.html`.
 
-### User Manual
+### Manuals
 
-The manual in `docs/user_manual` is built with Typst; no Fortran compiler or Python is needed, only CMake and, for the commit id, git:
+The four manuals in `docs/manual_user`, `docs/manual_setup`, `docs/manual_theory` and `docs/manual_developer` are built with Typst; no Fortran compiler or Python is needed, only CMake and, for the commit id, git:
 
 ```cmd
 build.bat --manual-only
@@ -201,7 +201,7 @@ cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=i
 nmake user_manual
 ```
 
-The PDF is written to `build\manual\shetran_user_guide.pdf`. Its title page shows the version from the top-level CMake `project()` declaration and the git commit; `-dirty` after the commit means that the source had uncommitted changes. See `docs/user_manual/README.md` for how to edit the manual.
+The PDFs are written to `build\manual` (`shetran_user_guide.pdf`, `shetran_setup_guide.pdf`, `shetran_theory_manual.pdf`, `shetran_developer_guide.pdf`). Their title pages show the version from the top-level CMake `project()` declaration and the git commit; `-dirty` after the commit means that the source had uncommitted changes. See `docs/manual_common/README.md` for how to edit the manuals.
 
 ### Visual Studio
 

@@ -327,8 +327,8 @@ echo   -v, --verbose       Verbose build output
 echo   -j, --jobs N        Number of parallel jobs (default: %NUMBER_OF_PROCESSORS%)
 echo   --ford              Generate FORD documentation after a successful build
 echo   --docs-only         Generate FORD documentation only ^(no compile^)
-echo   --manual            Build the user manual PDF after a successful build
-echo   --manual-only       Build the user manual PDF only ^(no compile^)
+echo   --manual            Build the PDFs of the manuals after a successful build
+echo   --manual-only       Build the PDFs of the manuals only ^(no compile^)
 echo   --test              Build and run the visualisation parser tests
 echo   -h, --help          Show this help message
 echo.
@@ -341,7 +341,7 @@ echo   %~nx0 -t Release --verbose   Verbose Release build
 echo   %~nx0 -t ReleaseNative       Maximum local optimization build
 echo   %~nx0 --ford                 Build and generate FORD documentation
 echo   %~nx0 --docs-only            Generate FORD documentation only
-echo   %~nx0 --manual-only          Build the user manual PDF only
+echo   %~nx0 --manual-only          Build the PDFs of the manuals only
 echo   %~nx0 -t Debug --test        Build and run parser tests
 echo.
 echo Build Directory Structure:
