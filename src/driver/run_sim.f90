@@ -67,7 +67,7 @@ MODULE run_sim
       bexsm, bexsy, bexcm, precip_m_per_s, &
       mbflag, bhotrd, tim
    USE FRmod, ONLY: tsh, tch, bstore, btime
-   USE VSmod, ONLY: VSSIM, vss_state, vss_report_state, &
+   USE VSmod, ONLY: VSSIM, spring_inflow, vss_state, vss_report_state, &
       icsoilsv !THESE NEEDED ONLY FOR AD
    USE CMmod, ONLY: CMSIM  !"JE"
    USE ETmod, ONLY: ETSIM, et_state, et_report_state, &
@@ -346,6 +346,7 @@ CONTAINS
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-12-23 | SvB | Initial version, from [[SIMULATION]]. |
+   !> | 2026-12-30 | SvB | Added the water of springs to the rain on channels. |
    !> @endhistory
    SUBROUTINE compute_step()
 
@@ -374,6 +375,7 @@ CONTAINS
          !^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
          IF (NVSWLT(IEL) .NE. 0) PNETTO(IEL) = PNETTO(IEL) + QVSWEL( &
             NVSWLT(IEL))*cellarea(NVSWLT(IEL))/cellarea(IEL)
+         PNETTO(IEL) = PNETTO(IEL) + spring_inflow(IEL)
       END DO
       !-----------------------------------
       !         OC COMPONENT

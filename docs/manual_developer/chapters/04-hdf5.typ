@@ -147,7 +147,7 @@ Some of the variables are registered but not implemented. If the visualisation p
 
 The tables show the units in the usual notation. In the file they are plain text, e.g. `deg C`, `m3/s`, `m3/m3`, `kg/m2/s` and `m2`. The titles of the relative concentrations begin with `Rel. conc.` in the file.
 
-#code-warning(source: "visualisation_interface_left.f90, SNOW_DEP")[The depth of the snowpack, `snow_dep`, is written in millimetres of snow. The attribute `units` in the file says `m`, which is wrong.]
+The depth of the snowpack, `snow_dep`, is written in millimetres of snow. In files of versions before December 2026 the attribute `units` says `m`, which is wrong; the values are in millimetres as well.
 
 #figure(
   table(columns: (1.1cm, 2cm, 1fr, 1.4cm, 1.8cm, 2cm), align: (center, center, left, center, center, center),
@@ -177,7 +177,7 @@ The tables show the units in the usual notation. In the file they are plain text
     [7], [`can_stor`], [Canopy storage], [mm], [-], [-], [yes],
     [8], [`infilt`], [Infiltration], [#box[mm/hour]], [-], [-], [no],
     [9], [`v_flow`], [Vertical flows], [m/s], [-], [layer], [yes],
-    [10], [`snow_dep`], [Snow pack depth], [mm (in the file: m)], [-], [-], [yes],
+    [10], [`snow_dep`], [Snow pack depth], [mm], [-], [-], [yes],
     [11], [`snow_tmp`], [Temperature of snow pack], [°C], [-], [-], [no],
     [12], [`ph_depth`], [Phreatic depth below surface], [m], [-], [-], [yes],
     [13], [`lat_flow`], [Lateral flows], [m#super[3]/s], [`faces`], [layer], [no],

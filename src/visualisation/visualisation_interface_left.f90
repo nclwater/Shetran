@@ -65,8 +65,6 @@
 !> value zero as a gridsquare. `bank_width` leaves its result undefined for a
 !> non-positive bank number. Sediment and contaminant accessors do not inspect
 !> `BEXSY` or `BEXCM`; their component state and counts must already exist.
-!> `snow_dep` is correctly returned in millimetres here, while the current
-!> centre catalogue and `docs/format_hdf5.md` still label it as metres.
 !> @endwarning
 !>
 !> The former perturbation accessors `spatial1` and `space_time1` are not
@@ -924,9 +922,6 @@ CONTAINS
 !> The value is taken directly from `SD`; no conversion is required.
 !>
 !> Returns snow depth (mm).
-!>
-!> @warning The current centre catalogue and HDF5 format document this value as metres.
-!> @endwarning
 !>
 !> @history
 !> | Date | Author | Version | Description |

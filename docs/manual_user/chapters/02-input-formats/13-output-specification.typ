@@ -92,7 +92,7 @@ The following are rules for writing items:
 ) <tab-plan-properties>
 ]
 
-As an aid when creating and editing _visualisation_plan.txt_ files, a full list of the constants and variables recognised by SV4 is automatically written to the echo file (i.e. _check_visualisation_plan.txt_). @fig-output-items has been copied from an echo file. The snow depth (`snow_dep`) is in mm, as shown there, although newer versions write the unit m.
+As an aid when creating and editing _visualisation_plan.txt_ files, a full list of the constants and variables recognised by SV4 is automatically written to the echo file (i.e. _check_visualisation_plan.txt_). @fig-output-items has been copied from an echo file. The snow depth (`snow_dep`) is in mm. Versions before December 2026 write the unit m, but the values are in mm as well.
 The constants are recorded automatically, every time SV4 is run.
 The variables to be recorded must be specified in the items in the _visualisation_plan.txt_ file.
 

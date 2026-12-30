@@ -53,7 +53,8 @@
 !> | Area | Current behaviour |
 !> |:-----|:------------------|
 !> | Setup lifetime | Several setup routines use retained local state, and [[vssim]] caches `JCBCsv`, `VSAIJsv`, and `ICSOILsv` behind `FIRSTvssim`; the module follows the original one-initialisation workflow. |
-!> | Manual boundary options | Lateral head-gradient boundaries (`JCBC=5`) are read/interpolated but not applied; bottom free drainage (`NBBTYP=8`) currently falls through to zero lower-boundary flux. |
+!> | Manual boundary options | Lateral head-gradient boundaries (`JCBC=5`) are read/interpolated but not applied; bottom free drainage (`NBBTYP=8`) currently falls through to zero lower-boundary flux. [[vsread]] gives warning 1082 for both. |
+!> | Springs | The water is lost, unless `VS13c` sends it to the target elements, see [[apply_springs]]. |
 !> | Soil-table derivatives | [[vssoil]] finally overwrites `VSPKR` with a DSATG saturation-ratio curve without recomputing `VSPDKR`, so conductivity derivatives used by [[vsfunc]] can be stale or unset. |
 !> | Explicit source/sink linearisation | Spring and well terms use simplified or explicit pressure-dependent coefficients; see [[vsspr]] and [[vswell]] for the exact active forms. |
 !> | Unfinished paths | `IVSFLG=4`, split-cell mass-balance correction, and lateral head-gradient boundary application are legacy unfinished paths. |
@@ -99,7 +100,7 @@
 MODULE VSmod
    USE SGLOBAL
    USE mod_time_control, ONLY: UZNEXT, DTUZ, UZNOW, TIH, TTH, time_report_value, time_report_failure, STEP_ITERATIONS
-   USE mod_load_filedata, ONLY: ALSPRD, ALREAD
+   USE mod_load_filedata, ONLY: ALSPRD, ALREAD, is_next_heading
 
    USE tolerance_testing, ONLY: dimje, ltzero, gtzero, gezero, iszero, notzero, &
                                 isone, notone
@@ -151,6 +152,12 @@ MODULE VSmod
    integer, parameter :: errcntallowed = 1000 !! Maximum repeated VSS convergence warnings.
    INTEGER(KIND=I_P) :: n_column_failures = 0 !! Messages 1036 so far; from `errcntallowed` on, they are not printed.
    INTEGER(KIND=I_P) :: n_global_failures = 0 !! Messages 1039 so far.
+
+   ! Water of the springs, see APPLY_SPRINGS
+   LOGICAL :: is_spring_applied = .FALSE. !! Spring water goes to the target elements (`VS13c`), otherwise it is lost.
+   INTEGER(KIND=I_P), ALLOCATABLE :: spring_element(:) !! Element of each spring.
+   INTEGER(KIND=I_P), ALLOCATABLE :: spring_target(:) !! Element that gets the water of each spring; 0 if outside.
+   REAL(KIND=R8P), ALLOCATABLE :: spring_volume(:) !! Spring water of the last subsurface step, by target [m³].
 
 ! Legacy VSCOM1.INC global VSS variables retained as module state.
 !USE SGLOBAL, ONLY : NELEE, NLFEE, NLYREE, NVSEE, LLEE, NSEE
@@ -280,6 +287,7 @@ MODULE VSmod
              wlnow, vskr, rlfnow, rbfnow, ivssto, rlhnow, rbhnow, INITIALISE_VSMOD, &
              icsoilsv !THESE NEEDED ONLY FOR AD
    PUBLIC :: vss_state, vss_report_state, start_from_psi
+   PUBLIC :: spring_inflow
 CONTAINS
 
    !> Writes or reads the state of the subsurface.
@@ -296,8 +304,49 @@ CONTAINS
       CALL store%item('vss/theta', VSTHE(:, 1:total_no_elements))
       CALL store%item('vss/relative_conductivity', VSKR(:, 1:total_no_elements))
       CALL store%item('vss/well_flow', QVSWEL(1:total_no_elements)) ! irrigation of the next step
+      IF (is_spring_applied) CALL store%item('vss/spring_volume', spring_volume) ! net rain of the next step
 
    END SUBROUTINE vss_state
+
+   !> Collects the water that the springs discharge in this step, for the elements that get it.
+   !>
+   !> Channels get it in the same step. Land elements get it in the next step, like the water of irrigation
+   !> wells, because their net rain is computed before the subsurface. The volume is kept instead of the
+   !> rate, so that nothing is lost or created if the length of the step changes.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-30 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE apply_springs()
+
+      INTEGER(KIND=I_P) :: i, target_element
+
+      IF (.NOT. is_spring_applied) RETURN
+      spring_volume = 0.0_R8P
+      DO i = 1, SIZE(spring_element)
+         target_element = spring_target(i)
+         IF (target_element > 0) spring_volume(target_element) = &
+            spring_volume(target_element) + QVSSPR(spring_element(i))*DTUZ
+      END DO
+
+   END SUBROUTINE apply_springs
+
+   !> Returns the spring water that an element gets in the current step [m/s], see [[apply_springs]].
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-30 | SvB | - | Initial version. |
+   !> @endhistory
+   REAL(KIND=R8P) FUNCTION spring_inflow(element) RESULT(inflow)
+      INTEGER(KIND=I_P), INTENT(IN) :: element !! Element number.
+
+      inflow = 0.0_R8P
+      IF (is_spring_applied) inflow = spring_volume(element)/(cellarea(element)*DTUZ)
+
+   END FUNCTION spring_inflow
 
    !> Saves or restores the numbers of messages about the convergence.
    !>
@@ -409,7 +458,7 @@ CONTAINS
 !> |:-------|:---------------------|:---------------|
 !> | 3 | prescribed lateral flow | Implemented. |
 !> | 4 | prescribed lateral head | Implemented. |
-!> | 5 | prescribed lateral head gradient | Recognised, but only prints an unfinished-code message. |
+!> | 5 | prescribed lateral head gradient | Not implemented, no flow; [[vsread]] gives warning 1082. |
 !>
 !> `FACE` must be in `1:4`, `ICBOT:ICTOP` must bound the active cells, `CDELL`
 !> must be positive, and each active cell must have positive `CDELZ` and
@@ -474,8 +523,7 @@ CONTAINS
 !> `CQH(FACE,c)` stores the diagnostic lateral boundary flux.
 !>
 !> @warning
-!> `JCBC = 5` only prints `unfinished code for boundary type 5 - head
-!> gradients`; it does not add matrix terms, source terms, or diagnostic fluxes.
+!> `JCBC = 5` does not add matrix terms, source terms, or diagnostic fluxes.
 !> @endwarning
 !>
 !> @note
@@ -494,6 +542,7 @@ CONTAINS
 !> | 1997-05-14 | RAH | 4.1 | Scrapped the `CDQH` workspace argument and set `CB`/`CR` directly; stopped initialising `CQH` here (now the caller's job, see [[vscolm]]); added local `QTOT`; added argument `FACE` (`1:4`) and a leading dimension to `CAIJ` and `CQH`. |
 !> | 1997-08-13 | RAH | 4.1 | Corrected the `CLF` and `DUM` subscripts to use `I` rather than `ILYR`. |
 !> | 2026-04-06/07 | SvB | 4.6 | Swapped the `ICLHL`/`ICLHN` argument order relative to the historical `.F`-era signature, updating the call in [[vscolm]] to match; a pure reordering with no behavioural change. |
+!> | 2026-12-30 | SvB | - | The message about type 5 in every iteration is replaced by one warning in [[vsread]]. |
 !> @endhistory
    SUBROUTINE VSBC(BCHELE, FACE, ICBOT, ICTOP, JCBC, ICLYRB, ICLFN, &
                    ICLFL, ICLHL, ICLHN, CZG, CDELL, CDELZ, CZ, CAIJ, CLF, CLH, CPSI, &
@@ -610,8 +659,7 @@ CONTAINS
 
          ! head gradient (type 5)
       ELSE IF (JCBC == 5) THEN
-         !STOP 'unfinished code for boundary type 5 - head gradients'
-         PRINT *, 'unfinished code for boundary type 5 - head gradients'
+         ! not implemented; VSREAD gives warning 1082
       END IF
 
    END SUBROUTINE VSBC
@@ -3426,6 +3474,7 @@ CONTAINS
 !> | 2026-04-06/07 | SvB | 4.6 | Rewrote the labelled `GOTO`-driven "find first free layer slot" and "count link-bed layers" searches (both duplicated for category and per-element data) as `DO WHILE` loops with `CYCLE`d element-skip logic. Same search results. |
 !> | 2026-05-03 | SvB | 4.6 | Moved `IVSDUM`, `IVSCAT`, `ISDUM`, `RVSDUM`, `RSDUM`, and `BDONE` from routine-local arrays into allocatable module state (`*_VSREAD`), allocated by [[initialise_vsread_buffers]], to fix a stack-related crash from their combined size. |
 !> | 2026-12-23 | SvB | - | Fatal error 1076 for input that exceeds a fixed array size. |
+!> | 2026-12-30 | SvB | - | Optional record `VS13c` for the water of springs; warning 1082 for boundary types without effect. |
 !> @endhistory
    SUBROUTINE VSREAD(NAQCON, IAQCON)
 
@@ -3952,6 +4001,14 @@ CONTAINS
             VSSPZ(IEL) = DUMMY(3*(ISP - 1) + 2)
             VSSPCO(IEL) = DUMMY(3*(ISP - 1) + 3)
          END DO
+
+         ! VS13c ---- optional: 0 spring water is lost, 1 it goes to the target element
+         spring_element = IDUM(1:2*NSP - 1:2)
+         spring_target = IDUM(2:2*NSP:2)
+         IF (is_next_heading(VSD, ':VS13c')) THEN
+            CALL ALREAD(2, VSD, FID_logfile, ':VS13c', 1, 1, 0, CDUM, IDUM1, DUMMY)
+            CALL set_spring_option(IDUM1(1))
+         END IF
       END IF
 
       ! lateral boundary conditions -------------------------
@@ -4073,6 +4130,13 @@ CONTAINS
             END DO
          END DO
       END IF
+
+      CALL warn_no_effect(NVSLG, COUNT(NLBTYP(1:total_no_elements) == 5), &
+         'Lateral head gradient data (type 5 in VS14, NVSLG in VS11, LGB file) have no effect in this version. &
+         &The boundary is treated as impermeable. Use lateral flow (type 3) or head (type 4) data instead.')
+      CALL warn_no_effect(NVSBD, COUNT(NBBTYP(1:total_no_elements) == 8), &
+         'Free drainage at the base (type 8 in VS17, NVSBD in VS11) has no effect in this version. &
+         &The base is treated as impermeable. Use a base flow (type 6) or a base head (type 7) instead.')
 
       RETURN
 
@@ -4682,6 +4746,7 @@ CONTAINS
       ! update flows to ensure mass conservation
 
       CALL VSMB(VSTHEN)
+      CALL apply_springs()
 
       ! set auxiliary output arrays
       DO IEL = ISTART, total_no_elements
@@ -4733,6 +4798,61 @@ CONTAINS
 
    END SUBROUTINE VSSIM
 ! 26/1/96
+
+!> Sets what happens with the water of the springs (`VS13c`).
+!>
+!> Several springs can have the same target. A target outside the element numbers, or a value other than
+!> 0 and 1, stops the run with error 1077.
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-30 | SvB | - | Initial version. |
+!> @endhistory
+   SUBROUTINE set_spring_option(option)
+      INTEGER(KIND=I_P), INTENT(IN) :: option !! 0: the water is lost; 1: it goes to the target elements of `VS13a`.
+
+      CHARACTER(LEN=*), PARAMETER :: location = 'VSmod:set_spring_option'
+      CHARACTER(LEN=LENGTH_LINE) :: message, emsg
+      INTEGER(KIND=I_P) :: ios
+
+      IF (option /= 0 .AND. option /= 1) THEN
+         WRITE (message, '(A,I0,A)') 'The option for spring water in VS13c is ', option, '. It must be 0 (lost) or 1 (applied).'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END IF
+      is_spring_applied = option == 1
+      IF (.NOT. is_spring_applied) RETURN
+
+      IF (ANY(spring_target < 0 .OR. spring_target > total_no_elements)) THEN
+         WRITE (message, '(A,I0,A)') 'A spring has a target element (VS13a) that does not exist. It must be from 0 to ', &
+            total_no_elements, '; 0 is outside the catchment.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1077, FID_logfile, 0, 0, TRIM(message), UZNOW)
+      END IF
+
+      ALLOCATE (spring_volume(total_no_elements), SOURCE=0.0_R8P, STAT=ios, ERRMSG=emsg)
+      CALL errstat_alloc(ios, 'spring_volume', location, emsg)
+
+   END SUBROUTINE set_spring_option
+
+!> Warns once about a boundary type that is read but has no effect.
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-30 | SvB | - | Initial version. |
+!> @endhistory
+   SUBROUTINE warn_no_effect(n_categories, n_elements, text)
+      INTEGER(KIND=I_P), INTENT(IN) :: n_categories !! Number of categories in `VS11`.
+      INTEGER(KIND=I_P), INTENT(IN) :: n_elements !! Number of elements with this type.
+      CHARACTER(LEN=*), INTENT(IN) :: text !! What has no effect, and what to use instead.
+
+      CHARACTER(LEN=2*LENGTH_LINE) :: message
+
+      IF (n_categories <= 0 .AND. n_elements == 0) RETURN
+      WRITE (message, '(2A,I0,A)') text, ' Elements with this type: ', n_elements, '.'
+      CALL RAISE_ERROR(ERRLVL_warn, 1082, FID_logfile, 0, 0, TRIM(message), UZNOW)
+
+   END SUBROUTINE warn_no_effect
 
 !> Builds soil/lithology hydraulic-property lookup tables.
 !>

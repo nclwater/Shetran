@@ -85,9 +85,9 @@ The extraction rate over time is given in a WLD file in #breakpoint.
 
 Springs move water from the subsurface to the surface. The number of springs is specified in #line("VS11"). For each spring #line("VS13a") contains the number of the element with the spring and that of the element to which the water is applied (0 if it is not within the catchment). #Line("VS13b") contains the depth of the spring source, the elevation of the discharge point and the spring coefficient.
 
-#code-warning(source: "VSmod.f90, VSREAD and VSSIM (NVSSPT, QVSSPR)")[
-  The water of a spring is taken out of the ground, but *not* applied to the other element. It is lost from the simulated catchment, whatever element is given.
-]
+The water is only applied to the other element if the optional #line("VS13c") contains the value 1. Without this line it is taken out of the ground and lost from the simulated catchment, whatever element is given. To apply it to the surface of the element with the spring, give the number of this element as the target.
+
+The source must be within the soil and rock layers of the element (#line("VS08a")). The program does not check this, and a deeper spring has no effect.
 
 === Overland flow in or out of the catchment
 
@@ -135,7 +135,7 @@ The number of categories of each type is specified in #line("VS11"). Elements wi
 ) <tab-lateral-types>
 
 #code-warning(source: "VSmod.f90, VSBC")[
-  Head gradient data have no effect. The program only writes a message.
+  Head gradient data have no effect. The program gives warning 1082, and the boundary is treated as impermeable.
 ]
 
 === Flow in or out of the base of the catchment
@@ -151,7 +151,7 @@ The number of categories of head conditions at the base is specified in #line("V
 *Free drainage* can be specified for any element. The number of categories is specified in #line("VS11"). Elements with free drainage are given the number 8 in #line("VS17") and their category in #line("VS18").
 
 #code-warning(source: "VSmod.f90, VSLOWR")[
-  Free drainage has no effect; the base is treated as impermeable. A small flow out of the base or a fixed head can be used instead.
+  Free drainage has no effect; the program gives warning 1082, and the base is treated as impermeable. A small flow out of the base or a fixed head can be used instead.
 ]
 
 == Snowmelt data (optional) <sec-snowmelt-data>

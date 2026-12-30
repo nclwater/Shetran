@@ -78,6 +78,7 @@ MODULE mod_load_filedata
 
    ! --------------------------------------------------------------------------
    ! Public methods
+   PUBLIC :: is_next_heading
    PUBLIC :: ALREAD, ALALLF, ALCHKI, ALCHK, ALSPRD, ALTRAP, &
              ALINTP, ALREDL, ALREDF, ALALLI, ALRED2, ALREDC, ALREDI
 
@@ -1072,6 +1073,30 @@ CONTAINS
       END DO element_loop
 
    END SUBROUTINE ALINTP
+
+   !> Tells whether the next line of an input file is the heading of an optional record.
+   !>
+   !> The file is read from the same line afterwards, so a file without the record is read as before. At the end
+   !> of the file the answer is `.FALSE.`.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-30 | SvB | - | Initial version. |
+   !> @endhistory
+   LOGICAL FUNCTION is_next_heading(iunit, label) RESULT(is_next)
+      INTEGER(KIND=I_P), INTENT(IN) :: iunit !! Unit of the input file, open for formatted sequential reading.
+      CHARACTER(LEN=*), INTENT(IN) :: label !! Label that the heading contains, with the colon.
+
+      CHARACTER(LEN=80) :: heading
+      INTEGER(KIND=I_P) :: ios
+
+      heading = ' '
+      READ (iunit, '(A)', IOSTAT=ios) heading
+      is_next = ios == 0 .AND. INDEX(heading, label) > 0
+      BACKSPACE (iunit, IOSTAT=ios)
+
+   END FUNCTION is_next_heading
 
    !> Performs mixed file-status, character, integer, real, grid, and VSS input operations.
    !>

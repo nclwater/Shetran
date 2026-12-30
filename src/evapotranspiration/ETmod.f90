@@ -85,6 +85,7 @@ MODULE ETmod
 !NEEDED ONLY FOR AD
    USE SMmod, ONLY: rhos
    USE OCMOD2, ONLY: GETHRF
+   USE VSmod, ONLY: spring_inflow
    IMPLICIT NONE
 
    DOUBLEPRECISION, PARAMETER :: LAMDA = 2465000. !! Latent heat of vaporisation used by the Penman equations (J/kg).
@@ -788,7 +789,8 @@ CONTAINS
 !> | `ESOILA(IEL)` | `ESOIL/1000` | m/s |
 !>
 !> If `NVSWLT(IEL)` identifies an irrigation well, its `QVSWEL` rate is
-!> multiplied by `cellarea(WEL)/cellarea(IEL)` and added to `PNETTO`.
+!> multiplied by `cellarea(WEL)/cellarea(IEL)` and added to `PNETTO`. The water of
+!> springs is added as well if `VS13c` asks for it, see [[vsmod:spring_inflow]].
 !>
 !> When `HRUZ` indicates surface water at timestep start, the trial depth is
 !>
@@ -826,6 +828,7 @@ CONTAINS
 !> | 1997-05-16 | RAH | 4.1 | Swapped `DELTAZ` indices, removed redundant outputs, and bounded `CPLAI`. |
 !> | 2026-04-06 to 2026-04-07 | SvB | - | Structured snow/ET flow and made conversions double precision. |
 !> | 2026-12-23 | SvB | - | `PNET`, `DRAIN` and `ERUZ` are zero where snow or frost skips the ET calculation; before, earlier values were used again. |
+!> | 2026-12-30 | SvB | - | Added the water of springs to the net rain. |
 !> @endhistory
    SUBROUTINE ETIN(IEL)
       IMPLICIT NONE
@@ -884,6 +887,7 @@ CONTAINS
       IF (WEL /= 0) THEN
          PNETTO(IEL) = PNETTO(IEL) + QVSWEL(WEL)*(cellarea(WEL)/cellarea(IEL))
       END IF
+      PNETTO(IEL) = PNETTO(IEL) + spring_inflow(IEL)
 
       ! Calculations for HRUZ(net), ESWA, EEVAP, ESOILA
       ! If surface water exists at start of timestep, available potential

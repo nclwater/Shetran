@@ -1,0 +1,19 @@
+'visualisation plan'
+!Cobres, springs
+diag  !switch on the diagnostics
+item
+NUMBER^1 : NAME^net_rain : BASIS^list_as_list : SCOPE^all :  EXTRA_DIMENSIONS^none
+GRID_OR_LIST_NO^6 : TIMES^10 : ENDITEM
+item
+NUMBER^2 : NAME^ph_depth : BASIS^list_as_list : SCOPE^all :  EXTRA_DIMENSIONS^none
+GRID_OR_LIST_NO^6 : TIMES^10 : ENDITEM
+
+list
+6 7  !number and size
+82 83 242 243 244 245 251
+
+times
+10 1 !number and no. of entries
+1 8760
+
+stop

@@ -55,11 +55,9 @@
 !> right-hand interface, allowing that consumer to depend on this central API.
 !>
 !> @warning
-!> Three current catalogue/accessor discrepancies are retained. `spatial1` is
+!> Two current catalogue/accessor discrepancies are retained. `spatial1` is
 !> registered as an implemented static real output although its accessor is
-!> commented out, so it receives `HUGE(zero)`. `snow_dep` is labelled `m` even
-!> though [[visualisation_interface_left:SNOW_DEP]] returns the model's
-!> millimetre-valued snow depth without conversion. For `centroid`'s north-south
+!> commented out, so it receives `HUGE(zero)`. For `centroid`'s north-south
 !> coordinate, [[shetran_real_data]] selects the current row thickness with
 !> `GRID_DY(ix)` rather than `GRID_DY(iy)`; non-uniform grids can therefore
 !> receive an incorrect coordinate or an out-of-bounds lookup.
@@ -72,6 +70,7 @@
 !> | 2019-11-28 | SB | - | Imported the standard visualisation interface into the current source history. |
 !> | 2026-04-04 | SvB | - | Applied the project-wide Fortran formatting pass without changing behavior. |
 !> | 2026-04-08 | SB | 4.6.1 | Removed the obsolete Intel `REAL:4` directive during the IFX compiler update. |
+!> | 2026-12-30 | SvB | - | The unit of `snow_dep` is mm; before, the output files said m. The values are the same. |
 !> @endhistory
 MODULE visualisation_interface_centre
    USE VISUALISATION_INTERFACE_LEFT, ONLY  : &
@@ -134,7 +133,7 @@ MODULE visualisation_interface_centre
       OUTPUT_TYPE(7,  'can_stor', 'Canopy storage                                               ', 'mm      ', 'G', '-   ', F, F, F, T), &
       OUTPUT_TYPE(8,  'infilt  ', 'Infiltration                                                 ', 'mm/hour ', 'G', '-   ', F, F, F, F), &
       OUTPUT_TYPE(9,  'v_flow  ', 'Vertical flows                                               ', 'm/s     ', 'G', '-   ', T, F, F, T), &
-      OUTPUT_TYPE(10, 'snow_dep', 'Snow pack depth                                              ', 'm       ', 'G', '-   ', F, F, F, T), &
+      OUTPUT_TYPE(10, 'snow_dep', 'Snow pack depth                                              ', 'mm      ', 'G', '-   ', F, F, F, T), &
       OUTPUT_TYPE(11, 'snow_tmp', 'Temperature of snow pack                                     ', 'deg C   ', 'G', '-   ', F, F, F, F), &
       OUTPUT_TYPE(12, 'ph_depth', 'Phreatic depth below surface                                 ', 'm       ', 'G', '-   ', F, F, F, T), &
       OUTPUT_TYPE(13, 'lat_flow', 'Lateral flows                                                ', 'm3/s    ', 'G', 'faces',T, F, F, F), &
@@ -262,7 +261,7 @@ CONTAINS
 !> indices are invalid; invalid `ext` values in the nested geometry selections
 !> can leave the result or a temporary undefined. Unsupported and
 !> case-mismatched names return `HUGE(zero)`. The module-level warning records
-!> the existing `snow_dep` unit mismatch and y-centroid indexing defect.
+!> the existing y-centroid indexing defect.
 !> @endwarning
 !>
 !> @history

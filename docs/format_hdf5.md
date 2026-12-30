@@ -239,7 +239,7 @@ This is the full registry from visualisation_interface_centre.f90 (outtype).
 |      7 | can_stor | mm      | -                | no                    | no                      | no                         | yes         |
 |      8 | infilt   | mm/hour | -                | no                    | no                      | no                         | no          |
 |      9 | v_flow   | m/s     | -                | yes                   | no                      | no                         | yes         |
-|     10 | snow_dep | m       | -                | no                    | no                      | no                         | yes         |
+|     10 | snow_dep | mm      | -                | no                    | no                      | no                         | yes         |
 |     11 | snow_tmp | deg C   | -                | no                    | no                      | no                         | no          |
 |     12 | ph_depth | m       | -                | no                    | no                      | no                         | yes         |
 |     13 | lat_flow | m3/s    | faces            | yes                   | no                      | no                         | no          |

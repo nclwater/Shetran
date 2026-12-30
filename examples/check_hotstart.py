@@ -79,6 +79,7 @@ CASES = {
     "rain": Case("timestep-hotstart-rain-continuous", 120.0, [120.0, 240.0]),
     "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
     "well": Case("timestep-hotstart-well", 24.0, [72.0, 168.0]),
+    "springs": Case("change-vs-spring-applied", 24.0, [120.0, 240.0]),
     "banks": Case("dunsop-hot1", 168.0, [168.0, 504.0]),
     "repeat": Case("timestep-hotstart-ocflag-continuous", 257.5, [257.5]),  # end of a repeated step
     "snow": Case("timestep-snow-hotstart-transit", 24.0, [24.0, 48.0]),

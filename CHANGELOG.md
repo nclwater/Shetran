@@ -63,6 +63,11 @@ Boundary series:
 - a record before the start of the run no longer changes the flux of the first step
 - the overland and channel boundary series (`OHB`, `OFB`) no longer start from undefined values
 
+Subsurface:
+
+- new: the water of springs can be applied to the target elements, with the optional record `VS13c` = 1 after `VS13b`. Without it, the water is lost from the catchment as before
+- lateral head gradient data (type 5) and free drainage (type 8) never had an effect. Warning 1082 now tells this once for each. Before, there was a line on the console in every iteration for the first, and no message for the second
+
 Time step:
 
 - the time step and the simulation clock are in the new module `mod_time_control`
@@ -76,6 +81,7 @@ Time step:
 
 Visualisation:
 
+- the unit of the snow depth (`snow_dep`) is now `mm` in the HDF5 file. Before, it was `m`, although the values were and are in mm
 - writing to the HDF5 file read a few values behind the end of an array. The output does not change
 
 Build:

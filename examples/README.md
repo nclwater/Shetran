@@ -335,6 +335,9 @@ signature, with and without the fix.
 | `change-et-no-roots` | `Cobres1D` | ETmod C2: soil evaporation stale without roots | 0 |
 | `change-met-vegetation` | `Slapton-1D-1year-nitrate` | rest 1.7 (fixed): vegetation tables in full-met mode are updated in every step | 0 |
 | `change-veg-end-early` | `change-met-vegetation` | Vegetation tables that end before the run are a fatal error | 1 |
+| `change-vs-spring-applied` | `Cobres` | Water of springs goes to the target elements (`VS13c`) | 0 |
+| `change-vs-spring-lost` | `change-vs-spring-applied` | Reference, default: the water of springs is lost | 0 |
+| `change-vs-boundary-no-effect` | `Cobres1D` | Head gradient and free drainage have no effect (warning 1082) | 0 |
 | `change-mn-two-additions` | `Slapton-1D-1year-nitrate` | N1 (fixed): two nitrate additions in one step, one before the start | 0 |
 | `change-mn-canopy-end` | `Slapton-1D-1year-nitrate` | N2 (fixed): the last value of the nitrate canopy table holds | 0 |
 | `change-met-bad-record` | `Slapton-1D-1year-nitrate` | rest 1.4 (fixed): unreadable MED record is a fatal error | 1 |

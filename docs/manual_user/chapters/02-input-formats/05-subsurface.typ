@@ -203,10 +203,10 @@
     NVSSP: [Number of spring elements],
     NVSLF: [Number of categories for lateral flow boundary conditions],
     NVSLH: [Number of categories for lateral head boundary conditions],
-    NVSLG: [Number of categories for lateral head gradient boundary conditions (not implemented in the current version; has no effect)],
+    NVSLG: [Number of categories for lateral head gradient boundary conditions (not implemented in the current version; has no effect, warning 1082)],
     NVSBF: [Number of categories for bottom flow boundary conditions],
     NVSBH: [Number of categories for bottom head boundary conditions],
-    NVSBD: [Number of categories for bottom free drainage boundary conditions (not implemented in the current version; treated as no flow)],
+    NVSBD: [Number of categories for bottom free drainage boundary conditions (not implemented in the current version; treated as no flow, warning 1082)],
   ))[NVSWL,NVSSP,NVSLF,NVSLH,NVSLG,NVSBF,NVSBH,NVSBD],
 )
 
@@ -239,10 +239,10 @@
 
 #record(":VS13a",
   row(format: "(C80)", only-if: [NVSSP \> 0])[Spring element data],
-  row(format: "(*)", repeat: [NVSSP], only-if: [NVSSP \> 0], notes: [In the current version NVSSPT has no effect: the water from the spring is always removed from the catchment],
+  row(format: "(*)", repeat: [NVSSP], only-if: [NVSSP \> 0], notes: [NVSSPT only has an effect with OPTION = 1 in #line-ref("VS13c"). Otherwise the water from the spring is removed from the catchment],
   vars: (
     IEL: [Element number of the spring],
-    NVSSPT: [Target element for the water from the spring],
+    NVSSPT: [Target element for the water from the spring (0 if it is outside the catchment)],
   ))[IEL,NVSSPT],
 )
 
@@ -256,9 +256,18 @@
   ))[VSSPD,VSSPZ,VSSPCO],
 )
 
+#record(":VS13c",
+  row(format: "(C80)", only-if: [NVSSP \> 0; optional], notes: [The heading must contain the text :VS13c. Without this line and the next one, OPTION is 0])[Use of the water from the springs],
+  row(format: "(*)", only-if: [NVSSP \> 0; optional], notes: [With OPTION = 1, channel links get the water in the same time step and grid and bank elements in the next one. Several springs can have the same target element. The water contains no sediment, and contaminants are treated as for rain],
+  vars: (
+    OPTION: [0 - the water is removed from the catchment \
+      1 - the water is applied to the surface of the target element NVSSPT],
+  ))[OPTION],
+)
+
 #record(":VS14",
   row(format: "(C80)", only-if: [NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0])[Distribution grid for types of lateral boundary conditions],
-  row(format: "(IG)", only-if: [NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0], notes: [Code 5 is not implemented in the current version and has no effect. \ The FLAG for the format of the input is the maximum of (NVSLF, NVSLH, NVSLG). Each element in the catchment can be given only a single lateral boundary condition])[Integer Grid (see @app-data-formats) for NLBTYP . The following codes are used in the integer grid: \
+  row(format: "(IG)", only-if: [NVSLF \> 0 or NVSLH \> 0 or NVSLG \> 0], notes: [Code 5 is not implemented in the current version and has no effect (warning 1082). \ The FLAG for the format of the input is the maximum of (NVSLF, NVSLH, NVSLG). Each element in the catchment can be given only a single lateral boundary condition])[Integer Grid (see @app-data-formats) for NLBTYP . The following codes are used in the integer grid: \
       3 - lateral flow boundary condition \
       4 - lateral head boundary condition \
       5 - lateral head gradient boundary condition],
@@ -305,7 +314,7 @@
 
 #record(":VS17",
   row(format: "(C80)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0])[Distribution grid for types of bottom boundary conditions],
-  row(format: "(IG)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0], notes: [Code 8 is not implemented in the current version and is treated as no flow. \ The FLAG for the format of the input is the maximum of (NVSBF, NVSBH, NVSBD). Each element in the catchment can be given only a single bottom boundary condition])[Integer Grid (see @app-data-formats) for NBBTYP . The following codes are used in the integer grid: \
+  row(format: "(IG)", only-if: [NVSBF \> 0 or NVSBH \> 0 or NVSBD \> 0], notes: [Code 8 is not implemented in the current version and is treated as no flow (warning 1082). \ The FLAG for the format of the input is the maximum of (NVSBF, NVSBH, NVSBD). Each element in the catchment can be given only a single bottom boundary condition])[Integer Grid (see @app-data-formats) for NBBTYP . The following codes are used in the integer grid: \
       6 - bottom flow boundary condition \
       7 - bottom head boundary condition \
       8 - bottom free drainage boundary condition],

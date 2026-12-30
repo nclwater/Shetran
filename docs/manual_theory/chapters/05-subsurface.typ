@@ -218,8 +218,8 @@ where $psi_c$ is the pressure potential at the aquifer cell from which discharge
 The published report has no equation at this place.
 @eq-spring is what the program does (`VSmod.f90`, subroutine VSSPR), divided by the volume of the cell to give a specific discharge as in @eq-sinks.
 
-#code-warning(source: "VSmod.f90, VSSIM (QVSSPR)")[
-  The water of a spring does not reach a stream channel or any other element. It is taken out of the cell and is then *lost from the simulated catchment*, also if a target element is given.
+#code-warning(source: "VSmod.f90, apply_springs")[
+  By default the water of a spring does not reach a stream channel or any other element. It is taken out of the cell and is then *lost from the simulated catchment*, also if a target element is given. With the value 1 in the optional line VS13c of the input file, it is added to the net rain of the target element: in the same time step for a channel link, in the next one for other elements.
 ]
 
 === Bottom boundary conditions <sec-bottom-boundary>
@@ -237,7 +237,7 @@ To allow for the possible use of the model to simulate freely draining soil in a
 $ (partial h) / (partial z)|_(z = z_b) = 1 $ <eq-free-drainage>
 
 #code-warning(source: "VSmod.f90, VSLOWR")[
-  Free drainage has no effect. The program reads this type of boundary (number 8), but treats it as an impermeable bed.
+  Free drainage has no effect. The program reads this type of boundary (number 8), but treats it as an impermeable bed and gives warning 1082.
 ]
 
 Alternatively, a prescribed time-varying spatially-varying head boundary condition can be defined, as
