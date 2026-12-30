@@ -79,7 +79,7 @@ If one point is not explained: stop and report, do not update.
 | [x] | [1.2](1.02_field_rules.md) | `mod_field_rules` | |
 | [x] | [1.3](1.03_mod_yaml.md) | `mod_yaml` | ifx |
 | [x] | [2.1](2.01_gate.md) | `mod_zq_gate`: states, return value, movement | |
-| [ ] | [2.2](2.02_connection.md) | `mod_zq_connection`: modes, transition at equal levels | |
+| [x] | [2.2](2.02_connection.md) | `mod_zq_connection`: modes, transition at equal levels | |
 | [ ] | [2.3](2.03_input.md) | `mod_zq_input`: reading and checks | |
 | [ ] | [2.4](2.04_time_control.md) | `mod_time_control`: step limit, shorter `TMAX` | ifx |
 | [ ] | [3.1](3.01_network.md) | `mod_zq_network`: link to link. **First run of a model** | ifx |

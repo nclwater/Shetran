@@ -159,6 +159,15 @@ mean opening of a step in which it ends, a new goal during a movement, the choic
 `value_return`, a value exactly at a threshold, both orders of the openings, one state, the discharge between two
 tables, and saving and restoring.
 
+`zq_connection.unit` covers the discharge between two elements, `src/overland_channel/zq/mod_zq_connection.f90`:
+
+- all modes with the source higher, equal and lower;
+- the discharge is continuous over equal levels, and the slopes agree with differences;
+- a small element behind a table that rises steeply down its columns: its level never moves against the sum of its flows.
+  Without the limit of the slope it does; and
+- two basins with an inflow that changes sides every 12 h, computed with linearised steps like those of the solver. The
+  discharge hardly depends on the width of the transition at equal levels. Without a transition it does.
+
 # Input series
 
 Status: implemented.
