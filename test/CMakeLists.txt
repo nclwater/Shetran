@@ -455,6 +455,8 @@ add_module_test(table2d input
     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data/zq_tables"
 )
 
+add_module_test(field_rules input SOURCES util/mod_field_rules.f90)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
@@ -469,4 +471,5 @@ add_dependencies(shetran_tests
     lake_levels_tests
     strict_number_tests
     table2d_tests
+    field_rules_tests
 )

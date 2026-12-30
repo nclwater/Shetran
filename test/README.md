@@ -140,6 +140,12 @@ from Windows and a line of 20 000 characters. It also reads the eight tables in 
 `strict_number.unit` covers `src/util/mod_strict_number.f90`: which texts are a number, for example not `96,5`, `3x8` or
 `3*2`.
 
+# Input files with fields
+
+`field_rules.unit` covers the completeness check in `src/util/mod_field_rules.f90`: required, optional and alternative
+fields, with none, one or two fields of a group; two groups after `add_rules`; empty rules and an empty list; names of the
+greatest length; a field that is added twice; and three versions of an invented format, of which the right one is found.
+
 # Input series
 
 Status: implemented.
