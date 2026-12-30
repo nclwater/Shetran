@@ -152,6 +152,13 @@ greatest length; a field that is added twice; and three versions of an invented 
 on every level, wrong indentation to the left and to the right, tabs, quotes, brackets, `a: b: c`, long lines, an empty
 file, and numbers such as `96,5`.
 
+# ZQ connections
+
+`zq_gate.unit` covers one gate, `src/overland_channel/zq/mod_zq_gate.f90`: length of a movement for different steps, the
+mean opening of a step in which it ends, a new goal during a movement, the choice of the state with all kinds of
+`value_return`, a value exactly at a threshold, both orders of the openings, one state, the discharge between two
+tables, and saving and restoring.
+
 # Input series
 
 Status: implemented.
