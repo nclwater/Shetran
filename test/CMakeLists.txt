@@ -402,6 +402,52 @@ set_tests_properties(visualisation_read.examples PROPERTIES
     LABELS "visualisation;examples"
 )
 
+# Adds a test program that needs only a few modules of SHETRAN:
+#
+#   add_module_test(<name> <label> SOURCES <files in src/> ... [LIBRARIES <targets> ...] [ARGS <arguments> ...])
+#
+# The program is `test/<name>/test_<name>.f90`, the target `<name>_tests`, the test `<name>.unit`. The sources are
+# compiled in the given order after mod_parameters.
+function(add_module_test name label)
+    cmake_parse_arguments(MODULE_TEST "" "" "SOURCES;LIBRARIES;ARGS" ${ARGN})
+    set(module_dir "${CMAKE_CURRENT_BINARY_DIR}/modules_${name}")
+    file(MAKE_DIRECTORY "${module_dir}")
+    list(TRANSFORM MODULE_TEST_SOURCES PREPEND "${CMAKE_SOURCE_DIR}/src/")
+
+    add_executable(${name}_tests
+        "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+        ${MODULE_TEST_SOURCES}
+        ${SHETRAN_TEST_SUPPORT_SOURCES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/${name}/test_${name}.f90"
+    )
+    set_target_properties(${name}_tests PROPERTIES
+        Fortran_MODULE_DIRECTORY "${module_dir}"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+    )
+    target_include_directories(${name}_tests PRIVATE "${module_dir}")
+    target_link_libraries(${name}_tests PRIVATE ${MODULE_TEST_LIBRARIES})
+    apply_shetran_fortran_options(${name}_tests)
+
+    add_test(NAME ${name}.unit COMMAND $<TARGET_FILE:${name}_tests> ${MODULE_TEST_ARGS})
+    set_tests_properties(${name}.unit PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LABELS "${label};unit"
+    )
+endfunction()
+
+add_module_test(lake_levels oc
+    SOURCES
+        core/sglobal.f90
+        util/tolerance_testing.f90
+        util/mod_error.f90
+        util/mod_state_store.f90
+        util/mod_time_control.f90
+        core/state/AL_D.f90
+        overland_channel/ZQmod.f90
+        overland_channel/OCmod2.f90
+    LIBRARIES fortran_stdlib::fortran_stdlib_strings
+)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
@@ -413,4 +459,5 @@ add_dependencies(shetran_tests
     state_store_tests
     messages_tests
     time_series_tests
+    lake_levels_tests
 )

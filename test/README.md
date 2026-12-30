@@ -1,8 +1,8 @@
 # Unit tests
 
-Seven independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
+Eight independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
 the visualisation parser tests, the open-channel row-width test described under
-*OC row width* below, the tests of the vegetation tables described under *Input
+*OC row width* below, those described under *Levels in lakes*, the tests of the vegetation tables described under *Input
 series*, those of the time step described under *Time control*, those of the met
 and boundary series described under *Time series*, those of the hotstart file described under
 *State store tests*, and those of held messages described under *Message tests*.
@@ -123,6 +123,17 @@ The suite asserts:
 The module under test depends on nothing else, so the executable links only
 that file and the shared assertion support; no model state or input files
 are required.
+
+# Levels in lakes
+
+`lake_levels.unit` covers `OCQGRD` and the drowned weir of `OCQBNK` in `src/overland_channel/OCmod2.f90` for nearly equal
+levels. It asserts for both:
+
+- the flow is C·√Δz in both directions, also around the limit of 4 mm, and the two elements balance;
+- below the limit, the derivatives are those of the secant, Q/Δz, and those of the tangent above it; and
+- a lake, the link at its outlet and a table, computed with 400 linearised steps and the correction of `OCFIX`: no step has
+  uphill flow, `OCFIX` changes nothing, and the discharge is that of the table. With the tangent, all steps have uphill
+  flow, and the discharge is 30 % too high.
 
 # Input series
 

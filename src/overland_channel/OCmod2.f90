@@ -78,6 +78,8 @@ MODULE OCmod2
    DOUBLEPRECISION, PARAMETER   :: F53 = 5.0D0/3.0D0      !! Exponent factor \(5/3\) used by the implemented derivative branches.
    DOUBLEPRECISION, PARAMETER   :: DZMIN = 1.0D-3       !! Small depth/head-difference threshold, in metres.
    DOUBLEPRECISION, PARAMETER   :: RDZMIN = 3.16227766d-2 !! Square root of `DZMIN`.
+   REAL(KIND=R8P), PARAMETER    :: DZ_SECANT = 4.0_R8P*DZMIN !! Level difference below which [[secant_slope]] is used, in metres.
+   REAL(KIND=R8P), PARAMETER    :: DZ_SECANT_MIN = 1.0E-6_R8P !! Smallest divisor in [[secant_slope]], in metres.
    DOUBLEPRECISION, PARAMETER   :: H23MIN = 1.0d-2        !! `DZMIN**(2/3)`, retained for legacy comments and comparisons.
    DOUBLEPRECISION, PARAMETER   :: ROOT2G = 4.42944d0   !! Approximation to \(\sqrt{2g}\) for weir flow.
    DOUBLEPRECISION, DIMENSION(NELEE)          :: HRFZZ    !! Water-surface elevation by element; abstracted for AD and solver access.
@@ -749,6 +751,33 @@ CONTAINS
 
    END SUBROUTINE OCQBC
 
+   !> summary: Slope of the flow \(Q = C\sqrt{\Delta z}\) for a small level difference: the secant from \(\Delta z = 0\).
+   !>
+   !> \[
+   !> S = \frac{C}{\sqrt{\max(\Delta z, 10^{-6})}},\qquad Q = S\,\Delta z .
+   !> \]
+   !>
+   !> Used with \(+S\) for the higher and \(-S\) for the lower level, the flow of the linearised step is
+   !> \(S\,\Delta z\) with the levels at the end of the step. So it always has the direction of these levels.
+   !>
+   !> With the tangent, a step from \(\Delta z = 1\) mm ends with the levels in the wrong order as soon as the exact
+   !> difference is below 0.25 mm, as in every lake. [[ocfix]] then takes the flow back and leaves the levels `DZMIN` apart,
+   !> in every step again. The change of `C` with the level is left out on purpose: with it, the property above is lost.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   PURE REAL(KIND=R8P) FUNCTION secant_slope(conveyance, dz)
+
+      REAL(KIND=R8P), INTENT(IN) :: conveyance !! Factor `C` of the flow.
+      REAL(KIND=R8P), INTENT(IN) :: dz         !! Level difference (m), at least 0.
+
+      secant_slope = conveyance/SQRT(MAX(DZ_SECANT_MIN, dz))
+
+   END FUNCTION secant_slope
+
    !> Calculates exchange flow and derivatives between a channel link and a bank element.
    !>
    !> Depending on bank-full and ground elevations, the exchange is
@@ -811,7 +840,9 @@ CONTAINS
    !> COEFF_1=\sqrt{2g}\,W,\qquad COEFF_2=0.386\,COEFF_1,
    !> \]
    !>
-   !> and [[qweir]] supplies the flow and derivatives. In both branches the
+   !> and [[qweir]] supplies the flow and derivatives. If the weir is drowned and
+   !> the levels differ by less than `DZ_SECANT`, the flow is linearised with
+   !> [[secant_slope]] and \(C=COEFF_1\,(ZI_{LO}-ZBG_0)\) instead. In both branches the
    !> paired outputs are made conservative:
    !>
    !> \[
@@ -830,6 +861,7 @@ CONTAINS
    !> | 1998-04-08 | RAH | 4.2 | Renamed channel length argument to `W`, made flow lengths an argument array, reordered statements, used `H23MIN`/`CONVMM`, and added `DZL`. |
    !> | 1998-07-30 | RAH | 4.2 | Protected against zero-depth exponentiation. |
    !> | 2026-04-11 | SvB | - | Isolated the `QWEIR` sill-branch output from the `DQ` array through local `RDUM` to avoid aliasing the array element being written. |
+   !> | 2026-12-30 | SvB | - | Drowned weir: secant instead of tangent for small level differences. |
    !> @endhistory
    SUBROUTINE OCQBNK(W, LI, ZBG, STR, ZI, Q, DQ)
 
@@ -895,6 +927,14 @@ CONTAINS
          ! AD aliasing fix: rdum isolates the output variable from DQ array memory
          CALL QWEIR(ZI(HI), ZB, ZI(LO), COEFF, F23, Q(LO), DQ(LO, HI), RDUM)
          DQ(LO, LO) = RDUM
+
+         ! drowned, with nearly equal levels
+         DZ = ZI(HI) - ZI(LO)
+         IF (DZL > F23*(ZI(HI) - ZB) .AND. DZ < DZ_SECANT) THEN
+            DQ(LO, HI) = secant_slope(COEFF(1)*DZL, DZ)
+            DQ(LO, LO) = -DQ(LO, HI)
+            Q(LO) = DQ(LO, HI)*DZ
+         END IF
       END IF
 
       ! Copy LO to HI
@@ -966,22 +1006,23 @@ CONTAINS
    !> Q_{HI}=-Q_{LO}.
    !> \]
    !>
-   !> The derivative terms use the conveyance derivative and a smoothed
-   !> square-root head term:
-   !>
-   !> \[
-   !> C^\*=C+C_H\max(DZMIN,|\Delta z|),\qquad
-   !> D=\frac{1}{2}\frac{C^\*}{\max(RDZMIN,\sqrt{|\Delta z|})}.
-   !> \]
-   !>
-   !> The lower-row derivatives are
+   !> The derivatives use the conveyance derivative and that of the square root:
    !>
    !> \[
    !> DQ_{LO,HI}=\frac{C_H\sqrt{|\Delta z|}+D}{\sqrt{L}},\qquad
-   !> DQ_{LO,LO}=-\frac{D}{\sqrt{L}},
+   !> DQ_{LO,LO}=-\frac{D}{\sqrt{L}},\qquad
+   !> D=\frac{C}{2\sqrt{|\Delta z|}}.
    !> \]
    !>
-   !> and the higher-row derivatives are the negative of these values, so
+   !> If the levels differ by less than `DZ_SECANT`, the flow is linearised with
+   !> [[secant_slope]] \(S\) instead, so that the levels in a lake do not overshoot:
+   !>
+   !> \[
+   !> DQ_{LO,HI}=\frac{S}{\sqrt{L}},\qquad DQ_{LO,LO}=-\frac{S}{\sqrt{L}},\qquad
+   !> Q_{LO}=DQ_{LO,HI}\,|\Delta z|.
+   !> \]
+   !>
+   !> The higher-row derivatives are the negative of these values, so
    !> `Q(1)=-Q(0)` and `DQ(1,i)=-DQ(0,i)`.
    !>
    !> @history
@@ -993,6 +1034,7 @@ CONTAINS
    !> | 1998-04-27 | RAH | 4.2 | Reordered arguments for `OCQDQ` and replaced local roughness-width handling with `STRW = STRM*W`. |
    !> | 1998-07-30 | RAH | 4.2 | Protected against zero-depth exponentiation. |
    !> | 2026-04-11 | SvB | - | Replaced the explicit `DO`-loop zeroing of `Q`/`DQ` on the impermeable-boundary branch with whole-array assignment. |
+   !> | 2026-12-30 | SvB | - | Secant instead of tangent for small level differences. |
    !> @endhistory
    PURE SUBROUTINE OCQGRD(NTYPE, LI, ZGI, STR, W, ZI, Q, DQ)
 
@@ -1012,7 +1054,7 @@ CONTAINS
 
       ! Locals
       INTEGER :: HI, LO
-      DOUBLE PRECISION :: CONVM, CONVMM, DERIVM, DHH, DUM, DZ, HM
+      DOUBLE PRECISION :: CONVM, DERIVM, DHH, DUM, DZ, HM
       DOUBLE PRECISION :: ROOTDZ, ROOTL, SIG, STRW
 
       !----------------------------------------------------------------------*
@@ -1042,24 +1084,20 @@ CONTAINS
       STRW = W*(STR(0)*LI(0) + STR(1)*LI(1))/DHH
       ROOTL = SQRT(DHH)
 
-      ! CALCULATE FLOW AND DERIVATIVES
-      ! NB:   H23MIN          in DERIVM  prevents small DQ when HM is small
-      !        DZMIN          in CONVMM  prevents small DQ when DZ is small
-      !       RDZMIN          in DUM     prevents overflow when DZ is small
-      !       ROOTDZ (no MAX) in DQ gives symmetric values when DZ is small
-
       CALL CONVEYAN(STRW, HM, CONVM, DERIVM, 1)
 
-      CONVMM = CONVM + DERIVM*DIMJE(DZMIN, DZ)
-      DUM = HALF*CONVMM/MAX(RDZMIN, ROOTDZ)
-
-      Q(LO) = CONVM*ROOTDZ/ROOTL
-      DQ(LO, HI) = (DERIVM*ROOTDZ + DUM)/ROOTL
-
-      DQ(LO, LO) = -DUM/ROOTL
+      IF (DZ < DZ_SECANT) THEN
+         DQ(LO, HI) = secant_slope(CONVM, DZ)/ROOTL
+         DQ(LO, LO) = -DQ(LO, HI)
+         Q(LO) = DQ(LO, HI)*DZ
+      ELSE
+         DUM = HALF*CONVM/ROOTDZ
+         Q(LO) = CONVM*ROOTDZ/ROOTL
+         DQ(LO, HI) = (DERIVM*ROOTDZ + DUM)/ROOTL
+         DQ(LO, LO) = -DUM/ROOTL
+      END IF
       Q(HI) = -Q(LO)
       DQ(HI, HI) = -DQ(LO, HI)
-
       DQ(HI, LO) = -DQ(LO, LO)
 
    END SUBROUTINE OCQGRD

@@ -22,7 +22,8 @@ crashed after about 828 h. It now completes.
 - OC error feedback (`docs/time_control/overview_current.md`, sections 4.4
   and 5). Before commit 5.5 of `docs/time_control/work_plan01/` it had 89 × warning 1024, and
   772 of 12 959 steps were below 0.02 h, because each warning cut the next step ÷100. Now the failed steps are
-  repeated: 97 repeats in 10 368 steps, without a warning.
+  repeated: 97 repeats in 10 368 steps. The one warning 1027, at 769 h, is a false alarm: the iteration of a junction
+  has hit the solution exactly, but its bracket is still 0.115 mm wide (limit 0.1 mm). ifx does not give it.
 - Robustness of a large 100 m grid with a dense channel network over a full
   year.
 
