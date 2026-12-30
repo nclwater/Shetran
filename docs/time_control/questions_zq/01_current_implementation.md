@@ -21,6 +21,7 @@ The file (entry 51 of the rundata file) has two numbers per table for the positi
 
 * **The destination is not in the file.** It is the neighbour at this face, from the grid topology (`ICMREF(link, face+4)`).
 * **The source is not in the file either.** `OCQLNK` compares the two water levels in each step, and the higher one is the source (`OCmod2.f90:1179-1182`).
+* At exactly equal levels, the link with the higher element number is the source.
 * So link and face only name the *place*. The same face can be given from either side (`OCQDQMOD.F90:266-267`). Tested: link 37 face 2 and link 39 face 4
   give identical discharge.
 * **The flow can reverse.** If the downstream level is higher, the table is read with *that* level and the water flows back. This did not occur in any step of
@@ -36,7 +37,7 @@ The file (entry 51 of the rundata file) has two numbers per table for the positi
 | 3 Buttermere | 123 (91.73 m) | 104.50 m | 10 (103.00 m) | face 3 | 9 (102.50 m) |
 
 The surface flow from the lake to the source link is still the normal weir over the bank (`OCQBNK`). The table acts one element further downstream. So below
-the bank level, the table does not see the level of the lake.
+the bank level, the table does not see the level of the lake. [Document 2](02_direct_connections.md) examines the alternatives.
 
 ## Rows, columns and cells
 
@@ -142,6 +143,16 @@ which an instrumented build confirms for all steps of the example.
 
 **Control run** with the slope between the two neighbouring rows: the mean absolute difference between applied and table discharge falls from 0.58, 0.14 and
 0.70 m³/s to 0.17, 0.08 and 0.08 m³/s. The rest comes from the steps between the rows (Loweswater jumps from 0 to 0.4 m³/s within 0.01 m) and from `OCFIX`.
+
+## Available water
+
+The lookup does not check whether the source link has enough water. This is handled afterwards, in two stages:
+
+1. **Solver:** the falling level reduces the outflow through the term S·ΔZ.
+2. **`OCFIX`:** if the level is below the bed, the outflows are reduced and the level is set to the bed. Flow to a link with an equal or higher level is reduced too. If a
+   correction creates more than 0.01 mm of water, the step is repeated with half the length.
+
+There is **no lower operating limit** other than zeros in the table. Even then some water can flow, because S·ΔZ is added to the zero.
 
 ## Limits and missing checks
 

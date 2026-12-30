@@ -1,0 +1,7 @@
+# Loweswater, old table 2, its only column: outlet open
+# Columns: water level on the side the water comes from [m]. Rows: water level on the other side [m].
+# Cells: discharge [m3/s]. All rows are equal: the other side has no influence, as in the old file.
+2 3
+          120.900  121.000  125.000
+ 119.040    0.000    4.000    4.000
+ 120.900    0.000    4.000    4.000
