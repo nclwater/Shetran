@@ -1,11 +1,6 @@
 # Unit tests
 
-Eight independent test executables are built when `SHETRAN_BUILD_TESTS=ON`:
-the visualisation parser tests, the open-channel row-width test described under
-*OC row width* below, those described under *Levels in lakes*, the tests of the vegetation tables described under *Input
-series*, those of the time step described under *Time control*, those of the met
-and boundary series described under *Time series*, those of the hotstart file described under
-*State store tests*, and those of held messages described under *Message tests*.
+The test programs are independent of each other and are built when `SHETRAN_BUILD_TESTS=ON`. Each has a section below.
 The target `shetran_tests` builds all of them; `--test` of the build scripts
 builds it and runs `ctest`. A new test program must be added to this target at
 the end of `test/CMakeLists.txt`.
@@ -134,6 +129,16 @@ levels. It asserts for both:
 - a lake, the link at its outlet and a table, computed with 400 linearised steps and the correction of `OCFIX`: no step has
   uphill flow, `OCFIX` changes nothing, and the discharge is that of the table. With the tangent, all steps have uphill
   flow, and the discharge is 30 % too high.
+
+# Tables with two axes
+
+`table2d.unit` covers `src/util/mod_table2d.f90`: value and slopes at the nodes, on borders between cells, inside, and
+above one or both ends, with the slopes compared with differences; 2 × 2 cells; equal rows; a table where the value falls
+above its end; the nine combinations of the order settings; and files with wrong counts, a tab, text, no content, line ends
+from Windows and a line of 20 000 characters. It also reads the eight tables in `test/zq_input/data/zq_tables/`.
+
+`strict_number.unit` covers `src/util/mod_strict_number.f90`: which texts are a number, for example not `96,5`, `3x8` or
+`3*2`.
 
 # Input series
 

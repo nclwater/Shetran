@@ -448,6 +448,13 @@ add_module_test(lake_levels oc
     LIBRARIES fortran_stdlib::fortran_stdlib_strings
 )
 
+add_module_test(strict_number input SOURCES util/mod_strict_number.f90)
+
+add_module_test(table2d input
+    SOURCES util/mod_strict_number.f90 util/mod_table2d.f90
+    ARGS "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data/zq_tables"
+)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
@@ -460,4 +467,6 @@ add_dependencies(shetran_tests
     messages_tests
     time_series_tests
     lake_levels_tests
+    strict_number_tests
+    table2d_tests
 )
