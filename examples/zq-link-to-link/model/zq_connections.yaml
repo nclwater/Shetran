@@ -1,0 +1,9 @@
+# Test: a table in the place of the channel flow between two links. Base model: Aire_at_Kildwick_Bridge-simple.
+# The table is computed from the channel of the model, so the results must be those of the base model.
+
+- name: Link 18 to link 14
+  source: 18
+  target: 14
+  mode: symmetric
+  replace_existing: true
+  table: link18_to_link14.txt

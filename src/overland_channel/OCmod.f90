@@ -43,6 +43,7 @@ MODULE OCmod
    USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
    USE mod_state_store, ONLY: state_store
    USE ZQmod, ONLY: sluice_state, write_zq_test
+   USE mod_zq_network, ONLY: zq_is_active, zq_state, zq_finish_step
    USE UTILSMOD, ONLY: AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
    USE OC_ROW_WIDTH, ONLY: MAX_ACTIVE_ROW_WIDTH
    USE mod_load_filedata, ONLY: ALCHK, ALCHKI
@@ -116,6 +117,7 @@ CONTAINS
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-12-23 | SvB | - | Initial version. |
+   !> | 2026-12-30 | SvB | - | Added the gates of the ZQ connections. |
    !> @endhistory
    SUBROUTINE oc_state(store)
       TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
@@ -123,7 +125,11 @@ CONTAINS
       CALL store%item('oc/water_level', HRFZZ(1:total_no_elements))
       CALL store%item('oc/channel_flow_area', ARXL(1:total_no_links))
       CALL store%item('oc/element_order', ISORT(1:total_no_elements))
-      IF (iszq) CALL sluice_state(store)
+      IF (zq_is_active) THEN
+         CALL zq_state(store)
+      ELSE IF (iszq) THEN
+         CALL sluice_state(store)
+      END IF
 
    END SUBROUTINE oc_state
 
@@ -2456,7 +2462,7 @@ CONTAINS
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version, from [[OCSIM]], for accepted steps only. |
-!> | 2026-12-30 | SvB | - | Added the test output of the ZQ tables. |
+!> | 2026-12-30 | SvB | - | Added the test output of the ZQ tables, and the warnings of the ZQ connections. |
 !> @endhistory
    SUBROUTINE print_oc_step()
 
@@ -2464,7 +2470,9 @@ CONTAINS
 
       IF (OCNOW >= TDC .AND. OCNOW <= TFC) CALL OCPRI(OCNOW, ARXL, QOC)
 
-      IF (iszq) THEN
+      IF (zq_is_active) THEN
+         CALL zq_finish_step()
+      ELSE IF (iszq) THEN
          DO i = 1, NoZQTables
             link = ZQTableLink(i)
             face = ZQTableFace(i)

@@ -1,0 +1,30 @@
+# Test: water flows in both directions through a table.
+# While the gate below link 9 is closed, the water from the land beside link 9 flows back through link 10 into the lake.
+
+- name: Outlet of the lake
+  source: 10
+  target: 9
+  mode: symmetric               # the same table in both directions
+  replace_existing: true
+  table: lake_outlet.txt
+
+- name: Gate in the river
+  source: 9
+  target: 11
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 9
+    quantity: water_level
+    daily_at: 12:00
+  full_travel_s: 14400          # 4 hours
+  opening_order: increasing
+  states:
+    - opening: 0.0
+      value: 102.50
+      table: gate_closed.txt
+    - opening: 1.0
+      value: 104.50             # opens when the river is full
+      value_return: 103.00      # closes when it has emptied
+      table: gate_open.txt

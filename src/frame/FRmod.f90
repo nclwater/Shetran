@@ -100,6 +100,7 @@ MODULE FRmod
    USE PLANT_CC, ONLY: PMASS, PF2MAX, PKMAX, NPLT, PFONE, NPLTYP, PDZF3, DELONE, NPL, GMCBBO
 
    USE ZQmod, ONLY: ReadZQTable
+   USE mod_zq_network, ONLY: zq_open, zq_is_connection_file
 
    IMPLICIT NONE
    INTEGER :: IAOUT !! Legacy frame-output selector read from the FR data file.
@@ -123,6 +124,7 @@ MODULE FRmod
    LOGICAL :: BPBAL  !! Print water-balance arrays.
    LOGICAL :: BPSD   !! Print snow-depth arrays.
    LOGICAL, PROTECTED :: cm_has_started = .FALSE. !! The contaminant component is initialised.
+   CHARACTER(LEN=:), ALLOCATABLE :: zq_filename !! File 51: ZQ connections, or tables in the old format.
 
    CHARACTER(LEN=80) :: TITLE !! Current run title or input-section heading.
    CHARACTER(256)    :: msg   !! Shared formatted diagnostic message.
@@ -1234,7 +1236,7 @@ CONTAINS
 !> | Optional component input | [[inet]]/[[dinet]], [[insm]], [[ocmod:ocini]]/[[dinoc]]. |
 !> | Geometry and subsurface | [[frdim]], [[inbk]] when banks are active, then [[vsmod:vsin]]. |
 !> | Link forcing setup | Copy meteorological/rainfall station codes from the first adjacent non-link element to each channel link. |
-!> | Reservoir tables | [[zqmod:readzqtable]] when `ISZQ` is true. |
+!> | Reservoir tables | When `ISZQ` is true: [[mod_zq_network:zq_open]] for a connection file (ending `yaml` or `yml`), otherwise [[zqmod:readzqtable]]. |
 !>
 !> @note
 !> Input units are rewound rather than closed after reading. This preserves the
@@ -1251,6 +1253,7 @@ CONTAINS
 !> | 2026-03 | SB | 4.6 | Added allocation-based ET/vegetation setup and ZQ-table initialisation. |
 !> | 2026-12-23 | SvB | - | Hotstart: fatal error 1080 if no record is late enough (before, the last one was used). |
 !> | 2026-12-23 | SvB | - | Moved the hotstart to [[mod_hotstart]]. |
+!> | 2026-12-30 | SvB | - | Added the file of ZQ connections. |
 !> @endhistory
    SUBROUTINE FRINIT()
 
@@ -1305,7 +1308,13 @@ CONTAINS
       END DO link_loop
 
       ! ZQ Module 200520
-      IF (iszq) CALL ReadZQTable
+      IF (iszq) THEN
+         IF (zq_is_connection_file(zq_filename)) THEN
+            CALL zq_open(zq_filename)
+         ELSE
+            CALL ReadZQTable
+         END IF
+      END IF
 
       ! close data input file units
       REWIND (FRD, IOSTAT=ios, IOMSG=emsg) ! CLOSE (FRD) for AD
@@ -1841,7 +1850,7 @@ CONTAINS
 !> | 48 | Stored as `visualisation_plan_filename`; not opened here. |
 !> | 49 | Stored as `visualisation_check_filename`; not opened here. |
 !> | 50 | Stored as `hdf5filename`; not opened here. |
-!> | 51 | A blank name or `0` disables ZQ only; EOF here disables ZQ and every later optional group. A nonblank name is opened exactly as read. |
+!> | 51 | A blank name or `0` disables ZQ only; EOF here disables ZQ and every later optional group. A file of ZQ connections (ending `yaml` or `yml`) is stored as `zq_filename`, prefixed with `DIRQQ`, and not opened here. Any other name is opened exactly as read. |
 !> | 52 | Optional extra phreatic-surface-level output configuration, prefixed with `DIRQQ`. |
 !> | 53 | Optional nitrate configuration file, prefixed with `DIRQQ`. |
 !> | 54:60 | Additional optional nitrate files, prefixed with `DIRQQ`. |
@@ -1864,8 +1873,8 @@ CONTAINS
 !> source page rather than emitting separate procedure pages.
 !>
 !> @warning
-!> Optional ZQ unit 51 is opened using the filename exactly as read, unlike most
-!> other optional file entries that are prefixed with `DIRQQ`.
+!> A ZQ table in the old format (unit 51) is opened using the filename exactly as
+!> read, unlike most other optional file entries that are prefixed with `DIRQQ`.
 !> @endwarning
 !>
 !> @history
@@ -1883,6 +1892,7 @@ CONTAINS
 !> | 2026-07-11 | SvB | 4.6.1 | Distinguished blank records, EOF, and genuine rundata read errors. |
 !> | 2026-09-06 | SvB | - | Routed every non-rundata file `OPEN` through [[mod_error:errstat_fileopen]] (reporting `IOSTAT`/`IOMSG`) and removed the local `stop_open_error` helper. |
 !> | 2026-09-06 | SvB | - | Checked every `CLOSE` of the rundata unit through [[mod_error:errstat_fileclose]], which recovers the filename from the unit. |
+!> | 2026-12-30 | SvB | - | Entry 51 can be a file of ZQ connections. |
 !> @endhistory
    SUBROUTINE FROPEN
 
@@ -2008,9 +2018,15 @@ CONTAINS
          iszq = .FALSE.
          WRITE (61, '("- NOT USED")')
       ELSE
-         OPEN (51, FILE=FILNAM, IOSTAT=ios, IOMSG=emsg)
-         CALL errstat_fileopen(ios, FILNAM, emsg)
-         WRITE (61, '("OPENING FILE UNIT ",I3," TO FILE ",A)') 51, FILNAM
+         zq_filename = TRIM(FILNAM)
+         IF (zq_is_connection_file(zq_filename)) THEN ! it is read after the element network
+            zq_filename = join_path(DIRQQ, zq_filename)
+            WRITE (61, '("FILE ",I3," IS ",A)') 51, zq_filename
+         ELSE
+            OPEN (51, FILE=FILNAM, IOSTAT=ios, IOMSG=emsg)
+            CALL errstat_fileopen(ios, FILNAM, emsg)
+            WRITE (61, '("OPENING FILE UNIT ",I3," TO FILE ",A)') 51, FILNAM
+         END IF
       END IF
 
       !extra psl 110324

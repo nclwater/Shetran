@@ -49,6 +49,7 @@ MODULE rest
    USE MOD_ERROR, ONLY: errstat_alloc, FID_logfile
 
    USE OCmod2, ONLY: GETHRF
+   USE mod_zq_network, ONLY: zq_choose_goals, zq_step_limit
 
 !USE PERTURBATIONS, ONLY : GETSPACETIME1
    IMPLICIT NONE
@@ -611,6 +612,7 @@ CONTAINS
 !> | 2026-12-23 | SvB | - | The vegetation tables are used in every step, also in full-met mode, where they waited for a new `MED` record. |
 !> | 2026-12-23 | SvB | - | Steps of `TMAX`/2^k: the rain limit takes the longest one with at most `PMAX`. |
 !> | 2026-12-23 | SvB | - | Moved the forcing to [[set_step_forcing]], so that a step can be computed again. |
+!> | 2026-12-30 | SvB | - | Checks and movements of outlets with ZQ tables ([[mod_zq_network]]). |
 !> @endhistory
    SUBROUTINE TMSTEP
       IMPLICIT NONE
@@ -632,7 +634,9 @@ CONTAINS
          IF (ANY(TA(1:NM) > 0.0D0)) is_melt_possible = ANY(SD(total_no_links + 1:total_no_elements) > 0.0D0)
       END IF
 
-      CALL time_start_step(is_melt_possible, TSOFT)
+      ! outlets with ZQ tables: new goals at the time of a check, and a shorter step during a movement
+      CALL zq_choose_goals()
+      CALL time_start_step(is_melt_possible, TSOFT, zq_step_limit())
 
 ! ----------------------------------------------------------------------
 !  2.  READ METEOROLOGICAL DATA AND REDUCE TMSTEP IF NECESSARY

@@ -355,6 +355,16 @@ signature, with and without the fix.
 The hot file of `timestep-snow-hotstart-transit` is committed in its
 `model/` directory. It comes from `timestep-snow-hotstart-write` and has the old format.
 
+## ZQ Connection Examples
+
+The `zq-*` models test the connections of
+[`mod_zq_network`](../src/overland_channel/zq/mod_zq_network.f90). They are in the `short` list.
+
+| Model | Base | Content | Expected exit code |
+|:------|:-----|:--------|:-------------------|
+| `zq-link-to-link` | `Aire_at_Kildwick_Bridge-simple` | A table in the place of the channel flow: the results are those of the base model | 0 |
+| `zq-reversing-flow` | `change-zq-derivative` | Flow in both directions, and a gate that moves every day | 0 |
+
 ## Model Selection Lists
 
 The `short`, `medium`, and `long` sets are defined in `_methods/settings.py`.

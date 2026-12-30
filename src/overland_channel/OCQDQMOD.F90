@@ -42,6 +42,7 @@
 !> | 2020-05-20 | SB | - | Added ZQ table routing support. |
 !> | 2022-05-19 | SB | - | Added negative-`STRXX` surface-storage switching. |
 !> | 2026-04-06 | SvB | 4.6.1 | Replaced `GOTO`-based branch skipping with named-loop `CYCLE` statements and passed whole local work arrays/base element addresses to [[ocmod2]] exchange routines instead of `(0:1)`/column array sections, to avoid array-descriptor overhead (commit `632f254`). |
+!> | 2026-12-30 | SvB | - | Added the connections of [[mod_zq_network]]. |
 !> @endhistory
 MODULE ocqdqmod
    USE SGLOBAL
@@ -49,6 +50,7 @@ MODULE ocqdqmod
    USE AL_G ,     ONLY : ICMREF, ICMXY
    USE AL_D ,     ONLY : DQ0ST, DQIST, DQIST2, NOCBCC, NOCBCD, NoZQTables,ZQTableRef, ZQTableLink,ZQTableFace
    USE OCmod2 ,   ONLY : GETHRF, OCQMLN, SETQSA, OCQBNK, OCQGRD, OCQLNK, OCQBC
+   USE mod_zq_network, ONLY: zq_move_gates, zq_on_face, zq_discharge
 
    IMPLICIT NONE
    DOUBLEPRECISION    :: XAFULL(NLFEE)     !! Full-flow cross-sectional area for each channel link.
@@ -120,6 +122,10 @@ CONTAINS
    !> the face as boundary type `12`, so [[ocmod2:ocqlnk]] obtains discharge
    !> from the ZQ rating table instead of the ordinary link-link equation.
    !>
+   !> With a connection file, the gates move once at the start, and
+   !> [[mod_zq_network:zq_discharge]] replaces the link-link equation on the
+   !> faces of the connections.
+   !>
    !> Entry requirements retained from the legacy routine are:
    !>
    !> | Requirement | Meaning |
@@ -164,6 +170,7 @@ CONTAINS
 
       QJ = zero
       DQ = zero
+      CALL zq_move_gates()
 
       element_loop: DO ielu = 1, total_no_elements
          
@@ -271,9 +278,14 @@ CONTAINS
                      END DO
                      ! ZQ Module 200520 end
 
-                     ! PERF FIX: Pass full arrays and base address COCBCD(1, itemp) instead of slices
-                     CALL OCQLNK(NTYPE, LI, ZGI, STR, CW, XA, &
-                                 jxswork, COCBCD(1, itemp), ZI, QJ, DQ)
+                     i = zq_on_face(ielu, IFACE)
+                     IF (i > 0) THEN ! the table of a connection replaces the channel flow
+                        CALL zq_discharge(i, ielu, ZI, QJ, DQ)
+                     ELSE
+                        ! PERF FIX: Pass full arrays and base address COCBCD(1, itemp) instead of slices
+                        CALL OCQLNK(NTYPE, LI, ZGI, STR, CW, XA, &
+                                    jxswork, COCBCD(1, itemp), ZI, QJ, DQ)
+                     END IF
                   END IF
                END IF
                

@@ -4,7 +4,7 @@ A ZQ connection replaces the channel flow between two links. The table is comput
 
 Base model: `Aire_at_Kildwick_Bridge-simple` (1 year, 72 links, water flow only, ≈ 12 s).
 
-**Not in `examples/` yet**, because SHETRAN cannot read the connection file yet, see step [3.1](../../../work_plan02_zq/3.01_network.md) of the plan.
+**Copied to [`examples/zq-link-to-link`](../../../../../examples/zq-link-to-link/Readme.md) in step [3.1](../../../work_plan02_zq/3.01_network.md) of the plan.** The numbers below are those of the prototype.
 
 ## Changes from the base
 
