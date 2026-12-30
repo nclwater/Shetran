@@ -1,0 +1,34 @@
+# A comment with a colon: ignored
+top: 1   # so is: this
+   # and an indented one
+
+empty:
+time: 12:00
+hash: a#b
+path: C:\temp\x.txt
+minus: -5
+exponent: 1e-3
+text with blanks: some words here
+colon: at the end:x
+block:
+    name: inner
+    top: not repeated
+    deeper:
+        list:
+        - a
+        - b c
+        after: 3
+flat:
+- one: 1
+  two:
+  - x: 1
+    y: 2
+  - x: 3
+- one: 2
+-   far: 1
+    right: 2
+nested:
+  - - a
+    - b
+  - - c
+last:

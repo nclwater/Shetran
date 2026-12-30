@@ -3,3 +3,6 @@
 
 *.bat eol=crlf
 *.cmd eol=crlf
+
+# line ends from Windows are what these files test
+test/**/*crlf.yaml -text

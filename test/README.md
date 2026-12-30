@@ -146,6 +146,12 @@ from Windows and a line of 20 000 characters. It also reads the eight tables in 
 fields, with none, one or two fields of a group; two groups after `add_rules`; empty rules and an empty list; names of the
 greatest length; a field that is added twice; and three versions of an invented format, of which the right one is found.
 
+`yaml.unit` covers the reader in `src/util/mod_yaml.f90`. The files in `test/yaml/data/` and the sample in
+`test/zq_input/data/` must give the same tree as PyYAML. The expected trees (`*.tree`) are written by
+`test/yaml/make_fixtures.py`, so the test itself needs no Python. The other cases are written by the test: repeated fields
+on every level, wrong indentation to the left and to the right, tabs, quotes, brackets, `a: b: c`, long lines, an empty
+file, and numbers such as `96,5`.
+
 # Input series
 
 Status: implemented.

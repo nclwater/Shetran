@@ -1,0 +1,23 @@
+L
+  D
+    S name = Loweswater
+    S source = 38
+    S target = 36
+    S mode = symmetric
+    S replace_existing = true
+    S type = controlled
+    D check
+      S element = 38
+      S quantity = water_level
+      S daily_at = 12:00
+    S full_travel_s = 1800
+    S opening_order = increasing
+    L states
+      D
+        S opening = 0.0
+        S value = 119.40
+        S table = tables/closed.txt
+      D
+        S opening = 1.0
+        S value = 120.90
+        S table = tables/open.txt

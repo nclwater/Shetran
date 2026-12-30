@@ -1,0 +1,56 @@
+L
+  D
+    S name = Crummock
+    S source = 37
+    S target = 39
+    S mode = symmetric
+    S replace_existing = true
+    S type = controlled
+    D check
+      S element = 37
+      S quantity = water_level
+      S daily_at = 12:00
+      S deadband = 0.001
+    S full_travel_s = 1800
+    S opening_order = decreasing
+    L states
+      D
+        S opening = 1.000
+        S value = 96.00
+        S table = zq_tables/crummock_from_96.00.txt
+      D
+        S opening = 0.333
+        S value = 98.56
+        S table = zq_tables/crummock_from_98.56.txt
+  D
+    S name = Loweswater
+    S source = 38
+    S target = 36
+    S mode = symmetric
+    S replace_existing = true
+    S type = controlled
+    D check
+      S element = 38
+      S quantity = water_level
+      S daily_at = 12:00
+    S full_travel_s = 1800
+    S opening_order = increasing
+    L states
+      D
+        S opening = 0.0
+        S value = 119.40
+        S table = zq_tables/loweswater_closed.txt
+      D
+        S opening = 1.0
+        S value = 120.90
+        S table = zq_tables/loweswater_open.txt
+  D
+    S name = Buttermere
+    S source = 10
+    S target = 9
+    S replace_existing = true
+    S mode = asymmetric
+    D forward
+      S table = t/bigopen.txt
+    D reverse
+      S table = t/bigopen.txt

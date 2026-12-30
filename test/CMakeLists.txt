@@ -457,6 +457,11 @@ add_module_test(table2d input
 
 add_module_test(field_rules input SOURCES util/mod_field_rules.f90)
 
+add_module_test(yaml input
+    SOURCES util/mod_strict_number.f90 util/mod_yaml.f90
+    ARGS "${CMAKE_CURRENT_SOURCE_DIR}/yaml/data" "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data/zq_sample.yaml"
+)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
@@ -472,4 +477,5 @@ add_dependencies(shetran_tests
     strict_number_tests
     table2d_tests
     field_rules_tests
+    yaml_tests
 )

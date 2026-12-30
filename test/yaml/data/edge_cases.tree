@@ -1,0 +1,39 @@
+D
+  S top = 1
+  N empty
+  S time = 12:00
+  S hash = a#b
+  S path = C:\temp\x.txt
+  S minus = -5
+  S exponent = 1e-3
+  S text with blanks = some words here
+  S colon = at the end:x
+  D block
+    S name = inner
+    S top = not repeated
+    D deeper
+      L list
+        S = a
+        S = b c
+      S after = 3
+  L flat
+    D
+      S one = 1
+      L two
+        D
+          S x = 1
+          S y = 2
+        D
+          S x = 3
+    D
+      S one = 2
+    D
+      S far = 1
+      S right = 2
+  L nested
+    L
+      S = a
+      S = b
+    L
+      S = c
+  N last
