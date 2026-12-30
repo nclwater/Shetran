@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Newcastle University"
             VALUE "FileDescription",  "SHETRAN Hydrological Model"
-            VALUE "FileVersion",      "@PROJECT_VERSION@"
+            VALUE "FileVersion",      "@SHETRAN_VERSION_LABEL@"
             VALUE "InternalName",     "shetran"
             VALUE "LegalCopyright",   "Copyright (C) Newcastle University"
             VALUE "OriginalFilename", "shetran.exe"
             VALUE "ProductName",      "SHETRAN Hydrological Model"
-            VALUE "ProductVersion",   "@PROJECT_VERSION@"
+            VALUE "ProductVersion",   "@SHETRAN_VERSION_LABEL@"
         END
     END
     BLOCK "VarFileInfo"

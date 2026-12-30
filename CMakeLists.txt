@@ -32,7 +32,9 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT DEFINED CMAKE_Fortran_COMPILE
   endif()
 endif()
 
-project(SHETRAN VERSION 4.7-dev_next LANGUAGES Fortran C)
+# CMake accepts only numbers here. The text shown to the user is the label.
+project(SHETRAN VERSION 4.7.5.0 LANGUAGES Fortran C)
+set(SHETRAN_VERSION_LABEL "4.7-dev_next")
 
 # Windows executable metadata is compiled from a generated resource script.
 # Keep RC Windows-only so Linux builds do not need a resource compiler.
