@@ -363,7 +363,7 @@ The `zq-*` models test the connections of
 | Model | Base | Content | Expected exit code |
 |:------|:-----|:--------|:-------------------|
 | `zq-link-to-link` | `Aire_at_Kildwick_Bridge-simple` | A table in the place of the channel flow: the results are those of the base model | 0 |
-| `zq-reversing-flow` | `change-zq-derivative` | Flow in both directions, and a gate that moves every day | 0 |
+| `zq-reversing-flow` | `change-zq-derivative` | Flow in both directions, and a gate that moves every day. Also for `check_hotstart.py` | 0 |
 
 ## Model Selection Lists
 

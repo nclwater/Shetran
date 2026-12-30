@@ -78,6 +78,8 @@ CASES = {
     "soft-start": Case("Cobres1D", 2.0, [2.0, 4.0]),
     "rain": Case("timestep-hotstart-rain-continuous", 120.0, [120.0, 240.0]),
     "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
+    # 37 h: 1 h after a check, during a movement of 4 h; 74 h: between two movements
+    "zq-gate": Case("zq-reversing-flow", 37.0, [37.0, 74.0]),
     "well": Case("timestep-hotstart-well", 24.0, [72.0, 168.0]),
     "springs": Case("change-vs-spring-applied", 24.0, [120.0, 240.0]),
     "banks": Case("dunsop-hot1", 168.0, [168.0, 504.0]),

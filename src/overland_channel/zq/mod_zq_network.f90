@@ -21,6 +21,8 @@
 !> | 1083 | The connection file does not fit the format or the model |
 !> | 1084 | A table file has errors |
 !> | 1085 | The time of a check is not the end of a step for every length of the steps |
+!> | 1080 | The hotstart file belongs to other connections |
+!> | 1081 | Warning: the opening in the hotstart file does not fit the states |
 !> | 1087 | Warning: a table was continued above its end, or its discharge can fall there |
 !>
 !> @history
@@ -38,7 +40,7 @@ MODULE mod_zq_network
    USE mod_time_control, ONLY: TIH, TMAX, UZNOW, OCNEXT, time_is_multiple
    USE utilsmod, ONLY: date_from_hour
    USE AL_C, ONLY: ICMRF2
-   USE AL_D, ONLY: BEXOC, BHOTRD, BHOTPR
+   USE AL_D, ONLY: BEXOC
    USE AL_G, ONLY: ICMREF
    USE OCmod2, ONLY: GETHRF, GETQSA
    USE mod_zq_gate, ONLY: zq_gate, CHECK_LEVEL
@@ -134,7 +136,6 @@ CONTAINS
             CALL check_position(i, errors)
             CALL check_times(i, errors, time_errors)
          END DO
-         IF (BHOTRD .OR. BHOTPR) CALL add_line(errors, 'hotstart files are not supported yet for ZQ connections')
       END IF
 
       IF (LEN(errors) > 0) CALL report_lines(1083, 'ZQ connections, '//filename//':', errors)
@@ -575,6 +576,10 @@ CONTAINS
 
    !> summary: Lists the state of all gates, for the hotstart file and for repeated steps.
    !>
+   !> The elements and the number of gates of each connection are there only for a check: the state belongs to a gate by
+   !> its number. A file from a run with the old tables does not have these items. Then the first step chooses the states
+   !> from the present levels. To be called only if there are connections.
+   !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
@@ -584,13 +589,36 @@ CONTAINS
       TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file or copy in memory.
 
       INTEGER(KIND=I_P) :: i, k
+      INTEGER(KIND=I_P) :: layout(3, SIZE(connections)) !! Source, target and number of gates of each connection.
+      INTEGER(KIND=I_P) :: found(3, SIZE(connections)) !! The same in the file.
       CHARACTER(LEN=32) :: name !! Start of the names of the items of a gate.
+      CHARACTER(LEN=LENGTH_LINE) :: text
 
-      IF (.NOT. zq_is_active) RETURN
+      DO i = 1, SIZE(connections)
+         layout(:, i) = [connections(i)%source, connections(i)%target, SIZE(connections(i)%gates, KIND=I_P)]
+      END DO
+      found = layout
+      CALL store%item('zq/source_target_gates', found)
+      DO i = 1, SIZE(connections)
+         IF (ALL(found(:, i) == layout(:, i))) CYCLE
+         WRITE (text, '(2A,2(3(A,I0)),A)') TRIM(connections(i)%name), ' has', ' source ', layout(1, i), ', target ', layout(2, i), &
+            ' and gates: ', layout(3, i), '; in the file: source ', found(1, i), ', target ', found(2, i), &
+            ' and gates: ', found(3, i), '.'
+         CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, &
+            'The hotstart file does not fit the ZQ connections, which must also have the same order. '//TRIM(text), UZNOW)
+      END DO
+
       DO i = 1, SIZE(connections)
          DO k = 1, SIZE(connections(i)%gates)
             WRITE (name, '(A,I0,A,I0)') 'zq/', i, '/gate_', k
-            CALL connections(i)%gates(k)%state(store, TRIM(name))
+            ASSOCIATE (gate => connections(i)%gates(k))
+               CALL gate%state(store, TRIM(name))
+               IF (gate%fits_states()) CYCLE
+               CALL gate%forget_choice()
+               CALL RAISE_ERROR(ERRLVL_warn, 1081, FID_logfile, 0, 0, 'The run is not an exact continuation. '// &
+                  place_text(i, k)//': the opening in the hotstart file does not fit the states of the connection file. '// &
+                  'The state is chosen from the present level.', UZNOW)
+            END ASSOCIATE
          END DO
       END DO
 

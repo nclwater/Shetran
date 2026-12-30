@@ -157,7 +157,7 @@ file, and numbers such as `96,5`.
 `zq_gate.unit` covers one gate, `src/overland_channel/zq/mod_zq_gate.f90`: length of a movement for different steps, the
 mean opening of a step in which it ends, a new goal during a movement, the choice of the state with all kinds of
 `value_return`, a value exactly at a threshold, both orders of the openings, one state, the discharge between two
-tables, and saving and restoring.
+tables, saving and restoring, and a restart with edited states.
 
 `zq_connection.unit` covers the discharge between two elements, `src/overland_channel/zq/mod_zq_connection.f90`:
 

@@ -18,6 +18,7 @@ PROGRAM test_zq_gate
    CALL test_one_state()
    CALL test_evaluate()
    CALL test_state()
+   CALL test_other_states()
    CALL finish_tests()
 
 CONTAINS
@@ -283,5 +284,48 @@ CONTAINS
       CALL check_close(other%get_goal(), 1.0_R8P, 'the last choice is known after a restart')
 
    END SUBROUTINE test_state
+
+   !> The states can have been edited between the run that wrote a hotstart file and the present one.
+   SUBROUTINE test_other_states()
+
+      CALL check_restart([0.0_R8P, 1.0_R8P], .TRUE., 'same states')
+      CALL check_restart([0.0_R8P, 0.5_R8P, 1.0_R8P], .TRUE., 'one more state')
+      CALL check_restart([1.0_R8P, 0.0_R8P], .TRUE., 'other direction')
+      CALL check_restart([0.0_R8P, 0.9_R8P], .FALSE., 'the goal is no opening any more')
+      CALL check_restart([0.5_R8P, 1.0_R8P], .FALSE., 'the opening is outside')
+
+   END SUBROUTINE test_other_states
+
+   !> Restart of a gate at the opening 1/3 with the goal 1. If it does not fit, the choice starts again.
+   SUBROUTINE check_restart(openings, fits, name)
+      REAL(KIND=R8P), INTENT(IN) :: openings(:)
+      LOGICAL, INTENT(IN) :: fits
+      CHARACTER(LEN=*), INTENT(IN) :: name
+
+      TYPE(zq_gate) :: gate, other
+      TYPE(state_store) :: store
+      REAL(KIND=R8P) :: values(SIZE(openings))
+      INTEGER(KIND=I_P) :: i
+
+      gate = new_gate([0.0_R8P, 1.0_R8P], [0.0_R8P, 5.0_R8P])
+      CALL gate%start(1.0_R8P)
+      CALL gate%choose_goal(6.0_R8P)
+      CALL gate%move(TRAVEL/3.0_R8P)
+      CALL store%start_save(0.0_R8P)
+      CALL gate%state(store, 'zq/1')
+      CALL store%finish_save()
+
+      values = [(REAL(i, R8P), i=1, SIZE(values))]
+      other = new_gate(openings, values)
+      CALL store%start_restore()
+      CALL other%state(store, 'zq/1')
+      CALL store%finish_restore()
+      CALL assert_true(other%fits_states() .EQV. fits, 'fits_states: '//name)
+      CALL other%forget_choice()
+      CALL assert_true(other%fits_states() .AND. .NOT. other%is_started(), 'forget_choice: '//name)
+      CALL other%start(values(SIZE(values)) + 1.0_R8P)
+      CALL check_close(other%get_opening(), openings(SIZE(openings)), 'new choice: '//name)
+
+   END SUBROUTINE check_restart
 
 END PROGRAM test_zq_gate

@@ -85,6 +85,8 @@ MODULE mod_zq_gate
       PROCEDURE, PUBLIC :: get_opening => gate_get_opening !! Opening at the end of the last step.
       PROCEDURE, PUBLIC :: get_goal => gate_get_goal !! Opening to which the gate moves.
       PROCEDURE, PUBLIC :: state => gate_state !! State for the hotstart file and for repeated steps.
+      PROCEDURE, PUBLIC :: fits_states => gate_fits_states !! The opening and the goal are possible with the states.
+      PROCEDURE, PUBLIC :: forget_choice => gate_forget_choice !! Back to the condition before `start`.
    END TYPE zq_gate
 
 CONTAINS
@@ -103,10 +105,24 @@ CONTAINS
 
       self%states = states
       self%full_travel_s = full_travel_s
-      CALL set_position(self, 1)
-      self%has_choice = SIZE(states) == 1
+      CALL self%forget_choice()
 
    END SUBROUTINE gate_set_states
+
+   !> summary: Back to the condition before `start`: the next call of `start` chooses the state. A single state stays.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE gate_forget_choice(self)
+      CLASS(zq_gate), INTENT(INOUT) :: self !! The gate.
+
+      CALL set_position(self, 1)
+      self%has_choice = SIZE(self%states) == 1
+
+   END SUBROUTINE gate_forget_choice
 
    !> summary: Puts the gate into a state, without a movement.
    !>
@@ -350,5 +366,22 @@ CONTAINS
       CALL store%item(name//'/has_choice', self%has_choice)
 
    END SUBROUTINE gate_state
+
+   !> summary: Whether the opening and the goal are possible with the states. They may come from a run with other states.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   PURE LOGICAL FUNCTION gate_fits_states(self) RESULT(fits)
+      CLASS(zq_gate), INTENT(IN) :: self !! The gate.
+
+      ASSOCIATE (openings => self%states%opening)
+         fits = .NOT. MINVAL(ABS(openings - self%goal)) > 0.0_R8P
+         fits = fits .AND. self%opening >= MINVAL(openings) .AND. self%opening <= MAXVAL(openings)
+      END ASSOCIATE
+
+   END FUNCTION gate_fits_states
 
 END MODULE mod_zq_gate
