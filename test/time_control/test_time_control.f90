@@ -50,6 +50,16 @@ PROGRAM test_time_control
       CALL test_clock()
    CASE ('warnings')
       CALL test_warnings()
+   CASE ('step_limit')
+      CALL test_step_limit()
+   CASE ('reduced_tmax')
+      CALL test_reduced_tmax()
+   CASE ('multiples')
+      CALL test_multiples()
+   CASE ('late_tmax')
+      CALL time_configure(2.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL do_step()
+      CALL time_limit_longest_step(1.0_R8P)
    CASE ('late_limit')
       CALL stop_late_limit()
    CASE ('commit_twice')
@@ -86,13 +96,14 @@ CONTAINS
    END SUBROUTINE assert_same
 
    !> One complete step without rain.
-   SUBROUTINE do_step(is_melt_possible)
+   SUBROUTINE do_step(is_melt_possible, step_limit)
       LOGICAL, INTENT(IN), OPTIONAL :: is_melt_possible
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: step_limit
       LOGICAL :: is_melt
 
       is_melt = .FALSE.
       IF (PRESENT(is_melt_possible)) is_melt = is_melt_possible
-      CALL time_start_step(is_melt, step_soft_start)
+      CALL time_start_step(is_melt, step_soft_start, step_limit)
       CALL time_commit_step()
       CALL time_report_value(STEP_LEVEL_CHANGE, level_change)
       CALL time_advance_et()
@@ -227,6 +238,90 @@ CONTAINS
       CALL do_step(is_melt_possible=.TRUE.)
       CALL assert_same(UZNEXT, 0.25_R8P, 'TMAX below the melt limit')
    END SUBROUTINE test_melt
+
+   !> The step is the longest one that keeps the limit of the caller, also in the middle of a block.
+   SUBROUTINE test_step_limit()
+      REAL(KIND=R8P), PARAMETER :: LIMITS(6) = [2.0_R8P, 1.999_R8P, 1.0_R8P, 0.999_R8P, 0.4995_R8P, 0.01665_R8P] !! (h)
+      REAL(KIND=R8P), PARAMETER :: STEPS(6) = [2.0_R8P, 1.0_R8P, 1.0_R8P, 0.5_R8P, 0.25_R8P, 0.015625_R8P] !! (h)
+      INTEGER :: i
+
+      DO i = 1, SIZE(LIMITS)
+         CALL time_configure(2.0_R8P, 1.0_R8P, 5.0_R8P, .FALSE.)
+         CALL time_start_at(0.0_R8P)
+         CALL do_step(step_limit=LIMITS(i))
+         CALL assert_same(UZNEXT, STEPS(i), 'step with a limit')
+      END DO
+
+      ! the limit begins at 1 h and ends at 1.5 h: the step grows again on its grid, and the block ends at 2 h
+      CALL time_configure(2.0_R8P, 1.0_R8P, 5.0_R8P, .FALSE.)
+      CALL time_start_at(0.0_R8P)
+      CALL do_step(step_limit=1.0_R8P)
+      CALL do_step(step_limit=0.3_R8P)
+      CALL assert_same(UZNEXT, 0.25_R8P, 'limit in the middle of a block')
+      CALL do_step(step_limit=0.3_R8P)
+      CALL assert_same(UZNOW, 1.5_R8P, 'end of the limit')
+      CALL do_step()
+      CALL assert_same(UZNEXT, 0.5_R8P, 'one level longer')
+      CALL assert_same(UZNOW, 2.0_R8P, 'end of the block')
+      CALL do_steps(1, 1.0_R8P, 'the next level needs another step')
+      CALL do_step(is_melt_possible=.TRUE., step_limit=0.9_R8P)
+      CALL assert_same(UZNEXT, 0.5_R8P, 'the shorter one of two limits counts')
+      CALL do_step(step_limit=HUGE(1.0_R8P))
+      CALL assert_same(UZNOW, 4.0_R8P, 'no limit')
+
+   END SUBROUTINE test_step_limit
+
+   !> All ends of the old blocks remain if `TMAX` is divided by a whole number, also in hotstart mode 2.
+   SUBROUTINE test_reduced_tmax()
+      REAL(KIND=R8P), PARAMETER :: LONGEST(4) = [0.29_R8P, 0.9_R8P, 1.0_R8P/3.0_R8P, 2.0_R8P] !! `TMAX` (h).
+      REAL(KIND=R8P), PARAMETER :: STARTS(2) = [0.0_R8P, 24.35_R8P] !! Start of the run (h).
+      INTEGER, PARAMETER :: PARTS(3) = [2, 3, 60]
+      REAL(KIND=R8P) :: old_end !! End of a block without the reduction (h).
+      INTEGER :: i, j, k, n
+
+      DO i = 1, SIZE(LONGEST)
+         DO j = 1, SIZE(PARTS)
+            DO k = 1, SIZE(STARTS)
+               CALL time_configure(LONGEST(i), 0.15_R8P, 5.0_R8P, .FALSE.)
+               CALL time_start_at(STARTS(k))
+               CALL time_limit_longest_step(3.0_R8P)
+               CALL assert_same(TMAX, LONGEST(i), 'a longer limit changes nothing')
+               CALL time_limit_longest_step(LONGEST(i)/PARTS(j))
+               DO n = INT(STARTS(k)/LONGEST(i)) + 1, INT(STARTS(k)/LONGEST(i)) + 12
+                  old_end = ANINT(n*LONGEST(i)*1.0E9_R8P)/1.0E9_R8P
+                  DO WHILE (UZNOW < old_end)
+                     CALL time_start_step(.FALSE., step_soft_start)
+                     CALL assert_true(UZNEXT <= LONGEST(i)/PARTS(j)*(1.0_R8P + 1.0E-6_R8P), 'step with the reduced TMAX')
+                     CALL finish_step()
+                  END DO
+                  CALL assert_same(UZNOW, old_end, 'the end of the old block remains')
+               END DO
+            END DO
+         END DO
+      END DO
+
+   END SUBROUTINE test_reduced_tmax
+
+   !> Times that are the end of a block.
+   SUBROUTINE test_multiples()
+
+      CALL time_configure(0.29_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_true(time_is_multiple(29.0_R8P), '100 x 0.29 h')
+      CALL assert_true(time_is_multiple(0.0_R8P), 'start of the run')
+      CALL assert_true(.NOT. time_is_multiple(24.0_R8P), '24 h with 0.29 h')
+      CALL time_configure(0.9_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_true(time_is_multiple(9.0_R8P), '9 h with 0.9 h')
+      CALL assert_true(.NOT. time_is_multiple(24.0_R8P), '24 h with 0.9 h')
+      CALL time_configure(1.0_R8P/3.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_true(time_is_multiple(24.0_R8P), '24 h with 1/3 h')
+      CALL assert_true(.NOT. time_is_multiple(24.5_R8P), '24.5 h with 1/3 h')
+      CALL time_configure(0.333_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_true(.NOT. time_is_multiple(24.0_R8P), '24 h with 0.333 h')
+      CALL time_configure(2.0_R8P, 0.15_R8P, 5.0_R8P, .FALSE.)
+      CALL assert_true(time_is_multiple(24.0_R8P), '24 h with 2 h')
+      CALL assert_true(.NOT. time_is_multiple(1.0_R8P), '1 h with 2 h')
+
+   END SUBROUTINE test_multiples
 
    !> A shorter step for the rain. The next step may be longer only after the waiting time, but a step
    !> that the rain keeps short does not start it again.

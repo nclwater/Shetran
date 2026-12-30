@@ -210,7 +210,10 @@ are compared exactly.
 | `hotstart` | Old file: clock and step continue, the soft start is off, the first block ends at a multiple of `TMAX` |
 | `restart` | Within a block: the same steps as the first run; a new block if `TMAX` has changed |
 | `clock` | Order in which `TIMEUZ`, `UZNOW` and `OCNOW` move; end of the run |
-| `late_limit`, `commit_twice` | A call outside the sequence stops with error 1071 |
+| `step_limit` | A limit from the caller, also in the middle of a block and together with that for melting snow |
+| `reduced_tmax` | `TMAX` divided by 2, 3 and 60: all ends of the old blocks remain, also if the run starts later (hotstart mode 2) |
+| `multiples` | Which times are the end of a block, for `TMAX` = 0.29, 0.333, 1/3, 0.9 and 2 h |
+| `late_limit`, `commit_twice`, `late_tmax` | A call outside the sequence stops with error 1071 |
 | `invalid_step` | A step below 5·10⁻⁵ h stops with error 1025 |
 | `warnings` | Unusual values of `PALFA` give warning 1072, usual ones do not |
 | `tmax_zero`, `tmax_large`, `pmax_zero`, `palfa_negative` | Invalid settings stop with error 1070 |

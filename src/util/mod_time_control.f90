@@ -9,6 +9,7 @@
 !>
 !> | Call | From | Effect |
 !> |:-----|:-----|:-------|
+!> | [[time_limit_longest_step]] | Before the first step | `TMAX` gets shorter |
 !> | [[time_start_step]] | [[rest:TMSTEP]] | First choice of the step |
 !> | [[time_shorten_step]] | [[rest:TMSTEP]] | Next shorter step, until it has at most `PMAX` of rain |
 !> | [[time_commit_step]] | [[rest:TMSTEP]] | The step is fixed |
@@ -59,6 +60,7 @@
 !> | 2026-12-23 | SvB | - | Failed steps are repeated. Replaces the cut of the next step. |
 !> | 2026-12-23 | SvB | - | The step can double earlier if the computed values are low. |
 !> | 2026-12-27 | SvB | - | Added [[time_since_start]]. The end of the run could be slightly before the whole hour. |
+!> | 2026-12-30 | SvB | - | Further limit of a step from the caller; `TMAX` can be reduced before the run. |
 !> @endhistory
 MODULE mod_time_control
 
@@ -75,7 +77,7 @@ MODULE mod_time_control
    PUBLIC :: time_start_step, time_shorten_step
    PUBLIC :: time_step_is_valid, time_commit_step, time_restart_step, time_reject_step
    PUBLIC :: time_advance_et, time_advance, time_finish_oc, time_run_is_complete
-   PUBLIC :: time_since_start
+   PUBLIC :: time_since_start, time_limit_longest_step, time_is_multiple
 
    ! --------------------------------------------------------------------
    ! Run window
@@ -249,6 +251,44 @@ CONTAINS
 
    END SUBROUTINE time_configure
 
+   !> summary: Reduces `TMAX` before the first step. A limit that is not below `TMAX` changes nothing.
+   !>
+   !> If `TMAX` is a multiple of the limit, all ends of the blocks remain. The caller writes the message. A call
+   !> after the first step is a fatal error (1071).
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE time_limit_longest_step(limit)
+      REAL(KIND=R8P), INTENT(IN) :: limit !! New `TMAX` [h].
+
+      IF (is_selecting_step .OR. UZNOW > first_time) CALL raise_sequence_error('time_limit_longest_step')
+      IF (limit <= 0.0_R8P) CALL report_setting(ERRLVL_fatal, 'TMAX', limit, 'The longest step must be above 0.')
+      IF (limit >= TMAX) RETURN
+      TMAX = limit
+      UZNEXT = TMAX
+      level = 0
+
+   END SUBROUTINE time_limit_longest_step
+
+   !> summary: Whether a time is a multiple of `TMAX`, so that a step always ends there.
+   !>
+   !> The rounding is that of [[end_of_block]].
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   PURE LOGICAL FUNCTION time_is_multiple(time) RESULT(is_multiple)
+      REAL(KIND=R8P), INTENT(IN) :: time !! Time since the start [h].
+
+      is_multiple = ABS(ANINT(ANINT(time/TMAX)*TMAX*BLOCK_PARTS) - ANINT(time*BLOCK_PARTS)) < 0.5_R8P
+
+   END FUNCTION time_is_multiple
+
    !> summary: Continues at the time and with the step of a hotstart file.
    !>
    !> The soft start is switched off, and a new block starts. Files that contain the soft start and the
@@ -333,15 +373,18 @@ CONTAINS
    !> |:------|:------|
    !> | Soft start | \( 0.05\,T_{MAX}\,1.03^{NSTEP} \) for \( NSTEP \le 102 \) |
    !> | Snow can melt | 0.5 h |
+   !> | `step_limit` | From the caller, for example while an outlet moves |
    !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-12-23 | SvB | Initial version, from [[rest:TMSTEP]]. |
+   !> | 2026-12-30 | SvB | Added `step_limit`. |
    !> @endhistory
-   SUBROUTINE time_start_step(is_melt_possible, step_soft_start)
+   SUBROUTINE time_start_step(is_melt_possible, step_soft_start, step_limit)
       LOGICAL, INTENT(IN) :: is_melt_possible !! Snow is present and the air temperature is above 0 degrees C.
       REAL(KIND=R8P), INTENT(OUT) :: step_soft_start !! Soft start limit, otherwise `TMAX` [h].
+      REAL(KIND=R8P), INTENT(IN), OPTIONAL :: step_limit !! Further limit of the step [h].
 
       REAL(KIND=R8P) :: block_length, limit
 
@@ -365,6 +408,7 @@ CONTAINS
       limit = step_soft_start
       IF (limit >= TMAX) limit = MAX(TMAX, block_length) ! the last block can be slightly longer
       IF (is_melt_possible) limit = MIN(limit, STEP_LIMIT_MELT)
+      IF (PRESENT(step_limit)) limit = MIN(limit, step_limit)
 
       ! the only place where the step can get longer
       last_level = level

@@ -179,7 +179,8 @@ apply_shetran_fortran_options(time_control_tests)
 
 foreach(case growth soft_start melt shorten blocks dates repeats doubling undo hotstart restart clock
              late_limit commit_twice invalid_step no_solution warnings
-             tmax_zero tmax_large pmax_zero palfa_negative window)
+             tmax_zero tmax_large pmax_zero palfa_negative window
+             step_limit reduced_tmax multiples late_tmax)
     add_test(
         NAME time_control.${case}
         COMMAND $<TARGET_FILE:time_control_tests> ${case}
@@ -191,7 +192,7 @@ foreach(case growth soft_start melt shorten blocks dates repeats doubling undo h
 endforeach()
 
 # these cases must stop the program with the given error
-set_tests_properties(time_control.late_limit time_control.commit_twice PROPERTIES
+set_tests_properties(time_control.late_limit time_control.commit_twice time_control.late_tmax PROPERTIES
     PASS_REGULAR_EXPRESSION "error number 1071"
 )
 set_tests_properties(time_control.no_solution PROPERTIES
