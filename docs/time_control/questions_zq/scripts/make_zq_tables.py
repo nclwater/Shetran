@@ -19,7 +19,7 @@ TOLERANCE_ABS = 0.001  # m3/s, the resolution of the old file
 TOLERANCE_REL = 0.005
 
 LOW_LEVEL, FISH_PASS, CREST = 96.92, 98.35, 98.52  # Crummock [m]
-CRUMMOCK_TARGETS = [92.20, LOW_LEVEL]  # bed of the target link, level from which the target would reach the low outlet
+CRUMMOCK_TARGETS = [96.00, LOW_LEVEL]  # higher one of the two beds (link 37), level from which the target would reach the low outlet
 
 COMMON = ["Columns: water level on the side the water comes from [m]. Rows: water level on the other side [m].",
           "Cells: discharge [m3/s]. All rows are equal: the other side has no influence, as in the old file."]
@@ -89,7 +89,8 @@ def main():
         convert(f"crummock_from_{threshold:.2f}.txt", f"Crummock, old table 1, column ZQ>{threshold:.2f}",
                 data[:, 0], data[:, k], LOW_LEVEL, CRUMMOCK_TARGETS, [FISH_PASS, CREST])
 
-    for name, number, crest, bed in (("loweswater", 2, 120.90, 119.04), ("buttermere", 3, 104.50, 102.50)):
+    # bed: the higher one of the two links, here always the source
+    for name, number, crest, bed in (("loweswater", 2, 120.90, 119.40), ("buttermere", 3, 104.50, 103.00)):
         title = f"{name.capitalize()}, old table {number}"
         z, q = tables[number - 1][1].T
         sources = convert(f"{name}_open.txt", f"{title}, its only column: outlet open", z, q, crest, [bed, crest])

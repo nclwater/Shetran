@@ -23,6 +23,7 @@ changes listed below. **Analysis and proposals, except for the four items marked
 | [16](16_water_balance.md) | Full water balance at the end | About 200 lines, no change of results. Do it first |
 | [17](17_low_start.md) | Short first step instead of soft start | Works, slightly worse in `Slapton`, same elsewhere. No change now |
 | 18 | "Normal errors of the step" | Explained in [`13_step_dependence.md`](../questions_01/13_step_dependence.md#normal-errors-of-the-step): errors that halve with the step, not defects |
+| [19](19_small_level_differences.md) | Levels in lakes: why does `OCFIX` lower the outlet link? | The tangent of the root overshoots in every step if the levels are almost equal. Secant for small differences, two routines. **Decided for all models**, step 0.4 of the [ZQ plan](../work_plan02_zq/README.md) |
 
 ## Recommended order
 

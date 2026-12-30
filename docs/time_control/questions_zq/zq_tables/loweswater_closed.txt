@@ -3,5 +3,5 @@
 # Cells: discharge [m3/s]. All rows are equal: the other side has no influence, as in the old file.
 2 2
           120.900  125.000
- 119.040    0.000    0.000
+ 119.400    0.000    0.000
  120.900    0.000    0.000

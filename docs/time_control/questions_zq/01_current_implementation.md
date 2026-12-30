@@ -142,7 +142,8 @@ which an instrumented build confirms for all steps of the example.
   0.45 m³/s leaves Buttermere on average.
 
 **Control run** with the slope between the two neighbouring rows: the mean absolute difference between applied and table discharge falls from 0.58, 0.14 and
-0.70 m³/s to 0.17, 0.08 and 0.08 m³/s. The rest comes from the steps between the rows (Loweswater jumps from 0 to 0.4 m³/s within 0.01 m) and from `OCFIX`.
+0.70 m³/s to 0.17, 0.08 and 0.08 m³/s. **The rest does not come from the steps between the rows**, as this document said before: it stays with interpolation. The solver lifts the link above the lake in each step, and `OCFIX`
+lowers it again, see [Applied discharge and `OCFIX`](implementation_notes.md#applied-discharge-and-ocfix).
 
 ## Available water
 
@@ -177,7 +178,8 @@ There is **no lower operating limit** other than zeros in the table. Even then s
 ## Recommendation
 
 1. **Use the slope of the table**, together with interpolation between the rows. Both are known findings (`change-zq-derivative`,
-   `change-zq-interpolation`). This changes the results of reservoir models.
+   `change-zq-interpolation`). This changes the results of reservoir models. It is not sufficient: the
+   [flow from the lake into the link](implementation_notes.md#applied-discharge-and-ocfix) must be corrected as well.
 2. **Check the position at the start:** fatal error if link and face are not a face between exactly two links, or are used twice. No change for valid models.
 3. **Fix the direction:** decide whether the named link should always be the source. This gives link and face a clear meaning, but needs a rule for a higher
    level downstream (no flow, or reversed as now).

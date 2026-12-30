@@ -14,7 +14,7 @@ The texts on the right are explanations and not part of the file.
 # Loweswater, outlet open                    any number of comment lines, only at the top
 2 3                                          number of rows, number of columns
           120.900  121.000  125.000          levels on the side the water comes from, one per column
- 119.040    0.000    4.000    4.000          level on the other side, then one discharge per column
+ 119.400    0.000    4.000    4.000          level on the other side, then one discharge per column
  120.900    0.000    4.000    4.000
 ```
 
@@ -22,12 +22,12 @@ The texts on the right are explanations and not part of the file.
 |:--|:--|:--|
 | Column headers | Water level on the side the water **comes from** [m above datum] | Strictly increasing. No entry above the row titles, so there are exactly as many numbers as columns |
 | Row titles | Water level on the **other** side [m above datum] | Strictly increasing |
-| Cells | Discharge [m³/s] | At least 0. Increasing (greater or equal) along each row **and** down each column |
+| Cells | Discharge [m³/s] | At least 0. Never falling along a row **and** never falling down a column, equal neighbours are permitted. **The first column is 0** |
 
 * **At least two rows and two columns.** If the other side has no influence, the rows are equal.
 * **Separator: spaces only.** A tab is an error. Decimal point. Each row is one line of any length. Empty lines only at the end.
 * All tables are checked before the program stops. The message for each table lists every place that breaks a rule.
-* **An outlet that has to stop** (e.g. because it drowns) has a table up to that point, and is then closed with a [controlled connection](#controlled-connections).
+* **An outlet that drowns or has to stop** is a [controlled connection](#controlled-connections) that checks the level of the target, with one table for each range of this level, see the [example](implementation_notes.md#drowned-outlet).
   A discharge that falls down a column is not permitted.
 
 ### Lookup
@@ -37,14 +37,23 @@ interpolation along the row. Interpolation in one direction only would make the 
 
 | Water level | Result |
 |:--|:--|
-| Column side, below the first header | 0 if the whole first column is 0, otherwise **fatal error** |
-| Other side, below the first row title | **Fatal error** |
+| Column side, below the first header | 0 |
+| Other side, below the first row title | The first row |
 | Above the last header or row title | The last two entries are continued as a straight line. One warning per table |
 | Above both | The two increases are added |
 
 **Inside the table, the discharge never falls. Outside, it can**, if the increase in one direction gets smaller in the other direction towards the border. The program warns about such tables at the start. With equal rows it cannot happen.
 
-**Both lower limits are also checked at the start:** the first row title must not be above the bed of the element, nor the first header, unless its column is 0. Then the fatal errors cannot occur during the run.
+### Where a table has to start
+
+No water may leave an element that is empty. So a table starts at or above the bed (ground level for a grid cell), and its first column is 0:
+
+| `mode` | First header (column side) | First row title (other side) |
+|:--|:--|:--|
+| `symmetric`: one table for both directions | At or above the **higher** bed of the two elements | At or above the **higher** bed of the two elements |
+| `asymmetric`, for `forward` and `reverse`; `one_way` | At or above the bed of the element the water comes from | At or above the bed of the other element |
+
+Checked at the start of the run, for the table of every state: fatal error. A table that starts too low empties the element in one step, it fills again in the next, and so on. In a test with 0.1 m, the model needed 4 times the steps; with 1 m, it stopped.
 
 ## Connection file
 
@@ -60,6 +69,8 @@ A list with one entry (`- name: …`) per connection. Tables are given relative 
 | `type` | No | `uncontrolled` (default) or `controlled` |
 | `replace_existing` | Yes | `true`: the table replaces the normal flow between the two elements. `false`: its discharge is added to the normal flow |
 | `table` | Only `uncontrolled` | Table file |
+
+**Not in the first version** (error "not supported yet"): `mode: one_way`, `replace_existing: false`, and grid cells as `source` or `target`.
 
 `replace_existing: true` needs two elements with a common face. Otherwise there is no flow to replace, and the program stops with an error.
 
@@ -112,23 +123,24 @@ Instead of `table`, for `asymmetric` once in `forward` and once in `reverse`:
 | `check: quantity` | Yes | `water_level` [m above datum] or `discharge` [m³/s] (sum of all outflows of the element in the last completed step, including connections) |
 | `check: daily_at` | One of the two | Time of the day, `HH:MM` |
 | `check: interval_s` | One of the two | Time between two checks [s], whole number |
-| `check: deadband` | No | How far the quantity must fall **below** a threshold before the state changes back, in the unit of `quantity`. At least 0; `0.0` = none. Without this field: 0.001 m for `water_level`, 0.000001 m³/s (1 ml/s) for `discharge` |
 | `full_travel_s` | Yes | Time for a movement of the opening **from 0 to 1** [s]. **At least 60** |
 | `opening_order` | Yes | `increasing` or `decreasing`: direction of `opening` with increasing `value` |
-| `states` | Yes | List with at least 2 entries. Each has the three fields `opening`, `value` and `table` |
+| `states` | Yes | List with at least 2 entries. Each has the fields `opening`, `value` and `table`, and all except the first may have `value_return` |
 
 | Field of a state | Content | Order from state to state |
 |:--|:--|:--|
 | `opening` | Numbers of at least 0. 0 = closed, 1 = open. Neither has to occur, and larger numbers are permitted, e.g. 0, 1, 2, 3 for a weir with three segments | Strict, as `opening_order` says |
 | `value` | **Threshold** of the checked quantity. Above it, this state is the goal | Strictly increasing |
+| `value_return` | Optional, not in the first state. **Second threshold, for the way back:** if this state (or a higher one) was chosen at the last check, it is kept as long as the quantity is above `value_return`. Not above `value`. Without this field: `value` − 0.001 m for `water_level`, `value` − 0.000001 m³/s (1 ml/s) for `discharge` | Strictly increasing |
 | `table` | Table file for this opening. For a closed outlet: a table with zeros | |
 
-* **Choice at a check:** the last state whose `value` is below the checked quantity. If there is none, the first state.
-* **Deadband:** a rising quantity changes the state at `value`, a falling one only at `value` − `deadband`. This stops a gate from opening and closing all the time while the level stays at the threshold. With `value: 120.90` and the default,
-  the outlet opens above 120.900 m and closes at or below 120.899 m. It should be well below 0.01 m for a water level, unless a real operating rule asks for more.
+* **Choice at a check:** the last state whose threshold is below the checked quantity. If there is none, the first state. The threshold is `value` for states above the one chosen at the last check, and `value_return` for this one and those below it.
+* **Two thresholds, up and down.** They stop a gate from opening and closing all the time while the level stays at the threshold. In the example below, the outlet opens above 120.90 m, and then stays open until the level is at or below 120.85 m. The
+  default is only a protection against rounding. A real operating rule should state both values. `value_return` equal to `value` means one threshold for both ways.
 * **Movement:** if a threshold has been crossed, the opening starts to move towards the new state.
 * **Time step:** as long as an opening moves, the step is shorter than `full_travel_s`.
-* **Start of the run:** the state follows from the initial value, without travel time.
+* **Start of the run:** the state follows from the initial value, without travel time and only with `value`. For `discharge`, there is no value yet: first state.
+* **Warning** if a gate goes back and forth 10 times in a row, each time at most 2 checks after the last.
 
 **Travel time.** `full_travel_s` always refers to a change of the opening by 1, whatever the openings of the states are:
 
@@ -171,7 +183,8 @@ Example of an outlet that closes when the lake falls to its crest:
       value: 119.40
       table: tables/closed.txt
     - opening: 1.0
-      value: 120.90
+      value: 120.90              # opens above this level
+      value_return: 120.85       # closes at or below this level
       table: tables/open.txt
 ```
 
@@ -185,14 +198,14 @@ Which fields are needed depends on `mode` and `type`. Every other field is an er
 | … `asymmetric` | `forward`, `reverse` | | |
 | … `uncontrolled`; with `asymmetric` in `forward` and in `reverse` | `table` | | |
 | … `controlled`; with `asymmetric` in `forward` and in `reverse` | `check`, `full_travel_s`, `opening_order`, `states` | | |
-| `check` | `element`, `quantity` | `daily_at`, `interval_s` | `deadband` |
-| Each entry of `states` | `opening`, `value`, `table` | | |
+| `check` | `element`, `quantity` | `daily_at`, `interval_s` | |
+| Each entry of `states` | `opening`, `value`, `table` | | `value_return`, not in the first entry |
 
 A field that occurs twice in the same block is an error, too. The message names both lines.
 
 ### Permitted YAML
 
-The file is valid YAML, but only a part of YAML is permitted, because the library `fortran-yaml` reads no more than that. The rest is an error, for the syntax with the line number.
+The file is valid YAML, but only a part of YAML is permitted, because the reader of SHETRAN (`mod_yaml`) reads no more than that. The rest is an error, for the syntax with the line number.
 
 | Permitted | Not permitted |
 |:--|:--|
