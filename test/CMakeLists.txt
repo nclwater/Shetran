@@ -485,6 +485,22 @@ add_module_test(zq_connection oc
     LIBRARIES fortran_stdlib::fortran_stdlib_strings
 )
 
+add_module_test(zq_input oc
+    SOURCES
+        core/sglobal.f90
+        util/mod_error.f90
+        util/mod_state_store.f90
+        util/mod_strict_number.f90
+        util/mod_table2d.f90
+        util/mod_field_rules.f90
+        util/mod_yaml.f90
+        overland_channel/zq/mod_zq_gate.f90
+        overland_channel/zq/mod_zq_connection.f90
+        overland_channel/zq/mod_zq_input.f90
+    LIBRARIES fortran_stdlib::fortran_stdlib_strings
+    ARGS "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data"
+)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
@@ -503,4 +519,5 @@ add_dependencies(shetran_tests
     yaml_tests
     zq_gate_tests
     zq_connection_tests
+    zq_input_tests
 )

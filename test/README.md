@@ -168,6 +168,12 @@ tables, and saving and restoring.
 - two basins with an inflow that changes sides every 12 h, computed with linearised steps like those of the solver. The
   discharge hardly depends on the width of the transition at equal levels. Without a transition it does.
 
+`zq_input.unit` covers the reader of the connection file, `src/overland_channel/zq/mod_zq_input.f90`. The files in
+`test/zq_input/data/` are the sample `zq_sample.yaml` with its tables, valid variants of it, and files with errors
+(`x_*.yaml`), written by `test/zq_input/make_fixtures.py`. For each file with errors, the messages are asserted. More cases
+are written by the test: several errors in one file, faulty tables, and tables in another folder, with `/` and `\`.
+To see the messages for a file: `zq_input_tests show <file>`.
+
 # Input series
 
 Status: implemented.

@@ -1,0 +1,69 @@
+# Connections with ZQ tables: sample, converted from examples/reservoir-ZQmodule-example.
+#
+# Format: zq_file_formats.md. Not read by SHETRAN yet.
+# Table files: relative to the folder of this file.
+
+- name: Crummock
+  source: 37                    # element number of the outlet link of the lake
+  target: 39
+  mode: symmetric               # as the old code: the higher side is the source. Never reverses in this model
+  replace_existing: true        # the table replaces the channel flow between 37 and 39
+  type: controlled
+  check:
+    element: 37
+    quantity: water_level       # water_level [m above datum] or discharge [m3/s]
+    daily_at: 12:00             # alternative: interval_s: 3600
+  full_travel_s: 1800           # ASSUMED, from opening 0 to 1, so here 1201 s. The old file has no such value
+  opening_order: decreasing     # the low outlet closes when the lake rises
+  states:                       # opening of the low outlet; the fish pass and the weir are always open
+    # The old columns ZQ>98.10 and ZQ>98.50 are identical to ZQ>96.00, so they are not separate states.
+    - opening: 1.000
+      value: 96.00
+      table: zq_tables/crummock_from_96.00.txt
+    - opening: 0.333
+      value: 98.56              # above it, the low outlet closes to one third ...
+      value_return: 98.559      # ... and opens again at or below this level. Optional, this is the default (value - 0.001 m)
+      table: zq_tables/crummock_from_98.56.txt
+
+# Loweswater and Buttermere: closed at or below the crest. The old file has only the open outlet.
+# A higher second value holds water back, see implementation_notes.md, "Closing point".
+
+- name: Loweswater
+	source: 38
+  target: 36
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 38
+    quantity: water_level
+    daily_at: 12:00             # from the old file
+  full_travel_s: 1800           # ASSUMED, from opening 0 to 1
+  opening_order: increasing
+  states:
+    - opening: 0.0
+      value: 119.40             # bed of link 38
+      table: zq_tables/loweswater_closed.txt
+    - opening: 1.0
+      value: 120.90             # crest
+      table: zq_tables/loweswater_open.txt
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 10
+    quantity: water_level
+    daily_at: 12:00             # from the old file
+  full_travel_s: 1800           # ASSUMED, from opening 0 to 1
+  opening_order: increasing
+  states:
+    - opening: 0.0
+      value: 103.00             # bed of link 10
+      table: zq_tables/buttermere_closed.txt
+    - opening: 1.0
+      value: 104.50             # crest
+      table: zq_tables/buttermere_open.txt
