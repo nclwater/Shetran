@@ -20,6 +20,10 @@
   water flow is not slower.
 * **The mixed form alone is not enough.** It stops four models that run today: the three reservoir models and `38014-100m-SurfaceErrors`.
 
+> **Added later:** why `foston100m` is so much worse is explained in [question 13 of the second series](../questions_02/13_foston_balance.md). The model
+> drains 1350 mm from a saturated start, and most of the 179 mm is elastic storage (S<sub>s</sub>) in unsaturated cells, which θ does not contain. The mixed form
+> removes this term; whether it should be kept must be decided first.
+
 ## What can flip?
 
 | Candidate | In SHETRAN | Observed |

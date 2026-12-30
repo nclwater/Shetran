@@ -98,6 +98,23 @@ depth would only move the problem. It would be better to let the plants use the 
 
 ## Normal errors of the step
 
+**What is meant:** the unavoidable error of any calculation with finite steps. During a step, the program holds some quantities constant: the wet
+part of the canopy, the water depth used for the transport capacity, the content of a nitrogen pool. In reality they change within the step.
+The shorter the step, the smaller this error.
+
+| | Normal error | Defect |
+|:--|:--|:--|
+| Cause | A quantity is held constant for one step | A wrong or missing term, e.g. the length in case 1 |
+| Half the step | Half the error (method of first order) | Same error, or it jumps or grows |
+| With very short steps | Goes to 0: the result converges to the solution of the equations | Converges to a wrong value, or not at all |
+| Remedy | Shorter step, error control, or a method of higher order | Correct the code |
+
+**Example**, mean fine sediment in `change-cm-history`: the water, the supply and the capacity are fixed for the step, and settling grows linearly with the
+step. With 1/8 of the current step, the mean is 17 % lower (0.49 → 0.41 kg/s). That is large, but it is not a wrong equation. It says how
+accurate the result is with the current step.
+
+"Normal" does not mean "small enough". It only means that no code has to be corrected.
+
 Listed so that nobody has to look for them again. Step 1 against 1/8:
 
 | Process | Why it depends on the step | Size |

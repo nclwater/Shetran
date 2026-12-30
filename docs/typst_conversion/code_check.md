@@ -217,12 +217,12 @@ Line numbers are those before the merge (`5acf588`), unless the text says "now".
 
 | Place | Remark | `time_step_fac2` |
 |:--|:--|:--|
-| `VSmod.f90:3870, 4528` | **Water from springs is lost**: it is taken out of the ground but not added to the target element | open |
+| `VSmod.f90:3870, 4528` | **Water from springs is lost**: it is taken out of the ground but not added to the target element | option since 2026-12-30: VS13c = 1 applies it; the default is as before |
 | `VSmod.f90:578` | Derivative at a lateral head boundary has `+ KDUM*AOL`; it should be minus, as in VSSAI and VSLOWR. The flow itself is right, so it probably affects only the convergence. Now `VSmod.f90:605` | open, question 11 |
 | `VSmod.f90:4820` | Averjanov function (type 4) stops the program as unfinished | open |
 | `CMmod.f90:1911, 2620` | Uncertain: water rising through the channel bed gets the concentration of cell 1 of the bank column | not looked at |
 | `VSmod.f90:4891-4895` | k_r of every soil is overwritten, the derivative is not. Now `VSmod.f90:5004` | open; comment in the code (`da04f01`) |
-| `VSmod.f90:2906` | Free drainage (type 8) is read but has no effect; lateral gradient (type 5) only prints a message | open |
+| `VSmod.f90:2906` | Free drainage (type 8) is read but has no effect; lateral gradient (type 5) only prints a message | open; since 2026-12-30 one warning (1082) for each. Plan in `docs/time_control/questions_02` |
 | `VSmod.f90:4115` | Head z_s also for bank cells above the water level | open |
 | `ETmod.f90:637` | Uptake of bank elements below the channel bed divided by 1 + UZALFA, but multiplied by the area of the bank only (`VSmod.f90:4413`); the rest is not taken from anywhere | not looked at |
 | `ETmod.f90:651` | Fixed factor 0.5 for soil evaporation; a comment of 2015 says that it should be less than that of short grass. Intended, but not an input | open |
@@ -243,7 +243,7 @@ Line numbers are those before the merge (`5acf588`), unless the text says "now".
 | `SYmod.f90:528, 4668` | SYBC and BALSED are empty | open |
 | `OCmod.f90:149` | Local TDC/TFC hide the module variables, so the print times are never set | open |
 | `ZQmod.f90` | Hour of operation counts as 24 − H; −999 m³/s above the table | −999 fixed (1.3), hour open |
-| `visualisation_interface_left.f90` | `snow_dep` in mm with the unit m | open |
+| `visualisation_interface_left.f90` | `snow_dep` in mm with the unit m | fixed 2026-12-30, the attribute is now mm |
 | `VSmod.f90:2874` now (VSINTC) | The storage term η·Δψ does not agree with the table of θ. The solver creates or loses water, 180 mm in `foston100m` | open, question 11 |
 | `VSmod.f90:5090, 5289` now (VSSPR, VSWELL) | Derivatives of springs and wells incomplete or missing; affects only the convergence | open, question 11 |
 | `run_sim.f90:372` now | The limit of the evaporation from channels uses the cross-section without the length of the link | open, question 13 |

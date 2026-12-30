@@ -61,6 +61,8 @@ length. This is harmless (6 repeats once per run), but it is cleaner to start di
 
 `BSOFT` stays in FR20 for the format. It would then have no effect, with a warning.
 
+A short first step **without** error control (like B) was tested later, see [question 17 of the second series](../questions_02/17_low_start.md).
+
 ## To decide
 
 Keep the soft start for now (A), and remove it with the error control (C)?
