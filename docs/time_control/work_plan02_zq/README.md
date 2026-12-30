@@ -73,7 +73,7 @@ If one point is not explained: stop and report, do not update.
 |:-----|:-------|:--------|:----|
 | [x] | [0.1](0.01_documents.md) | Documents | |
 | [x] | [0.2](0.02_baselines.md) | Baselines of the unmodified code | ifx |
-| [ ] | [0.3](0.03_zq_slope.md) | Old `ZQmod`: interpolation and real slope | |
+| [x] | [0.3](0.03_zq_slope.md) | Old `ZQmod`: interpolation and real slope | |
 | [ ] | [0.4](0.04_lake_levels.md) | Levels in lakes, **all models**: applied discharge = table | ifx |
 | [ ] | [1.1](1.01_table2d.md) | `mod_table2d` | |
 | [ ] | [1.2](1.02_field_rules.md) | `mod_field_rules` | |

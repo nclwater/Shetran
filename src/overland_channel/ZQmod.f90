@@ -29,8 +29,7 @@
 !> @note The table parser assumes space-delimited input and ascending
 !> `ZQ>threshold` headers; the token counting and splitting loops use
 !> `ADJUSTL` so runs of multiple spaces between headers are handled correctly.
-!> The lookup returns the first table row where `Zu` is not greater than the
-!> stored stage value; it does not interpolate between rows. The active
+!> The lookup interpolates linearly between the rows. The active
 !> discharge column is selected from the `ZQ>threshold` headers only when the
 !> configured sluice operation hour crosses a new day.
 !> @endnote
@@ -42,7 +41,7 @@
 module ZQmod
 
    USE mod_time_control, ONLY: UZNOW, OCNOW ! simulation time and start of the channel step (hours)
-   USE AL_D, ONLY: zqd, NoZQTables, ZQTableLink, ZQTableFace, ZQweirSill     ! module state shared with OCQDQ
+   USE AL_D, ONLY: zqd, NoZQTables, ZQTableLink, ZQTableFace     ! module state shared with OCQDQ
    USE mod_parameters                                                          ! general parameters
    USE mod_state_store, ONLY: state_store
    USE mod_error, ONLY: errstat_alloc, errstat_fileclose, errstat_fileopen, errstat_read, errstat_rewind, errstat_write, &
@@ -68,7 +67,7 @@ module ZQmod
 
    ! what is public from this module?
    PUBLIC                                          :: ReadZQTable, get_ZQTable_value   ! subroutine names
-   PUBLIC                                          :: sluice_state
+   PUBLIC                                          :: sluice_state, write_zq_test
 
 CONTAINS
 
@@ -85,6 +84,53 @@ CONTAINS
       CALL store%item('sluice/table_column', zcol)
 
    END SUBROUTINE sluice_state
+
+   !> Writes one line per table and accepted step to `zq_test.csv`, for `examples/check_zq_connections.py`.
+   !>
+   !> `table_discharge` is the discharge of the table at the levels of the end of the step. The test output is
+   !> switched on with the environment variable `SHETRAN_TEST_ZQ=1`, see `test/README.md`. Discharges are
+   !> positive from the link of the table to its neighbour.
+   !>
+   !> @history
+   !> | Date | Author | Version | Description |
+   !> |:-----|:-------|:--------|:------------|
+   !> | 2026-12-30 | SvB | - | Initial version. |
+   !> @endhistory
+   SUBROUTINE write_zq_test(ZQref, step, level_link, level_other, discharge)
+      INTEGER(KIND=I_P), INTENT(IN) :: ZQref       !! Index of the ZQ table.
+      REAL(KIND=R8P), INTENT(IN)    :: step        !! Length of the step (h).
+      REAL(KIND=R8P), INTENT(IN)    :: level_link  !! Water level at the link of the table (m).
+      REAL(KIND=R8P), INTENT(IN)    :: level_other !! Water level at its neighbour (m).
+      REAL(KIND=R8P), INTENT(IN)    :: discharge   !! Discharge that was applied (m3/s).
+
+      LOGICAL, SAVE              :: is_first = .TRUE., is_on = .FALSE. !! First call; output is switched on.
+      INTEGER(KIND=I_P), SAVE    :: fid = 0        !! Unit of the file.
+      CHARACTER(LEN=8)           :: setting        !! Value of the environment variable.
+      INTEGER(KIND=I_P)          :: ios            !! I/O status.
+      CHARACTER(LEN=LENGTH_LINE) :: emsg           !! Text of an I/O error.
+      REAL(KIND=R8P)             :: table_discharge, slope !! Result of the table, positive from the higher side.
+
+      IF (is_first) THEN
+         is_first = .FALSE.
+         CALL GET_ENVIRONMENT_VARIABLE('SHETRAN_TEST_ZQ', setting)
+         is_on = setting == '1'
+         IF (is_on) THEN
+            OPEN (NEWUNIT=fid, FILE='zq_test.csv', STATUS='replace', IOSTAT=ios, IOMSG=emsg)
+            CALL errstat_fileopen(ios, 'zq_test.csv', emsg)
+            WRITE (fid, '(A)', IOSTAT=ios, IOMSG=emsg) &
+               'connection,time_h,step_h,level_source,level_target,discharge,table_discharge,state'
+            CALL errstat_write(ios, 'ZQmod:write_zq_test', emsg, 'zq_test.csv')
+         END IF
+      END IF
+      IF (.NOT. is_on) RETURN
+
+      table_discharge = get_ZQTable_value(ZQref, MAX(level_link, level_other), slope)
+      IF (level_other > level_link) table_discharge = -table_discharge
+      WRITE (fid, '(I0,2('','',F0.6),2('','',F0.8),2('','',ES15.8),'','',I0)', IOSTAT=ios, IOMSG=emsg) &
+         ZQref, UZNOW, step, level_link, level_other, discharge, table_discharge, zcol(ZQref) - 1
+      CALL errstat_write(ios, 'ZQmod:write_zq_test', emsg, 'zq_test.csv')
+
+   END SUBROUTINE write_zq_test
 
 !---------------------------------------------------------------------------
 !> Reads the user-defined reservoir ZQ table file.
@@ -111,8 +157,8 @@ CONTAINS
 !!
 !! | Assumption | Consequence in the code |
 !! |:-----------|:------------------------|
-!! | `ZQ>threshold` columns are in ascending threshold order. | `ZQweirSill` is taken from column 2 and column selection scans from high to low. |
-!! | Stage rows are in ascending stage order. | [[get_ZQTable_value]] returns the first row with `Zu <= ZQ(row,1,table)`. |
+!! | `ZQ>threshold` columns are in ascending threshold order. | Column selection scans from high to low. |
+!! | Stage rows are in ascending stage order. | [[get_ZQTable_value]] interpolates up to the first row with `Zu <= ZQ(row,1,table)`. |
 !!
 !! [[check_ZQTable]] stops the run with error 1074 if one of them is not met.
 !!
@@ -181,8 +227,6 @@ CONTAINS
       CALL errstat_alloc(ios, "ZQTableFace", location, emsg)
       ALLOCATE (ZQTableOpHour(NoZQTables), STAT=ios, ERRMSG=emsg)
       CALL errstat_alloc(ios, "ZQTableOpHour", location, emsg)
-      ALLOCATE (ZQWeirSill(NoZQTables), STAT=ios, ERRMSG=emsg)
-      CALL errstat_alloc(ios, "ZQWeirSill", location, emsg)
 
       DO i = 1, NoZQTables                                                            ! loop through ZQtables
          DO j = 1, 9
@@ -297,9 +341,6 @@ CONTAINS
             CALL errstat_read(ios, location, emsg)
          END DO
 
-         ! read ZQweirSill as lowest value of headers
-         ZQweirSill(i) = headerRealArray(2, i)
-
          DO j = 1, nZQrows(i)
             READ (zqd, *, IOSTAT=ios, IOMSG=emsg) (ZQ(j, k, i), k=1, nZQcols(i))
             CALL errstat_read(ios, location, emsg)
@@ -387,39 +428,42 @@ CONTAINS
    !!
    !! The function selects the active discharge column for `ZQref` when a new
    !! operating day is crossed, using `ZQTableOpHour` and the current SHETRAN
-   !! time. It then scans the stage column and returns the discharge value
-   !! from the selected column. A level above the last row stops the run with
-   !! error 1074.
+   !! time. It then interpolates linearly between the two rows that enclose the
+   !! stage, and returns the slope between them for the implicit solution. Below
+   !! the first row, the discharge is that of the first row. A level above the last
+   !! row stops the run with error 1074.
    !!
    !! Column selection is stepwise: on a sluice-operation boundary the highest
    !! header threshold lower than the current upstream stage is selected and
    !! held until the next operation boundary. If the stage is not above the
-   !! lowest threshold, the column stays as it is, with warning 1074. Row
-   !! selection is also stepwise and does not interpolate between tabulated
-   !! stages.
+   !! lowest threshold, the column stays as it is, with warning 1074.
    !!
    !! @history
    !! | Date | Author | Version | Description |
    !! |:-----|:-------|:--------|:------------|
    !! | 2020 | DH/SB | SHETRAN 4.4.6.Res2 | Added reservoir ZQ lookup-table support; the routine was originally the `ZQTable` subroutine and was changed to the `get_ZQTable_value` function shortly afterwards. |
    !! | 2026-12-23 | SvB | - | A level above the table is fatal; before, the discharge was -999 m3/s. The warning about a level below the lowest threshold goes to the PRI file. |
+   !! | 2026-12-30 | SvB | - | Interpolates between the rows, and returns the slope of the table. Before, the discharge was that of the next higher row. |
    !! @endhistory
    !!
    !! @note This routine uses `UZNOW`, `OCNOW`, `ZQTableOpHour`,
    !! `headerRealArray`, `nZQcols`, `nZQrows`, `zcol`, and `ZQ` from module or
-   !! imported state. The stage-discharge lookup is table based and does not
-   !! interpolate.
+   !! imported state.
    !! @endnote
    !!
-   FUNCTION get_ZQTable_value(ZQref, zu) RESULT(qd)
+   FUNCTION get_ZQTable_value(ZQref, zu, slope) RESULT(qd)
 
       ! IO variables
       INTEGER(kind=I_P), INTENT(IN)   :: ZQref    !! Index of the ZQ table to use for this reservoir/channel link.
       REAL(kind=R8P), INTENT(IN)      :: Zu       !! Upstream water level or stage used to query the ZQ table.
+      REAL(kind=R8P), INTENT(OUT)     :: slope    !! Change of the discharge with the upstream level (m2/s), at least 0.
       REAL(kind=R8P)                  :: Qd       !! Downstream discharge returned from the selected ZQ table column.
 
       ! general variables
       INTEGER(kind=I_P)               :: i        !! Row or column loop index.
+      INTEGER(kind=I_P)               :: col      !! Selected column.
+      REAL(kind=R8P)                  :: height   !! Difference of the levels of two rows (m).
+      REAL(kind=R8P)                  :: weight   !! Weight of the upper row, 0 to 1.
       CHARACTER(LEN=LENGTH_LINE)      :: message  !! Text of an error or warning.
 
       ! Code -----------------------------------------------------------------
@@ -450,26 +494,19 @@ CONTAINS
          END DO
       END IF                                                                   ! end sluice operation loop
 
-      ! look up z value in ZQ array which matches Zu and return corresponding Qd
-      DO i = 1, nZQrows(ZQref)                                                ! start loop through rows for a given table
-         IF (Zu <= ZQ(i, 1, ZQref)) THEN
-            Qd = ZQ(i, zcol(ZQref), ZQref)                                  ! when Zu is found, finds Qd from zcol, and assigns to Qd
-            EXIT                                                            ! exit loop, preserving Qd. NB STOP wipes variable assignment
-         END IF
-      END DO
-
-      !PRINT*, ZQref,zu,qd                                                     ! NB duplicates print from OCMOD2 line 664
-
-      ! write everytimestep outputs to 778.fort
-      !IF(UZNOW <0.1) THEN                                                     ! write header at sim start
-      !    WRITE(778, *), '        UZNOW,      Zu,         Qd'
-      !    WRITE(778, *), '        i,      zcol'
-      !ENDIF
-      !WRITE(778,'(6(f12.2,1a))')  uznow,  ',', &                              ! write real output
-      !                            Zu,     ',', &
-      !                            Qd,     ','
-      !WRITE(778, *)               i,      ',', &                              ! write integer output
-      !                           zcol,   ','
+      ! interpolate between the two rows that enclose Zu; below the first row, its discharge
+      col = zcol(ZQref)
+      Qd = ZQ(1, col, ZQref)
+      slope = 0.0_R8P
+      IF (Zu > ZQ(1, 1, ZQref)) THEN
+         DO i = 2, nZQrows(ZQref)
+            IF (Zu <= ZQ(i, 1, ZQref)) EXIT
+         END DO
+         height = ZQ(i, 1, ZQref) - ZQ(i - 1, 1, ZQref)
+         weight = (Zu - ZQ(i - 1, 1, ZQref))/height
+         Qd = (1.0_R8P - weight)*ZQ(i - 1, col, ZQref) + weight*ZQ(i, col, ZQref)
+         slope = MAX((ZQ(i, col, ZQref) - ZQ(i - 1, col, ZQref))/height, 0.0_R8P)
+      END IF
 
    END FUNCTION get_ZQTable_value
 

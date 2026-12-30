@@ -3,8 +3,9 @@
 Covers A6 in `docs/code_analysis/analysis_ocmod2.md`. Check it with
 `check_changes_findings.py`.
 
-The implicit solution uses a constant for dQ/dZ of the ZQ table. The true
-slope is much larger, so the outflow is too high and depends on the step.
+Fixed: the implicit solution uses the slope of the ZQ table, which is
+interpolated linearly. Before, it used a constant for dQ/dZ. The true slope is
+much larger, so the outflow was too high and depended on the step.
 
 Base model: `reservoir-ZQmodule-example`.
 
@@ -19,10 +20,9 @@ Base model: `reservoir-ZQmodule-example`.
 
 ## Expected signature
 
-* Cumulative discharge at 480 h: 0.605 mm. With the slope of the table: 0.427
-  mm.
-* The current code approaches the fixed result with shorter steps (1 mm table:
-  0.605 mm at 1 h, 0.518 mm at 0.2 h, 0.415 mm at 0.05 h; with the fix 0.41 mm
-  at every step).
+* Cumulative discharge at 480 h: 0.41 mm.
+* Before the fix: 0.605 mm. The old code approached the correct result with
+  shorter steps (1 mm table: 0.605 mm at 1 h, 0.518 mm at 0.2 h, 0.415 mm at
+  0.05 h; with the slope of the table 0.41 mm at every step).
 
 The run finishes normally (exit code 0).

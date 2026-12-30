@@ -4,7 +4,8 @@ Covers A6 in `docs/code_analysis/analysis_ocmod2.md` and the notes in
 `docs/code_analysis/_changes_results.md`. Check it with
 `check_changes_findings.py`.
 
-The ZQ table is used as a step function. With coarse rows this matters.
+Fixed: the ZQ table is interpolated linearly between its rows. Before, it was
+used as a step function, which matters with coarse rows.
 
 Base model: `reservoir-ZQmodule-example`.
 
@@ -20,7 +21,8 @@ Base model: `reservoir-ZQmodule-example`.
 
 ## Expected signature
 
-* Cumulative discharge at 480 h: 0.556 mm. With linear interpolation 0.492 mm,
-  with interpolation and the correct slope 0.458 mm.
+* Cumulative discharge at 480 h: 0.46 mm.
+* Before the fix: 0.556 mm. With linear interpolation alone, without the slope of
+  the table in the implicit solution, 0.492 mm.
 
 The run finishes normally (exit code 0).

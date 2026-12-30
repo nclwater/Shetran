@@ -202,7 +202,6 @@ MODULE AL_D
    DOUBLEPRECISION :: IOSTEP(NSETEE) !! Output interval for each legacy result set (h).
    DOUBLEPRECISION :: IOEND(NSETEE)  !! End time for each legacy result set (h).
    DOUBLEPRECISION :: RHOSAR(NELEE)  !! Snow relative-density/specific-gravity state by element.
-   DOUBLEPRECISION, DIMENSION(:), ALLOCATABLE :: ZQweirSill !! Weir-sill elevation for each ZQ table (m).
 
 ! Time-dependent real arrays.
    DOUBLEPRECISION :: CSTORE(NELEE) !! Canopy interception storage by element (mm).

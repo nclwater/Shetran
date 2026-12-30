@@ -71,7 +71,7 @@ MODULE OCmod2
    USE mod_time_control, ONLY: UZNOW, time_report_value, time_report_failure, STEP_DEPTH_CREATED
 
    USE ZQmod, ONLY: get_ZQTable_value
-   USE AL_D, ONLY: ZQweirsill, ZQTableRef
+   USE AL_D, ONLY: ZQTableRef
    IMPLICIT NONE
 
    DOUBLEPRECISION, PARAMETER   :: F23 = 2.0D0/3.0D0      !! Exponent \(2/3\) used in Strickler conveyance.
@@ -1092,19 +1092,9 @@ CONTAINS
    !> Q_{LO}=ZQ(ZI_{HI}),
    !> \]
    !>
-   !> through `get_ZQTable_value`. The current derivative approximation is
-   !>
-   !> \[
-   !> DQ_{LO,HI}=50\cdot1.5\sqrt{\max(ZI_{HI}-ZQWeirSill,0)},\qquad
-   !> DQ_{LO,LO}=0.
-   !> \]
-   !>
-   !> @warning
-   !> The ZQ derivative is not derived from the tabulated rating curve. The
-   !> source comment notes that this approximation was suitable for the
-   !> Crummock case and should be stability-tested during step changes,
-   !> especially for small-area reservoirs.
-   !> @endwarning
+   !> through `get_ZQTable_value`, which also returns the slope of the table for
+   !> \(DQ_{LO,HI}\). The lower level has no influence: \(DQ_{LO,LO}=0\). If both
+   !> levels are equal, there is no flow.
    !>
    !> All other link-link exchanges use upstream-link channel conveyance.
    !> With \(L=LI_0+LI_1\), [[occode]] supplies upstream conveyance \(C\) and
@@ -1146,6 +1136,7 @@ CONTAINS
    !> | 1998-04-24 | RAH | 4.2 | Removed element arguments, added cross-section table/roughness/width/area inputs, and updated [[occode]] argument order. |
    !> | 2020-05-20 | SB | - | Added ZQ-table reservoir/channel link branch using `get_ZQTable_value`. |
    !> | 2026-04-11 | SvB | - | Isolated the `QWEIR` sill-branch output from the `DQ` array through local `RDUM` to avoid aliasing the array element being written. |
+   !> | 2026-12-30 | SvB | - | ZQ tables: slope of the table instead of `50*1.5*SQRT(Z - sill)`; no flow at equal levels. |
    !> @endhistory
    SUBROUTINE OCQLNK(NTYPE, LI, ZGI, STR, CW, XA, JXSWORK, AFROMCOCBCD, ZI, Q, DQ)
 
@@ -1171,7 +1162,6 @@ CONTAINS
       DOUBLE PRECISION :: CONVM, CONVMM, DERIVM, DHH, DUM, DZ
       DOUBLE PRECISION :: ROOTDZ, ROOTL, SIG, SUBRIO, ZSILL
       DOUBLE PRECISION :: COEFF(2), RDUM
-      DOUBLE PRECISION :: DZU, WEIRSILL
 
       !----------------------------------------------------------------------*
 
@@ -1196,17 +1186,12 @@ CONTAINS
 
          ! ***ZQ Module 200520
       ELSE IF (NTYPE == 12) THEN
-         ! print*, ZQTableRef, ZI(HI)
-
-         Q(LO) = GET_ZQTABLE_VALUE(ZQTABLEREF, ZI(HI))
-         WEIRSILL = ZQWEIRSILL(ZQTABLEREF)
-         DZU = DIMJE(ZI(HI), WEIRSILL)
-
-         ! This works for Crummock. Stability during step changes should be tested e.g. for a small area reservoir
-         DQ(LO, HI) = 50.0D0*1.5D0*SQRT(DZU)
-         DQ(LO, LO) = 0.0D0
-
-         ! write(779,*) ZI(HI), Q(LO), DQ(LO,HI)
+         Q(LO) = GET_ZQTABLE_VALUE(ZQTABLEREF, ZI(HI), DQ(LO, HI))
+         DQ(LO, LO) = 0.0_R8P
+         IF (ISZERO(DZ)) THEN ! equal levels
+            Q(LO) = 0.0_R8P
+            DQ(LO, HI) = 0.0_R8P
+         END IF
 
          ! Standard Channel Flow
       ELSE

@@ -323,12 +323,12 @@ def check_mn_two_additions() -> tuple[str, str]:
 
 def check_zq_derivative() -> tuple[str, str]:
     return _value_check("change-zq-derivative", "Cumulative_Discharge", 0.605,
-                        0.427)
+                        0.408)
 
 
 def check_zq_interpolation() -> tuple[str, str]:
     return _value_check("change-zq-interpolation", "Cumulative_Discharge",
-                        0.556, 0.492)
+                        0.556, 0.458)
 
 
 def check_zq_above_table() -> tuple[str, str]:

@@ -38,11 +38,11 @@ MODULE OCmod
                    DUMMY, ZBEFF, ICMBK, BEXBK, QBKB, QBKF, ICMRF2, &
                    DHF, CLENTH, CLENTH, PNETTO, QH, QOC, LINKNS, ARXL, ISORT
    USE AL_D, ONLY: DQ0ST, DQIST, DQIST2, OCD, ESWA, QMAX, NOCBCC, &
-                   NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB, iszq
+                   NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB, iszq, NoZQTables, ZQTableLink, ZQTableFace
    USE AL_G, ONLY: NGDBGN, NX, NY, ICMREF, ICMXY
    USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
    USE mod_state_store, ONLY: state_store
-   USE ZQmod, ONLY: sluice_state
+   USE ZQmod, ONLY: sluice_state, write_zq_test
    USE UTILSMOD, ONLY: AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
    USE OC_ROW_WIDTH, ONLY: MAX_ACTIVE_ROW_WIDTH
    USE mod_load_filedata, ONLY: ALCHK, ALCHKI
@@ -2456,10 +2456,22 @@ CONTAINS
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version, from [[OCSIM]], for accepted steps only. |
+!> | 2026-12-30 | SvB | - | Added the test output of the ZQ tables. |
 !> @endhistory
    SUBROUTINE print_oc_step()
 
+      INTEGER(KIND=I_P) :: i, link, face, other !! Index, link and face of a ZQ table, and its neighbour.
+
       IF (OCNOW >= TDC .AND. OCNOW <= TFC) CALL OCPRI(OCNOW, ARXL, QOC)
+
+      IF (iszq) THEN
+         DO i = 1, NoZQTables
+            link = ZQTableLink(i)
+            face = ZQTableFace(i)
+            other = ICMREF(link, face + 4)
+            IF (other > 0) CALL write_zq_test(i, OCNEXT, HRFZZ(link), HRFZZ(other), -QSAZZ(link, face))
+         END DO
+      END IF
 
    END SUBROUTINE print_oc_step
 

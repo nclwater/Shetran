@@ -15,9 +15,15 @@ Base model: `change-zq-derivative`.
 
 ## Expected signature
 
-* The level at link 37 stays near 96.06 m, and the sluice changes between columns 2 and 3 on most
-  days.
+* On the second day, the sluice changes from column 2 to column 4. The table has the same flow down to
+  the bed of link 37, so the link runs empty, and the level stays at 96.00 m. This is not above the lowest
+  threshold, so the column stays as it is, with a warning 1074 on each day (13 warnings).
+* For the same reason, the discharge at the outlet jumps in every step: the solver uses the flow of the table,
+  and the correction afterwards takes it back, because the link has no water. With a flow of 0 at 96.00 m, both
+  disappear.
+* Until December 2026, the solution used a wrong slope of the table, which throttled the flow. The level stayed near
+  96.06 m, and the sluice changed on most days.
 * Restarted runs are exact. Without the item `sluice/table_column` in the hot file, a restart
-  begins with column 2 and differs.
+  begins with column 2 and differs (tested at 72 h).
 
 The run finishes normally (exit code 0).

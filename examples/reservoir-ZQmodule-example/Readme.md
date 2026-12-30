@@ -28,8 +28,8 @@ included. This is the longest simulated period in the set.
   | 2 | Loweswater | 38 | 4 | 7501 |
   | 3 | Buttermere | 10 | 3 | 1801 |
 
-  The outflow is taken from the first table row whose stage is not below the
-  upstream stage, without interpolation. The active discharge column is chosen
+  The outflow is interpolated linearly between the table rows, at the upstream
+  stage. The active discharge column is chosen
   from the `ZQ>threshold` headers once a day, at the operation hour (12). The
   tables as read are echoed to `output_readZQTable.txt`, which is compared.
 - Well abstraction (WLD) over several years.

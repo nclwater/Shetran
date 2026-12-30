@@ -348,8 +348,8 @@ signature, with and without the fix.
 | `change-boundary-early-record` | `change-sy-boundary-zero` | Boundary record before the start of the run has no effect | 0 |
 | `change-met-end-early` | `Cobres1D` | Rain series that ends before the run is a fatal error | 1 |
 | `change-met-blank-line` | `Cobres1D` | rest 1.6 (fixed): blank last line of a dated file | 0 |
-| `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6: constant ZQ derivative | 0 |
-| `change-zq-interpolation` | `reservoir-ZQmodule-example` | ZQ table used without interpolation | 0 |
+| `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6 (fixed): constant ZQ derivative | 0 |
+| `change-zq-interpolation` | `reservoir-ZQmodule-example` | ocmod2 A6 (fixed): ZQ table used without interpolation | 0 |
 | `change-zq-above-table` | `reservoir-ZQmodule-example` | N2 (fixed): level above the ZQ table is a fatal error | 1 |
 
 The hot file of `timestep-snow-hotstart-transit` is committed in its

@@ -224,6 +224,12 @@ routine:
 SHETRAN_TEST_UNDO=1 build/release/bin/shetran -f rundata_cob.txt
 ```
 
+# Discharge through the ZQ connections
+
+With the environment variable `SHETRAN_TEST_ZQ=1`, SHETRAN writes `zq_test.csv`: for each accepted step and each connection the
+levels, the applied discharge, and the discharge of the table at the levels of the end of the step.
+`examples/check_zq_connections.py` compares the last two, and two runs with each other.
+
 # Shared assertion support
 
 `test/support` holds the assertion code used by every test executable, split
