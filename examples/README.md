@@ -366,6 +366,7 @@ The `zq-*` models test the connections of
 | `zq-reversing-flow` | `change-zq-derivative` | Flow in both directions, and a gate that moves every day. Also for `check_hotstart.py` | 0 |
 | `zq-short-interval` | `change-zq-derivative` | A check every 900 s: `TMAX` is reduced from 1 to 0.25 h, warning 1085 | 0 |
 | `zq-discharge-check` | `change-zq-derivative` | An outlet that depends on the discharge of another link. Also for `check_hotstart.py` | 0 |
+| `zq-back-and-forth` | `change-zq-derivative` | A gate that reacts to its own effect: warning 1086 | 0 |
 
 ## Model Selection Lists
 

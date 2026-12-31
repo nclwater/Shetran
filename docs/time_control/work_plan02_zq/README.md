@@ -85,7 +85,7 @@ If one point is not explained: stop and report, do not update.
 | [x] | [3.1](3.01_network.md) | `mod_zq_network`: link to link. **First run of a model** | ifx |
 | [x] | [3.2](3.02_hotstart.md) | Hotstart with gates | |
 | [x] | [3.4](3.04_checks.md) | Checks of a discharge, intervals below `TMAX` | |
-| [ ] | [3.5](3.05_warning_output.md) | Warning for back and forth, output | ifx |
+| [x] | [3.5](3.05_warning_output.md) | Warning for back and forth, output | ifx |
 | [ ] | [4.1](4.01_converter.md) | Conversion of the five old files, once | |
 | [ ] | [4.2](4.02_examples.md) | Examples | |
 | [ ] | [4.3](4.03_remove_old.md) | Remove `ZQmod` | ifx |

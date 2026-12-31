@@ -502,6 +502,11 @@ add_module_test(zq_input oc
     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data"
 )
 
+add_module_test(zq_watch oc
+    SOURCES
+        overland_channel/zq/mod_zq_watch.f90
+)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
@@ -521,4 +526,5 @@ add_dependencies(shetran_tests
     zq_gate_tests
     zq_connection_tests
     zq_input_tests
+    zq_watch_tests
 )

@@ -100,7 +100,8 @@ MODULE FRmod
    USE PLANT_CC, ONLY: PMASS, PF2MAX, PKMAX, NPLT, PFONE, NPLTYP, PDZF3, DELONE, NPL, GMCBBO
 
    USE ZQmod, ONLY: ReadZQTable
-   USE mod_zq_network, ONLY: zq_open, zq_is_connection_file
+   USE mod_zq_network, ONLY: zq_open, zq_is_connection_file, zq_is_active, zq_open_output, zq_add_output, zq_write_output, &
+                             zq_output_state
 
    IMPLICIT NONE
    INTEGER :: IAOUT !! Legacy frame-output selector read from the FR data file.
@@ -1507,6 +1508,7 @@ CONTAINS
    !> | Date | Author | Version | Description |
    !> |:-----|:-------|:--------|:------------|
    !> | 2026-12-23 | SvB | - | Initial version. |
+   !> | 2026-12-30 | SvB | - | Added the sums of the ZQ connections. |
    !> @endhistory
    SUBROUTINE output_state(store)
       TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
@@ -1549,6 +1551,7 @@ CONTAINS
       CALL store%item('output/sediment_sum', sedtot)
       CALL store%item('output/fine_sediment_sum', sedfinetot)
       CALL store%item('output/contaminant_sum', contamtot)
+      IF (zq_is_active) CALL zq_output_state(store)
       n_points = 0
       IF (ALLOCATED(qoctotextra)) n_points = SIZE(qoctotextra)
       IF (is_same('output/discharge_points', n_points) .AND. n_points > 0) &
@@ -2336,6 +2339,7 @@ CONTAINS
 !> |:-----|:-------|:------------|
 !> | 2020-04-22 | SB | Added the `DIS2` every-timestep discharge heading line. |
 !> | 2026-05-03 | SvB | Extracted the start phase from the monolithic `FROUTPUT` implementation. |
+!> | 2026-12-30 | SvB | Added the ZQ connections. |
 !> @endhistory
       SUBROUTINE initialise_output()
          ! Initialise regular and optional output streams.  The optional point
@@ -2390,6 +2394,7 @@ CONTAINS
 
          IF (bexsy) CALL initialise_sediment_output()
          IF (bexcm) CALL initialise_contaminant_output()
+         IF (zq_is_active) CALL zq_open_output(join_path(DIRQQ, 'output_'//TRIM(cnam)//'_zq_connections.csv'))
 
       END SUBROUTINE initialise_output
 
@@ -2782,6 +2787,7 @@ CONTAINS
 !> | Date | Author | Description |
 !> |:-----|:-------|:------------|
 !> | 2026-05-03 | SvB | Extracted interval accumulation from `FROUTPUT`. |
+!> | 2026-12-30 | SvB | Added the ZQ connections. |
 !> @endhistory
       SUBROUTINE accumulate_interval(dt, q_mean, sed_mean, sedfine_mean, contam_mean)
          DOUBLE PRECISION, INTENT(IN) :: dt
@@ -2798,6 +2804,7 @@ CONTAINS
          END IF
 
          IF (bexcm) contamtot = contamtot + contam_mean*dt
+         IF (zq_is_active) CALL zq_add_output(dt, is_new_interval=.FALSE.)
 
          IF (ISextradis) THEN
             do i = 1, disextrapoints
@@ -2816,6 +2823,7 @@ CONTAINS
 !> | Date | Author | Description |
 !> |:-----|:-------|:------------|
 !> | 2026-05-03 | SvB | Extracted boundary-crossing output from `FROUTPUT`. |
+!> | 2026-12-30 | SvB | Added the ZQ connections. |
 !> @endhistory
       SUBROUTINE write_completed_regular_outputs(hour_now, q_mean, sed_mean, sedfine_mean, contam_mean)
          INTEGER, INTENT(IN) :: hour_now
@@ -2835,6 +2843,8 @@ CONTAINS
 
          CALL write_regular_outputs(output_hour, ABS(qoctot), disextrapoints, qoctotextra, &
                                     sedtot, sedfinetot, contamtot)
+         IF (zq_is_active) CALL zq_write_output(TRIM(timestamp_from_output_hour(next_hour)), next_hour*TOUTPUT, &
+                                                is_within_step=.FALSE.)
 
          DO i = INT(next_hour) + 1, hour_now
             next_hour = DBLE(i)
@@ -2842,6 +2852,8 @@ CONTAINS
 
             CALL write_regular_outputs(output_hour, ABS(q_mean), disextrapoints, qocavextra, &
                                        sed_mean, sedfine_mean, contam_mean)
+            IF (zq_is_active) CALL zq_write_output(TRIM(timestamp_from_output_hour(next_hour)), next_hour*TOUTPUT, &
+                                                   is_within_step=.TRUE.)
          END DO
       END SUBROUTINE write_completed_regular_outputs
 
@@ -2854,6 +2866,7 @@ CONTAINS
 !> | Date | Author | Description |
 !> |:-----|:-------|:------------|
 !> | 2026-05-03 | SvB | Extracted post-boundary state handling from `FROUTPUT`. |
+!> | 2026-12-30 | SvB | Added the ZQ connections. |
 !> @endhistory
       SUBROUTINE restart_accumulators(dt, q_mean, sed_mean, sedfine_mean, contam_mean)
          DOUBLE PRECISION, INTENT(IN) :: dt
@@ -2870,6 +2883,7 @@ CONTAINS
          END IF
 
          IF (bexcm) contamtot = contam_mean*dt
+         IF (zq_is_active) CALL zq_add_output(dt, is_new_interval=.TRUE.)
 
          IF (ISextradis) THEN
             qoctotextra(1:disextrapoints) = qocavextra(1:disextrapoints)*dt

@@ -1,0 +1,22 @@
+# Test: a gate that reacts to its own effect. It opens, the level falls below the threshold, it closes, and so on.
+# The program warns, but does not prevent it.
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 10                 # the level just above the gate, which falls as soon as the gate opens
+    quantity: water_level
+    interval_s: 3600
+  full_travel_s: 600            # here 420 s, from 0.3 to 1
+  opening_order: increasing
+  states:
+    - opening: 0.3
+      value: 104.00
+      table: outlet_reduced.txt
+    - opening: 1.0
+      value: 104.05             # without value_return: closes at 104.049 m
+      table: outlet_open.txt

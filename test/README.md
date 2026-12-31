@@ -174,6 +174,10 @@ tables, saving and restoring, and a restart with edited states.
 are written by the test: several errors in one file, faulty tables, and tables in another folder, with `/` and `\`.
 To see the messages for a file: `zq_input_tests show <file>`.
 
+`zq_watch.unit` covers `src/overland_channel/zq/mod_zq_watch.f90`: when a gate that goes back and forth is reported (9 and
+10 reversals, pauses of 2 and 3 checks, steady movement in one direction, only one warning), and the time of the movements.
+
+
 # Input series
 
 Status: implemented.

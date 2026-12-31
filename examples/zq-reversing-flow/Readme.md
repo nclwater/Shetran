@@ -28,7 +28,7 @@ Base model: `change-zq-derivative` (20 days, 43 links, water flow only, ≈ 4 s)
 | Total discharge | 0.72 mm, 4979 steps, 1 repeat |
 | Link 10 to 9, forward and backward | 576 000 and 19 200 m³; backward in 1001 steps, at most 0.40 m³/s |
 | Discharge against the direction of the levels | Never |
-| Changes of the goal of the gate | 19 |
+| Changes of the goal of the gate | 19, one at each check. So there is warning 1086 at 276 h: the gate goes back and forth |
 | Applied discharge against the table at the final levels, `check_zq_connections.py` | 0.5 % |
 
 `TMAX`: links 9 and 10 are small and empty by some decimetres per hour. With 0.25 h, the difference to the table is 1.7 %. With 0.0125 h, the discharge is the same as with 0.1 h (hourly 1−NSE 6·10⁻⁵).

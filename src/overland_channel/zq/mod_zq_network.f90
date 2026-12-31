@@ -11,6 +11,9 @@
 !> | [[zq_move_gates]] | [[ocqdqmod:OCQDQ]] | Moves the openings, once per attempt of a step |
 !> | [[zq_on_face]], [[zq_discharge]] | [[ocqdqmod:OCQDQ]] | Discharge and slopes for a face |
 !> | [[zq_finish_step]] | [[ocmod:print_oc_step]] | Checked discharges, warnings and test output of an accepted step |
+!> | [[zq_open_output]], [[zq_add_output]], [[zq_write_output]] | [[frmod:FROUTPUT]] | Text output at regular times |
+!> | [[zq_output_state]] | [[frmod:output_state]] | Sums of the text output for the hotstart file |
+!> | [[zq_print_totals]] | [[rest:extra_output]] | Movements of all gates, at the end of the run |
 !> | [[zq_state]] | [[ocmod:oc_state]] | State for the hotstart file and for repeated steps |
 !>
 !> **Checked discharge of an element:** the sum of the outflows through its four faces in the last completed step,
@@ -26,6 +29,7 @@
 !> | 1083 | The connection file does not fit the format or the model |
 !> | 1084 | A table file has errors |
 !> | 1085 | The time of a check is not the end of a step for every length of the steps. As a warning: `TMAX` was reduced |
+!> | 1086 | Warning: a gate goes back and forth at nearly every check, see [[mod_zq_watch]] |
 !> | 1087 | Warning: a table was continued above its end, or its discharge can fall there |
 !>
 !> @history
@@ -50,11 +54,12 @@ MODULE mod_zq_network
    USE mod_zq_gate, ONLY: CHECK_DISCHARGE
    USE mod_zq_connection, ONLY: zq_connection, MODE_SYMMETRIC, MODE_ASYMMETRIC, MODE_ONE_WAY
    USE mod_zq_input, ONLY: read_zq_input, zq_table_file
+   USE mod_zq_watch, ONLY: zq_watch, CHECKS_BETWEEN
 
    IMPLICIT NONE
    PRIVATE
    PUBLIC :: zq_is_connection_file, zq_open, zq_choose_goals, zq_step_limit, zq_move_gates, zq_on_face, zq_discharge
-   PUBLIC :: zq_finish_step, zq_state
+   PUBLIC :: zq_finish_step, zq_state, zq_open_output, zq_add_output, zq_write_output, zq_output_state, zq_print_totals
 
    LOGICAL, PUBLIC, PROTECTED :: zq_is_active = .FALSE. !! The model has a connection file.
 
@@ -76,6 +81,12 @@ MODULE mod_zq_network
    INTEGER(KIND=I_P), ALLOCATABLE :: gate_used(:) !! Gate that gave the discharge in the present step, or 0.
    INTEGER(KIND=I_P), ALLOCATABLE :: states_above(:, :) !! States whose tables were continued in this step: `(1:2, connection)`.
 
+   TYPE(zq_watch), ALLOCATABLE :: watches(:, :) !! Counts of the movements: `(gate, connection)`.
+   REAL(KIND=R8P), ALLOCATABLE :: opening_before(:, :) !! Opening at the start of the present step: `(gate, connection)`.
+   REAL(KIND=R8P), ALLOCATABLE :: discharge_sum(:) !! Sum for the mean discharge of the output [m3/s] by connection.
+   REAL(KIND=R8P) :: time_watched = 0.0_R8P !! Time of all steps of this run [h].
+
+   INTEGER(KIND=I_P) :: fid_output = 0 !! Unit of the text output.
    LOGICAL :: is_testing = .FALSE. !! Test output is switched on.
    INTEGER(KIND=I_P) :: fid_test = 0 !! Unit of the test output.
 
@@ -132,7 +143,8 @@ CONTAINS
       IF (LEN(errors) == 0 .AND. n_bad_tables == 0) THEN
          ALLOCATE (is_reported(SIZE(tables)), connection_at(4, total_no_links), source_face(SIZE(connections)), &
                    first_check(2, SIZE(connections)), outflow(2, SIZE(connections)), gate_used(SIZE(connections)), &
-                   states_above(2, SIZE(connections)), &
+                   states_above(2, SIZE(connections)), watches(2, SIZE(connections)), opening_before(2, SIZE(connections)), &
+                   discharge_sum(SIZE(connections)), &
                    STAT=ios, ERRMSG=emsg)
          CALL errstat_alloc(ios, 'connection_at', LOCATION//':zq_open', emsg)
          is_reported = .FALSE.
@@ -140,6 +152,8 @@ CONTAINS
          source_face = 0
          first_check = 0.0_R8P
          outflow = 0.0_R8P
+         opening_before = 0.0_R8P
+         discharge_sum = 0.0_R8P
          gate_used = 0
          states_above = 0
          DO i = 1, SIZE(connections)
@@ -159,11 +173,7 @@ CONTAINS
       IF (LEN(time_errors) > 0) CALL RAISE_ERROR(ERRLVL_fatal, 1085, FID_logfile, 0, 0, &
          'The ZQ connections are checked at times that do not fit the longest step, see above.', UZNOW)
 
-      IF (LEN(warning) > 0) THEN
-         CALL RAISE_ERROR(ERRLVL_warn, 1085, FID_logfile, 0, 0, warning, UZNOW)
-         WRITE (OUTPUT_UNIT, '(/,2A,/)', IOSTAT=ios, IOMSG=emsg) ' WARNING: ', warning
-         CALL errstat_write(ios, LOCATION//':zq_open', emsg)
-      END IF
+      IF (LEN(warning) > 0) CALL warn_user(1085, warning)
       CALL print_summary(filename)
       DO i = 1, SIZE(tables)
          IF (tables(i)%table%falls_outside()) CALL RAISE_ERROR(ERRLVL_warn, 1087, FID_logfile, 0, 0, &
@@ -197,6 +207,26 @@ CONTAINS
       END DO
 
    END SUBROUTINE report_lines
+
+   !> summary: Prints a warning to the log file and to the command line.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE warn_user(code, text)
+      INTEGER(KIND=I_P), INTENT(IN) :: code !! Number of the warning.
+      CHARACTER(LEN=*), INTENT(IN) :: text !! The warning.
+
+      INTEGER(KIND=I_P) :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      CALL RAISE_ERROR(ERRLVL_warn, code, FID_logfile, 0, 0, text, UZNOW)
+      WRITE (OUTPUT_UNIT, '(/,2A,/)', IOSTAT=ios, IOMSG=emsg) ' WARNING: ', text
+      CALL errstat_write(ios, LOCATION//':warn_user', emsg)
+
+   END SUBROUTINE warn_user
 
    !> summary: Adds a line to a text.
    !>
@@ -512,6 +542,9 @@ CONTAINS
    SUBROUTINE zq_choose_goals()
 
       INTEGER(KIND=I_P) :: i, k
+      LOGICAL :: must_report !! The gate goes back and forth.
+      REAL(KIND=R8P) :: goal_before
+      CHARACTER(LEN=LENGTH_LINE) :: text
 
       IF (.NOT. zq_is_active) RETURN
       DO i = 1, SIZE(connections)
@@ -521,8 +554,18 @@ CONTAINS
                IF (.NOT. gate%is_started()) THEN
                   CALL gate%start(checked_value(i, k))
                ELSE IF (is_check_time(first_check(k, i), gate%check%interval_s/SECONDS_PER_HOUR)) THEN
+                  goal_before = gate%get_goal()
                   CALL gate%choose_goal(checked_value(i, k))
+                  CALL watches(k, i)%note_check(goal_before, gate%get_goal(), must_report)
+                  IF (must_report) THEN
+                     WRITE (text, '(2(A,I0),A)') ': the gate goes back and forth. It has reversed its movement ', &
+                        watches(k, i)%longest_series, ' times in a row, each time at most ', CHECKS_BETWEEN, &
+                        ' checks after the last. Change the values of its states, value_return, or the time between two '// &
+                        'checks. This is reported only once.'
+                     CALL warn_user(1086, 'ZQ connection '//place_text(i, k)//TRIM(text))
+                  END IF
                END IF
+               opening_before(k, i) = gate%get_opening()
             END ASSOCIATE
          END DO
       END DO
@@ -674,8 +717,11 @@ CONTAINS
       DO i = 1, SIZE(connections)
          DO k = 1, SIZE(connections(i)%gates)
             ASSOCIATE (check => connections(i)%gates(k)%check)
-               IF (check%quantity /= CHECK_DISCHARGE) CYCLE
-               outflow(k, i) = SUM([(MAX(0.0_R8P, -GETQSA(check%element, m)), m=1, 4)])
+               IF (check%quantity == CHECK_DISCHARGE) outflow(k, i) = SUM([(MAX(0.0_R8P, -GETQSA(check%element, m)), m=1, 4)])
+            END ASSOCIATE
+            ASSOCIATE (gate => connections(i)%gates(k))
+               IF (SIZE(gate%states) > 1) &
+                  CALL watches(k, i)%note_step(opening_before(k, i), gate%get_opening(), gate%full_travel_s)
             END ASSOCIATE
          END DO
          DO k = 1, 2
@@ -693,6 +739,7 @@ CONTAINS
             END ASSOCIATE
          END DO
       END DO
+      time_watched = time_watched + OCNEXT
       IF (is_testing) CALL write_test_output()
 
    END SUBROUTINE zq_finish_step
@@ -724,7 +771,7 @@ CONTAINS
       CALL store%item('zq/source_target_gates', found)
       DO i = 1, SIZE(connections)
          IF (ALL(found(:, i) == layout(:, i))) CYCLE
-         WRITE (text, '(2A,2(3(A,I0)),A)') TRIM(connections(i)%name), ' has', ' source ', layout(1, i), ', target ', layout(2, i), &
+         WRITE (text, '(A,2(3(A,I0)),A)') TRIM(connections(i)%name), ' has source ', layout(1, i), ', target ', layout(2, i), &
             ' and gates: ', layout(3, i), '; in the file: source ', found(1, i), ', target ', found(2, i), &
             ' and gates: ', found(3, i), '.'
          CALL RAISE_ERROR(ERRLVL_fatal, 1080, FID_logfile, 0, 0, &
@@ -747,6 +794,176 @@ CONTAINS
       END DO
 
    END SUBROUTINE zq_state
+
+   !> summary: Lists the sums of the text output, which has the mean discharge since the last output time.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE zq_output_state(store)
+      TYPE(state_store), INTENT(INOUT) :: store !! Hotstart file.
+
+      CALL store%item('output/zq_discharge_sum', discharge_sum)
+
+   END SUBROUTINE zq_output_state
+
+   !> summary: Opens the text output, and writes its headings.
+   !>
+   !> Every connection has the levels of both elements, the opening of each gate and the discharge. Commas in the name of
+   !> a connection are replaced.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE zq_open_output(filename)
+      CHARACTER(LEN=*), INTENT(IN) :: filename !! Name of the file.
+
+      CHARACTER(LEN=:), ALLOCATABLE :: heading, name
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P) :: i, k, ios
+
+      OPEN (NEWUNIT=fid_output, FILE=filename, STATUS='REPLACE', IOSTAT=ios, IOMSG=emsg)
+      CALL errstat_fileopen(ios, filename, emsg)
+
+      heading = 'Date_yyyy-mm-dd_HH:MM:SS,Time(hours)'
+      DO i = 1, SIZE(connections)
+         name = TRIM(connections(i)%name)
+         DO k = 1, LEN(name)
+            IF (name(k:k) == ',') name(k:k) = ';'
+         END DO
+         heading = heading//','//name//':Level_Source(m),'//name//':Level_Target(m)'
+         IF (SIZE(connections(i)%gates) == 1) THEN
+            heading = heading//','//name//':Opening(-)'
+         ELSE
+            heading = heading//','//name//':Opening_Forward(-),'//name//':Opening_Reverse(-)'
+         END IF
+         heading = heading//','//name//':Discharge(m3/s)'
+      END DO
+      WRITE (fid_output, '(A)', IOSTAT=ios, IOMSG=emsg) 'ZQ connections - regular timestep. Levels and openings are those '// &
+         'at the date. The discharge is the mean value since the previous date, positive from the source to the target.', heading
+      CALL errstat_write(ios, LOCATION//':zq_open_output', emsg, filename)
+
+   END SUBROUTINE zq_open_output
+
+   !> summary: Adds the discharges of the present step to the mean of the output interval.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE zq_add_output(part, is_new_interval)
+      REAL(KIND=R8P), INTENT(IN) :: part !! Part of the interval that the step covers, 0 to 1.
+      LOGICAL, INTENT(IN) :: is_new_interval !! It is the first part of an interval.
+
+      INTEGER(KIND=I_P) :: i
+
+      DO i = 1, SIZE(connections)
+         IF (is_new_interval) discharge_sum(i) = 0.0_R8P
+         discharge_sum(i) = discharge_sum(i) + part*applied_discharge(i)
+      END DO
+
+   END SUBROUTINE zq_add_output
+
+   !> summary: Writes a row of the text output.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE zq_write_output(date, time, is_within_step)
+      CHARACTER(LEN=*), INTENT(IN) :: date !! Date of the row.
+      REAL(KIND=R8P), INTENT(IN) :: time !! Time of the row [h].
+      LOGICAL, INTENT(IN) :: is_within_step !! The present step covers the whole interval, so there is no sum.
+
+      INTEGER(KIND=I_P) :: i, k, ios
+      CHARACTER(LEN=:), ALLOCATABLE :: row
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      row = ''
+      DO i = 1, SIZE(connections)
+         ASSOCIATE (c => connections(i))
+            row = row//','//number_text(GETHRF(c%source))//','//number_text(GETHRF(c%target))
+            DO k = 1, SIZE(c%gates)
+               row = row//','//number_text(c%gates(k)%get_opening())
+            END DO
+            row = row//','//number_text(MERGE(applied_discharge(i), discharge_sum(i), is_within_step))
+         END ASSOCIATE
+      END DO
+      WRITE (fid_output, '(2A,F0.3,A)', IOSTAT=ios, IOMSG=emsg) date, ',', time, row
+      CALL errstat_write(ios, LOCATION//':zq_write_output', emsg, sim_time=UZNOW)
+
+   END SUBROUTINE zq_write_output
+
+   !> summary: Discharge of a connection in the last step, positive from the source to the target.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   REAL(KIND=R8P) FUNCTION applied_discharge(i) RESULT(discharge)
+      INTEGER(KIND=I_P), INTENT(IN) :: i !! Connection.
+
+      discharge = -GETQSA(connections(i)%source, source_face(i))
+
+   END FUNCTION applied_discharge
+
+   !> summary: Number with 5 decimals, without blanks, and without the sign of a zero.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   PURE FUNCTION number_text(value) RESULT(text)
+      REAL(KIND=R8P), INTENT(IN) :: value !! The number.
+      CHARACTER(LEN=:), ALLOCATABLE :: text
+
+      REAL(KIND=R8P), PARAMETER :: SMALLEST = 5.0E-6_R8P !! Smaller ones are printed as 0.
+      CHARACTER(LEN=20) :: digits
+
+      WRITE (digits, '(F20.5)') MERGE(0.0_R8P, value, ABS(value) < SMALLEST)
+      text = TRIM(ADJUSTL(digits))
+
+   END FUNCTION number_text
+
+   !> summary: Prints the movements of all gates to the log file, at the end of the run.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE zq_print_totals()
+
+      INTEGER(KIND=I_P) :: i, k, ios
+      REAL(KIND=R8P) :: share !! Part of the time with a movement [%].
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      LOGICAL :: is_first !! The heading is still missing.
+
+      IF (.NOT. zq_is_active) RETURN
+      is_first = .TRUE.
+      DO i = 1, SIZE(connections)
+         DO k = 1, SIZE(connections(i)%gates)
+            IF (SIZE(connections(i)%gates(k)%states) == 1) CYCLE
+            IF (is_first) THEN
+               WRITE (FID_logfile, '(/,A)', IOSTAT=ios, IOMSG=emsg) 'Movements of the gates of the ZQ connections in this run:'
+               CALL errstat_write(ios, LOCATION//':zq_print_totals', emsg)
+               is_first = .FALSE.
+            END IF
+            share = 100.0_R8P*watches(k, i)%moving_s/(SECONDS_PER_HOUR*MAX(time_watched, TIME_TOLERANCE))
+            WRITE (FID_logfile, '(3X,2A,2(I0,A),F7.3,A)') place_text(i, k), ': ', watches(k, i)%n_changes, &
+               ' movements, at most ', watches(k, i)%longest_series, ' reversals in a row, moving in ', share, ' % of the time'
+         END DO
+      END DO
+
+   END SUBROUTINE zq_print_totals
 
    !> summary: Opens `zq_test.csv` for `examples/check_zq_connections.py`, if the environment variable `SHETRAN_TEST_ZQ` is 1.
    !>
@@ -790,7 +1007,7 @@ CONTAINS
             levels = [GETHRF(c%source), GETHRF(c%target)]
             CALL c%evaluate(levels(1), levels(2), discharge, slopes(1), slopes(2), gate, above)
             WRITE (fid_test, '(I0,2('','',F0.6),2('','',F0.8),2('','',ES15.8),'','',F0.6)', IOSTAT=ios, IOMSG=emsg) &
-               i, UZNOW, OCNEXT, levels, -GETQSA(c%source, source_face(i)), discharge, c%gates(1)%get_goal()
+               i, UZNOW, OCNEXT, levels, applied_discharge(i), discharge, c%gates(1)%get_goal()
             CALL errstat_write(ios, LOCATION//':write_test_output', emsg, 'zq_test.csv')
          END ASSOCIATE
       END DO

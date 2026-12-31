@@ -49,7 +49,7 @@ MODULE rest
    USE MOD_ERROR, ONLY: errstat_alloc, FID_logfile
 
    USE OCmod2, ONLY: GETHRF
-   USE mod_zq_network, ONLY: zq_choose_goals, zq_step_limit
+   USE mod_zq_network, ONLY: zq_choose_goals, zq_step_limit, zq_print_totals
 
 !USE PERTURBATIONS, ONLY : GETSPACETIME1
    IMPLICIT NONE
@@ -116,6 +116,7 @@ CONTAINS
 !> |:-----|:-------|:--------|:------------|
 !> | 2005-01-25 | SB | - | Added the spatially averaged cumulative-flux and storage summary output. |
 !> | 2026-12-23 | SvB | - | Added the highest number of meltwater slugs. |
+!> | 2026-12-30 | SvB | - | Added the movements of the gates of ZQ connections. |
 !> @endhistory
    SUBROUTINE extra_output()
       INTEGER :: i
@@ -148,6 +149,7 @@ CONTAINS
       END IF
       IF (BEXSM) CALL report_slug_store()
       IF (n_repeats > 0) WRITE (FID_logfile, '(/, A, I0)') 'Repeats of time steps without a valid solution: ', n_repeats
+      CALL zq_print_totals()
 !
       WRITE (*, *)
 
