@@ -683,7 +683,7 @@ document, or for the new observations 14 (missing FR20 range checks), 15
 
 ## 12. Step control since step 5 of the work plan
 
-Step, simulation clock and run window are in `src/util/mod_time_control.f90`. All other
+Step, simulation clock and run window are in `src/core/mod_time_control.f90`. All other
 modules can read them, but only the routines of that module change them. The design is in
 [`factor_of_two_refactor.md`](factor_of_two_refactor.md). The state between steps 2 and 5 of the
 work plan is described in this section at commit `e440c9e`.
@@ -746,7 +746,7 @@ Unchanged: the soft start, the snow cap (observation 6), and one linearised solu
 
 ## 13. Input series since step 3 of the work plan
 
-All series are read through `src/util/mod_time_series.f90` (commits 3.2 to 3.5). It
+All series are read through `src/io/mod_time_series.f90` (commits 3.2 to 3.5). It
 replaces the reads in `METIN` and `TMSTEP`, and `FINPUT` and `HINPUT`.
 
 | Series | Value for a step |

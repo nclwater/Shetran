@@ -211,7 +211,7 @@ in the vegetation tables. The suite asserts:
 
 Status: implemented.
 
-`time_control.*` covers `src/util/mod_time_control.f90`, which holds the length
+`time_control.*` covers `src/core/mod_time_control.f90`, which holds the length
 of the time step and the simulation clock. The module keeps its state, so each
 case is a test of its own; the case is the argument of the executable. Results
 are compared exactly.
@@ -246,7 +246,7 @@ No example reaches the case `no_solution`.
 
 Status: implemented.
 
-`time_series.*` covers `src/util/mod_time_series.f90`, which reads the met files and the boundary series.
+`time_series.*` covers `src/io/mod_time_series.f90`, which reads the met files and the boundary series.
 The series are written to scratch files, so no input files are required. The case
 is the argument of the executable; all cases but `all` must stop the program with
 the given error.

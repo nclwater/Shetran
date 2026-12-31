@@ -29,7 +29,7 @@ crashed after about 828 h. It now completes.
 
 ## Notes
 
-- `OCFIX` (`src/overland_channel/OCmod2.f90`) reports the failed step to `src/util/mod_time_control.f90`, and
+- `OCFIX` (`src/overland_channel/OCmod2.f90`) reports the failed step to `src/core/mod_time_control.f90`, and
   `src/driver/run_sim.f90` repeats it.
 - `rundata_38014.txt` entry 15 points to `input_38014_smd.txt`, which is
   empty. SM is off, so the file is not read.

@@ -2,8 +2,8 @@
 !> author: Sven Berendsen, Southampton University
 !>
 !> The state is `PROTECTED`: other modules read it, but only the routines of this
-!> module change it. This module depends only on [[mod_parameters]] and
-!> [[mod_error]], so it can be tested without the model.
+!> module change it. This module depends only on [[mod_parameters]], [[mod_error]]
+!> and [[mod_state_store]], so it can be tested without the model.
 !>
 !> Order of the calls in one time step:
 !>

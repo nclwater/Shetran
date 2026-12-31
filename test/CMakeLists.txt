@@ -39,11 +39,11 @@ file(WRITE "${VISUALISATION_TEST_DATA_DIR}/records_no_final_newline.txt" "final"
 # `to_string`. Compile that chain here and link the stdlib strings target the
 # same way the main executable does.
 add_executable(visualisation_read_tests
-    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_state_store.f90"
-    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/mod_time_control.f90"
     "${CMAKE_SOURCE_DIR}/src/visualisation/visualisation_read_parser.f90"
     "${CMAKE_SOURCE_DIR}/src/visualisation/visualisation_read.f90"
     ${SHETRAN_TEST_SUPPORT_SOURCES}
@@ -111,12 +111,12 @@ set(INPUT_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_input_seri
 file(MAKE_DIRECTORY "${INPUT_SERIES_TEST_MODULE_DIR}")
 
 add_executable(input_series_tests
-    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/tolerance_testing.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_state_store.f90"
-    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/mod_time_control.f90"
     "${CMAKE_SOURCE_DIR}/src/core/state/AL_G.F90"
     "${CMAKE_SOURCE_DIR}/src/core/state/AL_C.F90"
     "${CMAKE_SOURCE_DIR}/src/util/utilsmod.f90"
@@ -153,11 +153,11 @@ set(TIME_CONTROL_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_contr
 file(MAKE_DIRECTORY "${TIME_CONTROL_TEST_MODULE_DIR}")
 
 add_executable(time_control_tests
-    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_state_store.f90"
-    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/mod_time_control.f90"
     ${SHETRAN_TEST_SUPPORT_SOURCES}
     "${CMAKE_CURRENT_SOURCE_DIR}/time_control/test_time_control.f90"
 )
@@ -209,7 +209,7 @@ set(STATE_STORE_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_state_store
 file(MAKE_DIRECTORY "${STATE_STORE_TEST_MODULE_DIR}")
 
 add_executable(state_store_tests
-    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_state_store.f90"
@@ -256,7 +256,7 @@ set(MESSAGES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_messages")
 file(MAKE_DIRECTORY "${MESSAGES_TEST_MODULE_DIR}")
 
 add_executable(messages_tests
-    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
     ${SHETRAN_TEST_SUPPORT_SOURCES}
@@ -301,16 +301,16 @@ set(TIME_SERIES_TEST_MODULE_DIR "${CMAKE_CURRENT_BINARY_DIR}/modules_time_series
 file(MAKE_DIRECTORY "${TIME_SERIES_TEST_MODULE_DIR}")
 
 add_executable(time_series_tests
-    "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+    "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
     "${CMAKE_SOURCE_DIR}/src/core/sglobal.f90"
     "${CMAKE_SOURCE_DIR}/src/util/tolerance_testing.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_error.f90"
     "${CMAKE_SOURCE_DIR}/src/util/mod_state_store.f90"
-    "${CMAKE_SOURCE_DIR}/src/util/mod_time_control.f90"
+    "${CMAKE_SOURCE_DIR}/src/core/mod_time_control.f90"
     "${CMAKE_SOURCE_DIR}/src/core/state/AL_G.F90"
     "${CMAKE_SOURCE_DIR}/src/core/state/AL_C.F90"
     "${CMAKE_SOURCE_DIR}/src/util/utilsmod.f90"
-    "${CMAKE_SOURCE_DIR}/src/util/mod_time_series.f90"
+    "${CMAKE_SOURCE_DIR}/src/io/mod_time_series.f90"
     ${SHETRAN_TEST_SUPPORT_SOURCES}
     "${CMAKE_CURRENT_SOURCE_DIR}/time_series/test_time_series.f90"
 )
@@ -418,7 +418,7 @@ function(add_module_test name label)
     list(TRANSFORM MODULE_TEST_SOURCES PREPEND "${CMAKE_SOURCE_DIR}/src/")
 
     add_executable(${name}_tests
-        "${CMAKE_SOURCE_DIR}/src/core/mod_parameters.f90"
+        "${CMAKE_SOURCE_DIR}/src/util/mod_parameters.f90"
         ${MODULE_TEST_SOURCES}
         ${SHETRAN_TEST_SUPPORT_SOURCES}
         "${CMAKE_CURRENT_SOURCE_DIR}/${name}/test_${name}.f90"
@@ -452,7 +452,7 @@ add_module_test(lake_levels oc
         util/tolerance_testing.f90
         util/mod_error.f90
         util/mod_state_store.f90
-        util/mod_time_control.f90
+        core/mod_time_control.f90
         core/state/AL_D.f90
         overland_channel/OCmod2.f90
     LIBRARIES fortran_stdlib::fortran_stdlib_strings
@@ -525,7 +525,7 @@ add_module_test(zq_network oc
         util/tolerance_testing.f90
         util/mod_error.f90
         util/mod_state_store.f90
-        util/mod_time_control.f90
+        core/mod_time_control.f90
         core/state/AL_G.F90
         core/state/AL_C.F90
         core/state/AL_D.f90
