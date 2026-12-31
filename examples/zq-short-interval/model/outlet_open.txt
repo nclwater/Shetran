@@ -1,0 +1,5 @@
+# Outlet of Buttermere, open. Discharge [m3/s]; columns: level in link 10, rows: level in link 9 [m]
+2 4
+           104.000  105.000  106.000  107.000
+  103.000    0.000   16.665   50.000   60.000
+  104.000    0.000   16.665   50.000   60.000

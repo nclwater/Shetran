@@ -1,0 +1,22 @@
+# Test: a check every 900 s, with TMAX = 1 h in the input file. The program reduces TMAX to 0.25 h.
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 10
+    quantity: water_level
+    interval_s: 900
+  full_travel_s: 1800           # here 1260 s, from 0.3 to 1
+  opening_order: increasing
+  states:
+    - opening: 0.3
+      value: 104.00
+      table: outlet_reduced.txt
+    - opening: 1.0
+      value: 104.15             # opens in a flood
+      value_return: 104.035     # far enough below: after opening, the level falls at the same discharge
+      table: outlet_open.txt

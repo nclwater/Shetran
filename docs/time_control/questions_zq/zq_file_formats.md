@@ -139,7 +139,7 @@ Instead of `table`, for `asymmetric` once in `forward` and once in `reverse`:
   default is only a protection against rounding. A real operating rule should state both values. `value_return` equal to `value` means one threshold for both ways.
 * **Movement:** if a threshold has been crossed, the opening starts to move towards the new state.
 * **Time step:** as long as an opening moves, the step is shorter than `full_travel_s`.
-* **Start of the run:** the state follows from the initial value, without travel time and only with `value`. For `discharge`, there is no value yet: first state.
+* **Start of the run:** the state follows from the initial value, without travel time and only with `value`. For `discharge`, there is no last step yet. The value counts as 0, so the run starts in the first state.
 * **Warning** if a gate goes back and forth 10 times in a row, each time at most 2 checks after the last.
 
 **Travel time.** `full_travel_s` always refers to a change of the opening by 1, whatever the openings of the states are:

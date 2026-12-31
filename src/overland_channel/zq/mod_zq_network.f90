@@ -10,19 +10,22 @@
 !> | [[zq_step_limit]] | [[rest:TMSTEP]] | Longest step while an outlet moves |
 !> | [[zq_move_gates]] | [[ocqdqmod:OCQDQ]] | Moves the openings, once per attempt of a step |
 !> | [[zq_on_face]], [[zq_discharge]] | [[ocqdqmod:OCQDQ]] | Discharge and slopes for a face |
-!> | [[zq_finish_step]] | [[ocmod:print_oc_step]] | Warnings and test output of an accepted step |
+!> | [[zq_finish_step]] | [[ocmod:print_oc_step]] | Checked discharges, warnings and test output of an accepted step |
 !> | [[zq_state]] | [[ocmod:oc_state]] | State for the hotstart file and for repeated steps |
+!>
+!> **Checked discharge of an element:** the sum of the outflows through its four faces in the last completed step,
+!> including connections and boundaries. Inflows do not count. It is 0 at the start of a run.
 !>
 !> The goals are chosen before the state is saved for a repeat, and the openings move after that. So a repeated step
 !> undoes the movement, but does not choose again.
 !>
 !> | Error | Reason |
 !> |:------|:-------|
-!> | 1083 | The connection file does not fit the format or the model |
-!> | 1084 | A table file has errors |
-!> | 1085 | The time of a check is not the end of a step for every length of the steps |
 !> | 1080 | The hotstart file belongs to other connections |
 !> | 1081 | Warning: the opening in the hotstart file does not fit the states |
+!> | 1083 | The connection file does not fit the format or the model |
+!> | 1084 | A table file has errors |
+!> | 1085 | The time of a check is not the end of a step for every length of the steps. As a warning: `TMAX` was reduced |
 !> | 1087 | Warning: a table was continued above its end, or its discharge can fall there |
 !>
 !> @history
@@ -32,18 +35,19 @@
 !> @endhistory
 MODULE mod_zq_network
 
+   USE, INTRINSIC :: iso_fortran_env, ONLY: OUTPUT_UNIT
    USE mod_parameters, ONLY: I_P, R8P, LENGTH_LINE
    USE sglobal, ONLY: total_no_links, total_no_elements, ZGRUND
    USE mod_error, ONLY: RAISE_ERROR, ERRLVL_fatal, ERRLVL_error, ERRLVL_warn, FID_logfile, errstat_alloc, errstat_fileopen, &
                         errstat_write
    USE mod_state_store, ONLY: state_store
-   USE mod_time_control, ONLY: TIH, TMAX, UZNOW, OCNEXT, time_is_multiple
+   USE mod_time_control, ONLY: TIH, TMAX, UZNOW, OCNEXT, time_is_multiple, time_limit_longest_step
    USE utilsmod, ONLY: date_from_hour
    USE AL_C, ONLY: ICMRF2
    USE AL_D, ONLY: BEXOC
    USE AL_G, ONLY: ICMREF
    USE OCmod2, ONLY: GETHRF, GETQSA
-   USE mod_zq_gate, ONLY: zq_gate, CHECK_LEVEL
+   USE mod_zq_gate, ONLY: CHECK_DISCHARGE
    USE mod_zq_connection, ONLY: zq_connection, MODE_SYMMETRIC, MODE_ASYMMETRIC, MODE_ONE_WAY
    USE mod_zq_input, ONLY: read_zq_input, zq_table_file
 
@@ -56,6 +60,7 @@ MODULE mod_zq_network
 
    REAL(KIND=R8P), PARAMETER :: SECONDS_PER_HOUR = 3600.0_R8P
    REAL(KIND=R8P), PARAMETER :: BED_TOLERANCE = 0.001_R8P !! A table may start this much below a bed, for rounded levels [m].
+   REAL(KIND=R8P), PARAMETER :: PARTS_TOLERANCE = 1.0E-6_R8P !! Rounding error of `TMAX`/interval, relative.
    REAL(KIND=R8P), PARAMETER :: TIME_TOLERANCE = 1.0E-6_R8P !! Difference between the end of a step and a check [h].
    CHARACTER(LEN=*), PARAMETER :: MODE_NAMES(3) = [CHARACTER(LEN=10) :: 'symmetric', 'asymmetric', 'one_way'] !! By `MODE_...`.
    CHARACTER(LEN=*), PARAMETER :: SIDE_NAMES(2) = [CHARACTER(LEN=9) :: ', forward', ', reverse'] !! Gates of `asymmetric`.
@@ -67,6 +72,7 @@ MODULE mod_zq_network
    INTEGER(KIND=I_P), ALLOCATABLE :: connection_at(:, :) !! Connection that replaces the flow, or 0: `(face, link)`.
    INTEGER(KIND=I_P), ALLOCATABLE :: source_face(:) !! Face of the source for each connection.
    REAL(KIND=R8P), ALLOCATABLE :: first_check(:, :) !! Time of the first check [h]: `(gate, connection)`.
+   REAL(KIND=R8P), ALLOCATABLE :: outflow(:, :) !! Discharge for the next check [m3/s], 0 for a level: `(gate, connection)`.
    INTEGER(KIND=I_P), ALLOCATABLE :: gate_used(:) !! Gate that gave the discharge in the present step, or 0.
    INTEGER(KIND=I_P), ALLOCATABLE :: states_above(:, :) !! States whose tables were continued in this step: `(1:2, connection)`.
 
@@ -106,6 +112,7 @@ CONTAINS
 
       CHARACTER(LEN=:), ALLOCATABLE :: errors !! One line per error.
       CHARACTER(LEN=:), ALLOCATABLE :: time_errors !! The same for the times of the checks.
+      CHARACTER(LEN=:), ALLOCATABLE :: warning !! Text about a shorter `TMAX`, or empty.
       CHARACTER(LEN=LENGTH_LINE) :: emsg
       INTEGER(KIND=I_P) :: i, ios, n_bad_tables
 
@@ -121,20 +128,27 @@ CONTAINS
 
       ! the values are complete only without errors
       time_errors = ''
+      warning = ''
       IF (LEN(errors) == 0 .AND. n_bad_tables == 0) THEN
          ALLOCATE (is_reported(SIZE(tables)), connection_at(4, total_no_links), source_face(SIZE(connections)), &
-                   first_check(2, SIZE(connections)), gate_used(SIZE(connections)), states_above(2, SIZE(connections)), &
+                   first_check(2, SIZE(connections)), outflow(2, SIZE(connections)), gate_used(SIZE(connections)), &
+                   states_above(2, SIZE(connections)), &
                    STAT=ios, ERRMSG=emsg)
          CALL errstat_alloc(ios, 'connection_at', LOCATION//':zq_open', emsg)
          is_reported = .FALSE.
          connection_at = 0
          source_face = 0
          first_check = 0.0_R8P
+         outflow = 0.0_R8P
          gate_used = 0
          states_above = 0
          DO i = 1, SIZE(connections)
             CALL check_position(i, errors)
-            CALL check_times(i, errors, time_errors)
+            CALL check_elements(i, errors)
+         END DO
+         CALL reduce_longest_step(time_errors, warning) ! before the other times, because it can make them possible
+         DO i = 1, SIZE(connections)
+            CALL check_times(i, time_errors)
          END DO
       END IF
 
@@ -145,6 +159,11 @@ CONTAINS
       IF (LEN(time_errors) > 0) CALL RAISE_ERROR(ERRLVL_fatal, 1085, FID_logfile, 0, 0, &
          'The ZQ connections are checked at times that do not fit the longest step, see above.', UZNOW)
 
+      IF (LEN(warning) > 0) THEN
+         CALL RAISE_ERROR(ERRLVL_warn, 1085, FID_logfile, 0, 0, warning, UZNOW)
+         WRITE (OUTPUT_UNIT, '(/,2A,/)', IOSTAT=ios, IOMSG=emsg) ' WARNING: ', warning
+         CALL errstat_write(ios, LOCATION//':zq_open', emsg)
+      END IF
       CALL print_summary(filename)
       DO i = 1, SIZE(tables)
          IF (tables(i)%table%falls_outside()) CALL RAISE_ERROR(ERRLVL_warn, 1087, FID_logfile, 0, 0, &
@@ -294,7 +313,107 @@ CONTAINS
 
    END SUBROUTINE check_position
 
-   !> summary: Checks the controlled element, and that every check is at the end of a step.
+   !> summary: Checks that the elements of the checks exist.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE check_elements(i, errors)
+      INTEGER(KIND=I_P), INTENT(IN) :: i !! Connection.
+      CHARACTER(LEN=:), ALLOCATABLE, INTENT(INOUT) :: errors !! One line per error.
+
+      INTEGER(KIND=I_P) :: k
+      CHARACTER(LEN=LENGTH_LINE) :: text
+
+      DO k = 1, SIZE(connections(i)%gates)
+         IF (SIZE(connections(i)%gates(k)%states) == 1) CYCLE
+         IF (connections(i)%gates(k)%check%element <= total_no_elements) CYCLE
+         WRITE (text, '(A,I0,A,I0)') ', check: element ', connections(i)%gates(k)%check%element, &
+            ' does not exist; the model has ', total_no_elements
+         CALL add_line(errors, place_text(i, k)//TRIM(text))
+      END DO
+
+   END SUBROUTINE check_elements
+
+   !> summary: Reduces `TMAX`, if a gate is checked more often: to the largest common divisor of all shorter intervals.
+   !>
+   !> `TMAX` must be a multiple of each of these intervals. So all previous ends of the blocks of steps remain, and with
+   !> them the times of the output.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE reduce_longest_step(time_errors, warning)
+      CHARACTER(LEN=:), ALLOCATABLE, INTENT(INOUT) :: time_errors !! One line per error.
+      CHARACTER(LEN=:), ALLOCATABLE, INTENT(INOUT) :: warning !! Text for the user, if `TMAX` was reduced.
+
+      INTEGER(KIND=I_P) :: i, k
+      INTEGER(KIND=I_P) :: divisor !! Largest common divisor of the short intervals [s], or 0.
+      REAL(KIND=R8P) :: before !! `TMAX` in the input file [h].
+      REAL(KIND=R8P) :: parts !! Number of checks within `before`.
+      CHARACTER(LEN=:), ALLOCATABLE :: names !! Connections with short intervals.
+      CHARACTER(LEN=LENGTH_LINE) :: text
+
+      before = TMAX
+      divisor = 0
+      names = ''
+      DO i = 1, SIZE(connections)
+         DO k = 1, SIZE(connections(i)%gates)
+            IF (SIZE(connections(i)%gates(k)%states) == 1) CYCLE
+            ASSOCIATE (check => connections(i)%gates(k)%check)
+               IF (check%time_of_day_s >= 0) CYCLE
+               parts = before*SECONDS_PER_HOUR/check%interval_s
+               IF (parts < 1.0_R8P + PARTS_TOLERANCE) CYCLE
+               IF (ABS(parts - ANINT(parts)) > PARTS_TOLERANCE*parts) THEN
+                  WRITE (text, '(A,I0,A,F6.4,A)') ', interval_s: ', check%interval_s, ' s is below TMAX, but TMAX = ', before, &
+                     ' h (FR20) is not a multiple of it'
+                  CALL add_line(time_errors, place_text(i, k)//TRIM(text))
+                  CYCLE
+               END IF
+               divisor = common_divisor(divisor, check%interval_s)
+               IF (LEN(names) > 0) names = names//'; '
+               names = names//place_text(i, k)
+            END ASSOCIATE
+         END DO
+      END DO
+      IF (divisor == 0) RETURN
+
+      CALL time_limit_longest_step(divisor/SECONDS_PER_HOUR)
+      WRITE (text, '(2(A,F6.4),A,I0,A)') 'The longest step TMAX (FR20) is reduced from ', before, ' to ', TMAX, &
+         ' h for the whole simulation, because ZQ connections are checked more often. The run needs up to ', &
+         NINT(before/TMAX), ' times as many steps. Connections: '
+      warning = TRIM(text)//' '//names//'.'
+
+   END SUBROUTINE reduce_longest_step
+
+   !> summary: Largest common divisor of two numbers. That of 0 and a number is this number.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-30 | SvB | Initial version. |
+   !> @endhistory
+   PURE INTEGER(KIND=I_P) FUNCTION common_divisor(first, second) RESULT(divisor)
+      INTEGER(KIND=I_P), INTENT(IN) :: first !! At least 0.
+      INTEGER(KIND=I_P), INTENT(IN) :: second !! At least 1.
+
+      INTEGER(KIND=I_P) :: rest, next
+
+      divisor = first
+      rest = second
+      DO WHILE (rest > 0)
+         next = MODULO(divisor, rest)
+         divisor = rest
+         rest = next
+      END DO
+
+   END FUNCTION common_divisor
+
+   !> summary: Checks that every check is at the end of a step.
    !>
    !> Steps end at all multiples of `TMAX`, see [[mod_time_control]]. For a daily check, the first one **and** the 24 h
    !> between two of them must be multiples.
@@ -304,10 +423,9 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
-   SUBROUTINE check_times(i, errors, time_errors)
+   SUBROUTINE check_times(i, time_errors)
       INTEGER(KIND=I_P), INTENT(IN) :: i !! Connection.
-      CHARACTER(LEN=:), ALLOCATABLE, INTENT(INOUT) :: errors !! One line per error.
-      CHARACTER(LEN=:), ALLOCATABLE, INTENT(INOUT) :: time_errors !! The same for the times.
+      CHARACTER(LEN=:), ALLOCATABLE, INTENT(INOUT) :: time_errors !! One line per error.
 
       INTEGER(KIND=I_P), PARAMETER :: DAY_S = 86400 !! A day [s].
       INTEGER(KIND=I_P) :: k, start(6) !! Gate; date and time of the start of the simulation.
@@ -318,29 +436,18 @@ CONTAINS
       DO k = 1, SIZE(connections(i)%gates)
          IF (SIZE(connections(i)%gates(k)%states) == 1) CYCLE
          ASSOCIATE (check => connections(i)%gates(k)%check)
-            IF (check%element > total_no_elements) THEN
-               WRITE (text, '(A,I0,A,I0)') ', check: element ', check%element, ' does not exist; the model has ', &
-                  total_no_elements
-               CALL add_line(errors, place_text(i, k)//TRIM(text))
-            END IF
-            IF (check%quantity /= CHECK_LEVEL) &
-               CALL add_line(errors, place_text(i, k)//', check: quantity discharge is not supported yet')
-
             interval = check%interval_s/SECONDS_PER_HOUR
-            first_check(k, i) = interval
-            IF (check%time_of_day_s >= 0) first_check(k, i) = &
-               MODULO(check%time_of_day_s - 3600*start(4) - 60*start(5) - start(6), DAY_S)/SECONDS_PER_HOUR
-            IF (check%time_of_day_s < 0 .AND. interval < TMAX) THEN
-               CALL add_line(errors, place_text(i, k)//', check: an interval below TMAX is not supported yet')
-            ELSE IF (.NOT. (time_is_multiple(interval) .AND. time_is_multiple(first_check(k, i)))) THEN
-               IF (check%time_of_day_s >= 0) THEN
-                  WRITE (text, '(2(A,F0.4),A)') ', daily_at: the first check is ', first_check(k, i), &
-                     ' h after the start. This time and 24 h must be multiples of TMAX = ', TMAX, ' h'
-               ELSE
-                  WRITE (text, '(2(A,F0.4),A)') ', interval_s: ', interval, ' h is not a multiple of TMAX = ', TMAX, ' h'
-               END IF
-               CALL add_line(time_errors, place_text(i, k)//TRIM(text))
+            IF (check%time_of_day_s >= 0) THEN
+               first_check(k, i) = MODULO(check%time_of_day_s - 3600*start(4) - 60*start(5) - start(6), DAY_S)/SECONDS_PER_HOUR
+               IF (time_is_multiple(interval) .AND. time_is_multiple(first_check(k, i))) CYCLE
+               WRITE (text, '(A,F0.4,A,F6.4,A)') ', daily_at: the first check is ', first_check(k, i), &
+                  ' h after the start. This time and 24 h must be multiples of TMAX = ', TMAX, ' h'
+            ELSE
+               first_check(k, i) = interval
+               IF (interval < TMAX .OR. time_is_multiple(interval)) CYCLE ! shorter ones are already reported
+               WRITE (text, '(A,F0.4,A,F6.4,A)') ', interval_s: ', interval, ' h is not a multiple of TMAX = ', TMAX, ' h'
             END IF
+            CALL add_line(time_errors, place_text(i, k)//TRIM(text))
          END ASSOCIATE
       END DO
 
@@ -372,7 +479,8 @@ CONTAINS
                   WRITE (FID_logfile, '(6X,2A)') 'Uncontrolled, table ', c%gates(k)%states(1)%filename
                   CYCLE
                END IF
-               WRITE (FID_logfile, '(6X,A,I0,2(A,F0.3),A,F0.1,A)') 'Controlled by the water level of element ', &
+               WRITE (FID_logfile, '(6X,3A,I0,2(A,F0.3),A,F0.1,A)') 'Controlled by the ', &
+                  TRIM(MERGE('discharge  ', 'water level', c%gates(k)%check%quantity == CHECK_DISCHARGE)), ' of element ', &
                   c%gates(k)%check%element, ', first check after ', first_check(k, i), ' h, then every ', &
                   c%gates(k)%check%interval_s/SECONDS_PER_HOUR, ' h; travel time ', c%gates(k)%full_travel_s, ' s'
                WRITE (FID_logfile, '(9X,A)') '   Opening        Value       Return  Table'
@@ -411,9 +519,9 @@ CONTAINS
             ASSOCIATE (gate => connections(i)%gates(k))
                IF (SIZE(gate%states) == 1) CYCLE
                IF (.NOT. gate%is_started()) THEN
-                  CALL gate%start(checked_value(gate))
+                  CALL gate%start(checked_value(i, k))
                ELSE IF (is_check_time(first_check(k, i), gate%check%interval_s/SECONDS_PER_HOUR)) THEN
-                  CALL gate%choose_goal(checked_value(gate))
+                  CALL gate%choose_goal(checked_value(i, k))
                END IF
             END ASSOCIATE
          END DO
@@ -428,10 +536,17 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
-   REAL(KIND=R8P) FUNCTION checked_value(gate) RESULT(value)
-      TYPE(zq_gate), INTENT(IN) :: gate !! The gate.
+   REAL(KIND=R8P) FUNCTION checked_value(i, k) RESULT(value)
+      INTEGER(KIND=I_P), INTENT(IN) :: i !! Connection.
+      INTEGER(KIND=I_P), INTENT(IN) :: k !! Gate.
 
-      value = GETHRF(gate%check%element)
+      ASSOCIATE (check => connections(i)%gates(k)%check)
+         IF (check%quantity == CHECK_DISCHARGE) THEN
+            value = outflow(k, i)
+         ELSE
+            value = GETHRF(check%element)
+         END IF
+      END ASSOCIATE
 
    END FUNCTION checked_value
 
@@ -539,7 +654,9 @@ CONTAINS
 
    END SUBROUTINE zq_discharge
 
-   !> summary: Warnings and test output of an accepted step.
+   !> summary: Checked discharges, warnings and test output of an accepted step.
+   !>
+   !> The outflows are kept for the next check, because the flows are not in the hotstart file.
    !>
    !> A table that is continued above its end is reported once. This is not in the hotstart file, so a restart warns again.
    !>
@@ -555,6 +672,12 @@ CONTAINS
 
       IF (.NOT. zq_is_active) RETURN
       DO i = 1, SIZE(connections)
+         DO k = 1, SIZE(connections(i)%gates)
+            ASSOCIATE (check => connections(i)%gates(k)%check)
+               IF (check%quantity /= CHECK_DISCHARGE) CYCLE
+               outflow(k, i) = SUM([(MAX(0.0_R8P, -GETQSA(check%element, m)), m=1, 4)])
+            END ASSOCIATE
+         END DO
          DO k = 1, 2
             IF (states_above(k, i) == 0) CYCLE
             ASSOCIATE (c => connections(i), state => connections(i)%gates(gate_used(i))%states(states_above(k, i)))
@@ -608,6 +731,7 @@ CONTAINS
             'The hotstart file does not fit the ZQ connections, which must also have the same order. '//TRIM(text), UZNOW)
       END DO
 
+      CALL store%item('zq/checked_discharge', outflow)
       DO i = 1, SIZE(connections)
          DO k = 1, SIZE(connections(i)%gates)
             WRITE (name, '(A,I0,A,I0)') 'zq/', i, '/gate_', k

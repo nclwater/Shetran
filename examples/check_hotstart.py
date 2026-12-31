@@ -80,6 +80,8 @@ CASES = {
     "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
     # 37 h: 1 h after a check, during a movement of 4 h; 74 h: between two movements
     "zq-gate": Case("zq-reversing-flow", 37.0, [37.0, 74.0]),
+    # 356 h: the check at the restart needs the discharge of the last step before it
+    "zq-discharge": Case("zq-discharge-check", 178.0, [178.0, 356.0]),
     "well": Case("timestep-hotstart-well", 24.0, [72.0, 168.0]),
     "springs": Case("change-vs-spring-applied", 24.0, [120.0, 240.0]),
     "banks": Case("dunsop-hot1", 168.0, [168.0, 504.0]),

@@ -1,0 +1,22 @@
+# Test: the check of a discharge. The outlet of the lake is reduced while link 4, in another valley, has a flood.
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 4
+    quantity: discharge         # sum of all outflows of the element
+    interval_s: 3600
+  full_travel_s: 7200           # here 5040 s, from 1 to 0.3
+  opening_order: decreasing
+  states:
+    - opening: 1.0
+      value: 0.0
+      table: outlet_open.txt
+    - opening: 0.3
+      value: 1.0                # above it, the outlet is reduced
+      value_return: 0.7         # down to this discharge
+      table: outlet_reduced.txt
