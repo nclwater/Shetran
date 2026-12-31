@@ -81,6 +81,8 @@ CASES = {
     "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
     # 37 h: 1 h after a check, during a movement of 4 h; 74 h: between two movements
     "zq-gate": Case("zq-reversing-flow", 37.0, [37.0, 74.0]),
+    # two gates in one connection; 37 h: during a movement of one of them; 74 h: just before the flap closes
+    "zq-flap": Case("zq-flap", 37.0, [37.0, 74.0]),
     # 356 h: the check at the restart needs the discharge of the last step before it
     "zq-discharge": Case("zq-discharge-check", 178.0, [178.0, 356.0]),
     # in the middle of an output interval, and with a reduced TMAX

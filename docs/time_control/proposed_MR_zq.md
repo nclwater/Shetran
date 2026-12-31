@@ -15,12 +15,12 @@ Merge request text for `dev_zqrework`. The [plan](work_plan02_zq/README.md) has 
 * **Input.** Entry 51 of the rundata file names a connection file (YAML). It names one table file for each state of a gate. All errors of all files are listed before the run stops.
 * **Tables.** Water level on the side the water comes from, against that on the other side. Bilinear interpolation. Above its end, a table is continued as a straight line (warning 1087); before, the run stopped (1074).
 * **Gates.** The state depends on the water level or discharge of any element, checked once a day or in an interval. Separate thresholds for opening and closing. The opening moves with a given travel time.
-* **Direction.** One table for both directions, or one for each.
+* **Direction.** One table for both directions, or one for each. If the flow turns within a step, it is limited to the table for the new direction, and the step is solved a second time (`OCSIM`, `zq_limit_turned_flows`). So a closed flap lets no water back.
 * **Lakes.** The slope for almost equal levels in `OCQGRD` and `OCQBNK` is now a secant. Before, levels in lakes jumped by some millimetres in each step. This affects all models.
 * **Output.** `output_<name>_zq_connections.csv`: levels, opening and mean discharge. Movements of the gates in the PRI file. Warning 1086 for a gate that goes back and forth.
 * **Hotstart.** The state of the gates is in the file, so restarts are exact. A file of a model with other connections is refused (1080).
 * **Code.** `ZQmod` is replaced by five modules in `src/overland_channel/zq/`. Only `mod_zq_network` is used by others. General modules in `src/util`: `mod_table2d`, `mod_yaml`, `mod_field_rules`, `mod_strict_number`.
-* **Tests.** 13 new unit tests (62 in total), 7 new examples `zq-*`, new cases in `check_hotstart.py` (32 in total), `check_zq_connections.py`.
+* **Tests.** 21 new tests (70 in total; one of them runs an example), 8 new examples `zq-*`, new cases in `check_hotstart.py`, `check_zq_connections.py`.
 * **Manuals** (all four) and `CHANGELOG.md`.
 
 ## Changed results
@@ -48,8 +48,9 @@ The applied discharge now agrees with the table within 0.03 to 0.32 % in the sam
 * The outlet of Loweswater is close to its limit. A harmless change can exceed it by scatter.
 * `timestep-hotstart-sluice` is above the limit for applied against table (1.2 %), because of three steps at very small discharges.
 * A table in the place of a normal channel gives the results of the channel: 1−NSE 8e-9, levels within 0.5 mm.
+* A small link behind a flap needs short steps: with `TMAX` 0.1 h, the hourly discharge has 1−NSE 2e-4 against very short steps, with 0.5 h 2e-2. The limit of the turned flow does not change this.
 * Sediment and contaminants pass through a connection without loss.
-* Run time as before: 122 s for the sample. Repeats of steps 1463 → 1601; this number scatters by ±35 with changes of nanometres in the tables.
+* Run time: unchanged. Sample 120.5 s before, 120.3 s now (median of 4 runs, gfortran). The number of steps rises by 0.6 % (172099 → 173080). Repeats of steps 1463 → 1601; this number scatters by ±35 with changes of nanometres in the tables.
 
 ## Not possible yet
 
@@ -59,7 +60,7 @@ The applied discharge now agrees with the table within 0.03 to 0.32 % in the sam
 
 * **Windows**, neither build nor runs.
 * Models with ZQ connections and nitrate.
-* The code was checked by its author only. A review by someone else is recommended.
+* The final check was repeated with a second implementation of the format, but nobody else has reviewed the code. This is recommended.
 
 ## Other defects found, not corrected
 

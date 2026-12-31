@@ -180,6 +180,7 @@ With `mode: asymmetric`, the fields `table`, or `check` to `states`, are not dir
 - *Times.* The time from the start of the simulation to the first daily check, and 24 hours, must be multiples of TMAX (#line-ref("FR21")). `interval_s` must be a multiple of TMAX or fit a whole number of times into it. Otherwise the program stops with error 1085. If `interval_s` is shorter than TMAX, TMAX is reduced for the whole simulation (warning 1085).
 - *Back and forth.* If a gate reverses its movement 10 times in a row, each time at most 2 checks after the last, the program gives warning 1086 once.
 - *Equal levels.* If the two levels differ by less than 0.005 m, the discharge falls linearly to 0.
+- *Change of direction.* If the levels of `source` and `target` cross within a timestep, the flow back is limited, with `mode: asymmetric`, to the discharge of the table for this direction. So no water flows back if this table contains only zeros.
 
 Not available yet: `mode: one_way`, `replace_existing: false`, and grid elements as `source` or `target`.
 

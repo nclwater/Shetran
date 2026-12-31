@@ -10,6 +10,7 @@
 !> | [[zq_step_limit]] | [[rest:TMSTEP]] | Longest step while an outlet moves |
 !> | [[zq_move_gates]] | [[ocqdqmod:OCQDQ]] | Moves the openings, once per attempt of a step |
 !> | [[zq_on_face]], [[zq_discharge]] | [[ocqdqmod:OCQDQ]] | Discharge and slopes for a face |
+!> | [[zq_limit_turned_flows]] | [[ocmod:OCSIM]] | Limits a discharge that turns within the step |
 !> | [[zq_finish_step]] | [[ocmod:print_oc_step]] | Checked discharges, warnings and test output of an accepted step |
 !> | [[zq_open_output]], [[zq_add_output]], [[zq_write_output]] | [[frmod:FROUTPUT]] | Text output at regular times |
 !> | [[zq_output_state]] | [[frmod:output_state]] | Sums of the text output for the hotstart file |
@@ -36,6 +37,7 @@
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-30 | SvB | - | Initial version. |
+!> | 2026-12-31 | SvB | - | No flow backwards through a closed outlet of `asymmetric`. |
 !> @endhistory
 MODULE mod_zq_network
 
@@ -48,9 +50,9 @@ MODULE mod_zq_network
    USE mod_time_control, ONLY: TIH, TMAX, UZNOW, OCNEXT, time_is_multiple, time_limit_longest_step
    USE utilsmod, ONLY: date_from_hour
    USE AL_C, ONLY: ICMRF2
-   USE AL_D, ONLY: BEXOC
+   USE AL_D, ONLY: BEXOC, DQ0ST, DQIST
    USE AL_G, ONLY: ICMREF
-   USE OCmod2, ONLY: GETHRF, GETQSA
+   USE OCmod2, ONLY: GETHRF, GETQSA, SETQSA
    USE mod_zq_gate, ONLY: CHECK_DISCHARGE
    USE mod_zq_connection, ONLY: zq_connection, MODE_SYMMETRIC, MODE_ASYMMETRIC, MODE_ONE_WAY
    USE mod_zq_input, ONLY: read_zq_input, zq_table_file
@@ -59,6 +61,7 @@ MODULE mod_zq_network
    IMPLICIT NONE
    PRIVATE
    PUBLIC :: zq_open, zq_choose_goals, zq_step_limit, zq_move_gates, zq_on_face, zq_discharge
+   PUBLIC :: zq_limit_turned_flows
    PUBLIC :: zq_finish_step, zq_state, zq_open_output, zq_add_output, zq_write_output, zq_output_state, zq_print_totals
 
    LOGICAL, PUBLIC, PROTECTED :: zq_is_active = .FALSE. !! The model has a connection file.
@@ -79,6 +82,7 @@ MODULE mod_zq_network
    REAL(KIND=R8P), ALLOCATABLE :: first_check(:, :) !! Time of the first check [h]: `(gate, connection)`.
    REAL(KIND=R8P), ALLOCATABLE :: outflow(:, :) !! Discharge for the next check [m3/s], 0 for a level: `(gate, connection)`.
    INTEGER(KIND=I_P), ALLOCATABLE :: gate_used(:) !! Gate that gave the discharge in the present step, or 0.
+   LOGICAL, ALLOCATABLE :: is_limited(:) !! The discharge has turned in the present step and is limited.
    INTEGER(KIND=I_P), ALLOCATABLE :: states_above(:, :) !! States whose tables were continued in this step: `(1:2, connection)`.
 
    TYPE(zq_watch), ALLOCATABLE :: watches(:, :) !! Counts of the movements: `(gate, connection)`.
@@ -147,7 +151,7 @@ CONTAINS
          ALLOCATE (is_reported(SIZE(tables)), connection_at(4, total_no_links), source_face(SIZE(connections)), &
                    first_check(2, SIZE(connections)), outflow(2, SIZE(connections)), gate_used(SIZE(connections)), &
                    states_above(2, SIZE(connections)), watches(2, SIZE(connections)), opening_before(2, SIZE(connections)), &
-                   discharge_sum(SIZE(connections)), &
+                   discharge_sum(SIZE(connections)), is_limited(SIZE(connections)), &
                    STAT=ios, ERRMSG=emsg)
          CALL errstat_alloc(ios, 'connection_at', LOCATION//':zq_open', emsg)
          is_reported = .FALSE.
@@ -158,6 +162,7 @@ CONTAINS
          opening_before = 0.0_R8P
          discharge_sum = 0.0_R8P
          gate_used = 0
+         is_limited = .FALSE.
          states_above = 0
          DO i = 1, SIZE(connections)
             CALL check_position(i, errors)
@@ -669,6 +674,7 @@ CONTAINS
 
       IF (.NOT. zq_is_active) RETURN
       gate_used = 0
+      is_limited = .FALSE.
       states_above = 0
       DO i = 1, SIZE(connections)
          DO k = 1, SIZE(connections(i)%gates)
@@ -720,6 +726,63 @@ CONTAINS
       slopes(s, :) = -slopes(t, :)
 
    END SUBROUTINE zq_discharge
+
+   !> summary: Limits discharges that turn within the step to the table for their new direction.
+   !>
+   !> The discharge at the end of the step is linearised with the table for the direction at its start. If the levels cross
+   !> within the step, water flows in the other direction, also if the outlet is closed for it. With `asymmetric` (and
+   !> `one_way`), such a flow is reduced to that of the other table at the new levels; for a closed outlet this is 0. It is
+   !> then constant in this step, and the matrix has to be solved again, which changes the levels once more. With
+   !> `symmetric`, the table is that of both directions, so nothing is changed.
+   !>
+   !> Moving the volume back at the end, with the two levels only, is simpler. But the level of a small link beside a lake
+   !> then falls by centimetres, because its flow from the lake does not follow, and the next steps go back and forth.
+   !>
+   !> Each connection is limited at most once per step. So the repeats end.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-31 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE zq_limit_turned_flows(level_changes, is_changed)
+      REAL(KIND=R8P), INTENT(IN) :: level_changes(:) !! Change of the level of each link in this step [m].
+      LOGICAL, INTENT(OUT) :: is_changed !! A discharge was limited, so the matrix has to be solved again.
+
+      INTEGER(KIND=I_P) :: i, gate, above(2)
+      INTEGER(KIND=I_P) :: face, target_face !! Faces of the connection at the source and at the target.
+      REAL(KIND=R8P) :: discharge !! Discharge at the end of the step [m3/s].
+      REAL(KIND=R8P) :: permitted !! Discharge of the table at the new levels [m3/s].
+      REAL(KIND=R8P) :: slopes(2)
+
+      is_changed = .FALSE.
+      DO i = 1, SIZE(connections)
+         IF (connections(i)%mode == MODE_SYMMETRIC .OR. gate_used(i) == 0 .OR. is_limited(i)) CYCLE
+         ASSOCIATE (source => connections(i)%source, target => connections(i)%target)
+            face = source_face(i)
+            discharge = -(GETQSA(source, face) + DQ0ST(source, face)*level_changes(source) &
+                          + DQIST(source, face)*level_changes(target))
+            IF (gate_used(i) == 1 .AND. discharge >= 0.0_R8P) CYCLE
+            IF (gate_used(i) == 2 .AND. discharge <= 0.0_R8P) CYCLE
+
+            CALL connections(i)%evaluate(GETHRF(source) + level_changes(source), GETHRF(target) + level_changes(target), &
+                                         permitted, slopes(1), slopes(2), gate, above)
+            IF (discharge*permitted < 0.0_R8P) permitted = 0.0_R8P ! the levels have not crossed
+            IF (ABS(discharge) <= ABS(permitted)) CYCLE
+
+            is_limited(i) = .TRUE.
+            is_changed = .TRUE.
+            target_face = ICMREF(source, face + 8)
+            CALL SETQSA(source, face, -permitted)
+            CALL SETQSA(target, target_face, permitted)
+            DQ0ST(source, face) = 0.0_R8P
+            DQIST(source, face) = 0.0_R8P
+            DQ0ST(target, target_face) = 0.0_R8P
+            DQIST(target, target_face) = 0.0_R8P
+         END ASSOCIATE
+      END DO
+
+   END SUBROUTINE zq_limit_turned_flows
 
    !> summary: Checked discharges, warnings and test output of an accepted step.
    !>

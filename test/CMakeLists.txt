@@ -405,12 +405,14 @@ set_tests_properties(visualisation_read.examples PROPERTIES
 
 # Adds a test program that needs only a few modules of SHETRAN:
 #
-#   add_module_test(<name> <label> SOURCES <files in src/> ... [LIBRARIES <targets> ...] [ARGS <arguments> ...])
+#   add_module_test(<name> <label> SOURCES <files in src/> ... [LIBRARIES <targets> ...] [ARGS <arguments> ...]
+#                   [CASES <names> ...])
 #
-# The program is `test/<name>/test_<name>.f90`, the target `<name>_tests`, the test `<name>.unit`. The sources are
-# compiled in the given order after mod_parameters.
+# The program is `test/<name>/test_<name>.f90`, the target `<name>_tests`, the test `<name>.unit`. With CASES, there is one
+# test `<name>.<case>` for each case instead, with the case as argument. The sources are compiled in the given order after
+# mod_parameters.
 function(add_module_test name label)
-    cmake_parse_arguments(MODULE_TEST "" "" "SOURCES;LIBRARIES;ARGS" ${ARGN})
+    cmake_parse_arguments(MODULE_TEST "" "" "SOURCES;LIBRARIES;ARGS;CASES" ${ARGN})
     set(module_dir "${CMAKE_CURRENT_BINARY_DIR}/modules_${name}")
     file(MAKE_DIRECTORY "${module_dir}")
     list(TRANSFORM MODULE_TEST_SOURCES PREPEND "${CMAKE_SOURCE_DIR}/src/")
@@ -429,8 +431,16 @@ function(add_module_test name label)
     target_link_libraries(${name}_tests PRIVATE ${MODULE_TEST_LIBRARIES})
     apply_shetran_fortran_options(${name}_tests)
 
-    add_test(NAME ${name}.unit COMMAND $<TARGET_FILE:${name}_tests> ${MODULE_TEST_ARGS})
-    set_tests_properties(${name}.unit PROPERTIES
+    if(MODULE_TEST_CASES)
+        foreach(case IN LISTS MODULE_TEST_CASES)
+            add_test(NAME ${name}.${case} COMMAND $<TARGET_FILE:${name}_tests> ${case})
+            list(APPEND tests ${name}.${case})
+        endforeach()
+    else()
+        add_test(NAME ${name}.unit COMMAND $<TARGET_FILE:${name}_tests> ${MODULE_TEST_ARGS})
+        set(tests ${name}.unit)
+    endif()
+    set_tests_properties(${tests} PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         LABELS "${label};unit"
     )
@@ -508,10 +518,57 @@ add_module_test(zq_watch oc
         overland_channel/zq/mod_zq_watch.f90
 )
 
+# mod_zq_network and mod_time_control keep their state, so each case is a test of its own.
+add_module_test(zq_network oc
+    SOURCES
+        core/sglobal.f90
+        util/tolerance_testing.f90
+        util/mod_error.f90
+        util/mod_state_store.f90
+        util/mod_time_control.f90
+        core/state/AL_G.F90
+        core/state/AL_C.F90
+        core/state/AL_D.f90
+        util/utilsmod.f90
+        util/mod_strict_number.f90
+        util/mod_table2d.f90
+        util/mod_field_rules.f90
+        util/mod_yaml.f90
+        overland_channel/OCmod2.f90
+        overland_channel/zq/mod_zq_gate.f90
+        overland_channel/zq/mod_zq_connection.f90
+        overland_channel/zq/mod_zq_input.f90
+        overland_channel/zq/mod_zq_watch.f90
+        overland_channel/zq/mod_zq_network.f90
+    LIBRARIES fortran_stdlib::fortran_stdlib_strings
+    CASES flows checks tmax errors_model errors_times other_hotstart messages
+)
+
+# these cases must stop the program with the given error
+set_tests_properties(zq_network.errors_model PROPERTIES PASS_REGULAR_EXPRESSION "error number 1083")
+set_tests_properties(zq_network.errors_times PROPERTIES PASS_REGULAR_EXPRESSION "error number 1085")
+set_tests_properties(zq_network.other_hotstart PROPERTIES PASS_REGULAR_EXPRESSION "error number 1080")
+
+# `messages` reads the log files of these two
+set_tests_properties(zq_network.errors_model zq_network.errors_times PROPERTIES FIXTURES_SETUP zq_network_logs)
+set_tests_properties(zq_network.messages PROPERTIES FIXTURES_REQUIRED zq_network_logs)
+
+# A complete run of an example: no water flows back through a closed outlet.
+add_test(
+    NAME zq_flap.model
+    COMMAND "${CMAKE_COMMAND}"
+        "-DSHETRAN=$<TARGET_FILE:SHETRAN>"
+        "-DMODEL=${CMAKE_SOURCE_DIR}/examples/zq-flap/model"
+        "-DRUN=${CMAKE_CURRENT_BINARY_DIR}/zq_flap"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/zq_flap/check_zq_flap.cmake"
+)
+set_tests_properties(zq_flap.model PROPERTIES LABELS "oc;model" TIMEOUT 600)
+
 # All test programs, built by `build.sh --test` and `build.bat --test`. A new
 # test program must be added here.
 add_custom_target(shetran_tests)
 add_dependencies(shetran_tests
+    SHETRAN
     visualisation_read_tests
     oc_row_width_tests
     input_series_tests
@@ -528,4 +585,5 @@ add_dependencies(shetran_tests
     zq_connection_tests
     zq_input_tests
     zq_watch_tests
+    zq_network_tests
 )

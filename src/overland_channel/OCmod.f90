@@ -42,7 +42,7 @@ MODULE OCmod
    USE AL_G, ONLY: NGDBGN, NX, NY, ICMREF, ICMXY
    USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
    USE mod_state_store, ONLY: state_store
-   USE mod_zq_network, ONLY: zq_is_active, zq_state, zq_finish_step
+   USE mod_zq_network, ONLY: zq_is_active, zq_state, zq_finish_step, zq_limit_turned_flows
    USE UTILSMOD, ONLY: AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
    USE OC_ROW_WIDTH, ONLY: MAX_ACTIVE_ROW_WIDTH
    USE mod_load_filedata, ONLY: ALCHK, ALCHKI
@@ -2096,8 +2096,9 @@ CONTAINS
 !>
 !> `OCSIM` reads current boundary values, calls [[OCQDQ]] for nonlinear flow
 !> and derivative terms, assembles the row-wise implicit matrix with
-!> [[OCABC]], solves the block tridiagonal system by forward row elimination
-!> and backward substitution, updates water levels and inter-element flows,
+!> [[OCABC]] and solves the block tridiagonal system by forward row elimination
+!> and backward substitution ([[solve_oc_rows]]), repeats this if the flow of a
+!> ZQ connection has turned, updates water levels and inter-element flows,
 !> applies [[OCFIX]] to remove spurious negative internal flows, computes
 !> channel wetted area, and optionally prints OC diagnostics.
 !>
@@ -2221,19 +2222,20 @@ CONTAINS
 !> | 2009-01 | JE | - | Restructured the row loop for automatic differentiation. |
 !> | 2026-08-20 | - | - | Passed `ICMREF` and `ICMRF2` directly to [[ocmod2:ocfix]], removing the per-timestep topology staging. |
 !> | 2026-08-22 | - | - | Deleted the per-timestep staging of `HRFZZ`/`QSAZZ` into and out of [[ocmod2:ocfix]] buffers, which cost `10*total_no_elements` accessor calls and three round trips of the OC state. |
+!> | 2026-12-31 | SvB | - | Moved the solution of the matrix to [[solve_oc_rows]]. It is repeated if the flow of a ZQ connection turns within the step ([[mod_zq_network:zq_limit_turned_flows]]). |
 !> @endhistory
    SUBROUTINE OCSIM
 
       IMPLICIT NONE
 
-      INTEGER :: I, IELs, IND, IROW, IBC, IBR, ICOD, IFACE, IHB, IM, IRSV
-      INTEGER :: J, JEL, JND, JROW, K0, LINK, N, NCR, NPR, NSV
+      INTEGER :: I, IELs, IND, IROW, IBR, IFACE, IM
+      INTEGER :: J, JEL, JND, JROW, N
 
       DOUBLE PRECISION :: DDI, DH, DQ, DW, H, HI, HM, WI, WM, Z
 
       REAL(KIND=R8P) :: level_start(total_no_links) !! Water levels of the channels at the start of the step (m).
       LOGICAL :: found_level, channel_blowup
-      CHARACTER(36) :: MSG
+      LOGICAL :: is_limited !! The flow of a ZQ connection was limited, so the matrix has changed.
 
       !----------------------------------------------------------------------*
 
@@ -2241,12 +2243,7 @@ CONTAINS
          CALL RAISE_ERROR(ERRLVL_fatal, 1006, FID_logfile, 0, 0, 'OCSIM called before its workspace was initialised', UZNOW)
       END IF
 
-      ASSOCIATE (AA => OCSIM_WORKSPACE%AA, DD => OCSIM_WORKSPACE%DD, &
-                 FF => OCSIM_WORKSPACE%FF, BB => OCSIM_WORKSPACE%BB, &
-                 GG => OCSIM_WORKSPACE%GG, CC => OCSIM_WORKSPACE%CC, &
-                 EE => OCSIM_WORKSPACE%EE, TM1 => OCSIM_WORKSPACE%TM1, &
-                 TM2 => OCSIM_WORKSPACE%TM2, TV1 => OCSIM_WORKSPACE%TV1, &
-                 TV2 => OCSIM_WORKSPACE%TV2)
+      ASSOCIATE (DD => OCSIM_WORKSPACE%DD)
          !
          ! ----- Timestep setup
          DTOC = OCNEXT*3600.0D0
@@ -2257,91 +2254,14 @@ CONTAINS
          ! ----- CALCULATE FLOWS QSA & DERIVATIVES DQ0ST,DQIST,DQIST2
          CALL OCQDQ()
 
-         ! ----- LOOP OVER ROWS, CALCULATING EE & GG
-         NCR = 0
-
-         row_loop: DO IROW = NROWF, NROWL
-            IRSV = IROW + 1
-            !
-            ! NCR : NUMBER OF ELEMENTS IN THE CURRENT ROW
-            ! NPR : NUMBER OF ELEMENTS IN THE PREVIOUS ROW
-            ! NSV : NUMBER OF ELEMENTS IN THE NEXT (SUIVANT) ROW
-            !
-            NPR = NCR
-            K0 = NROWST(IROW) - 1
-            NCR = NROWST(IRSV) - 1 - K0
-
-            IF (NCR == 0) CYCLE row_loop
-
-            NSV = NROWST(MIN(IRSV, NROWL) + 1) - NROWST(IRSV)
-
-            ! CALCULATE MATRICES AA, BB, CC, FF
-            DO IND = 1, NCR
-               iels = NROWEL(IND + K0)
-               LINK = MAX(1, MIN(iels, total_no_links))
-               IBC = NOCBCC(iels)
-
-               IF (IBC > 0) THEN
-                  IHB = NOCBCD(IBC, 4)
-                  IBC = NOCBCD(IBC, 3)
-               ELSE
-                  IHB = 1
-               END IF
-
-               CALL OCABC(IND, IROW, iels, NSV, NCR, NPR, IBC, NXSECT(LINK), cellarea(iels), &
-                          ZGRUND(iels), CLENTH(LINK), ZBFULL(LINK), GETHRF(iels), &
-                          PNETTO(iels), QH(iels), ESWA(iels), HOCNOW(IHB), AA(1:nsv, IND), &
-                          BB(1:ncr, IND), CC(1:npr, IND), FF(IND))
+         CALL solve_oc_rows()
+         IF (zq_is_active) THEN
+            DO ! once more for connections whose flow turns within the step
+               CALL zq_limit_turned_flows([(DD(NELIND(iels), ICMREF(iels, 3)), iels=1, total_no_links)], is_limited)
+               IF (.NOT. is_limited) EXIT
+               CALL solve_oc_rows()
             END DO
-
-            ! CALCULATE MATRIX TM2 (inverse of CC.EE+BB) AND VECTOR TV2 (FF-CC.GG)
-            IF (IROW == NROWF) THEN
-               DO IND = 1, NCR
-                  TM2(1:ncr, IND) = BB(1:ncr, IND)
-               END DO
-               TV2(1:ncr) = FF(1:ncr)
-            ELSE
-               tm1(1:ncr, 1:ncr) = JEMATMUL_MM(cc(1:npr, 1:ncr), ee(1:ncr, 1:npr, irow), ncr, npr, ncr)
-               tm2(1:ncr, 1:ncr) = bb(1:ncr, 1:ncr) + tm1(1:ncr, 1:ncr)
-               tv1(1:ncr) = JEMATMUL_VM(cc(1:npr, 1:ncr), gg(1:npr, irow), ncr, npr)
-               TV2(1:ncr) = FF(1:ncr) - TV1(1:ncr)
-            END IF
-
-            CALL INVERTMAT(TM2(1:ncr, 1:ncr), NCR, ICOD)
-
-            ! Catch singular matrix inversion failure
-            IF (ICOD == 1) THEN
-               WRITE (MSG, '(A,I4)') 'Singular matrix at row', IROW
-               CALL RAISE_ERROR(ERRLVL_fatal, 1018, FID_logfile, NROWEL(NROWST(IROW)), 0, MSG, UZNOW)
-               RETURN
-            END IF
-
-            ! CALCULATE MATRIX EE(IROW+1)
-            IF (IROW /= NROWL) THEN
-               ee(1:nsv, 1:ncr, irsv) = JEMATMUL_MM(tm2(1:ncr, 1:ncr), aa(1:nsv, 1:ncr), ncr, ncr, nsv)
-               ee(1:nsv, 1:ncr, irsv) = -ee(1:nsv, 1:ncr, irsv)
-            END IF
-
-            ! CALCULATE VECTOR GG(IROW+1)
-            gg(1:ncr, irsv) = JEMATMUL_VM(tm2(1:ncr, 1:ncr), tv2(1:ncr), ncr, ncr)
-
-         END DO row_loop
-
-         ! ----- DOWNWARDS SWEEP, CALCULATION OF DD
-         !
-         ! * last row first (use NCR,IRSV from loop above)
-         IROW = NROWL
-         DD(1:ncr, IROW) = GG(1:ncr, IRSV)
-
-         ! * loop over remaining rows
-         DO IROW = NROWL - 1, NROWF, -1
-            IRSV = IROW + 1
-            NSV = NCR
-            NCR = NROWST(IRSV) - NROWST(IROW)
-
-            tv1(1:ncr) = JEMATMUL_VM(ee(1:nsv, 1:ncr, irsv), dd(1:nsv, irsv), ncr, nsv)
-            dd(1:ncr, irow) = tv1(1:ncr) + gg(1:ncr, irsv)
-         END DO
+         END IF
 
          level_start = HRFZZ(1:total_no_links)
 
@@ -2450,6 +2370,119 @@ CONTAINS
       END ASSOCIATE
 
    END SUBROUTINE OCSIM
+
+!> @brief Assembles and solves the matrix for the changes of the water levels in this step.
+!>
+!> It uses the flows and derivatives of [[OCQDQ]] and the present levels. The result is `OCSIM_WORKSPACE%DD`. No level and no
+!> flow changes, so it can be called again. The equations are described in [[OCSIM]].
+!>
+!> @history
+!> | Date | Author | Version | Description |
+!> |:-----|:-------|:--------|:------------|
+!> | 2026-12-31 | SvB | - | Initial version, from [[OCSIM]]. |
+!> @endhistory
+   SUBROUTINE solve_oc_rows()
+
+      INTEGER :: IELs, IND, IROW, IBC, ICOD, IHB, IRSV
+      INTEGER :: K0, LINK, NCR, NPR, NSV
+      CHARACTER(36) :: MSG
+
+      ASSOCIATE (AA => OCSIM_WORKSPACE%AA, DD => OCSIM_WORKSPACE%DD, &
+                 FF => OCSIM_WORKSPACE%FF, BB => OCSIM_WORKSPACE%BB, &
+                 GG => OCSIM_WORKSPACE%GG, CC => OCSIM_WORKSPACE%CC, &
+                 EE => OCSIM_WORKSPACE%EE, TM1 => OCSIM_WORKSPACE%TM1, &
+                 TM2 => OCSIM_WORKSPACE%TM2, TV1 => OCSIM_WORKSPACE%TV1, &
+                 TV2 => OCSIM_WORKSPACE%TV2)
+
+         ! ----- LOOP OVER ROWS, CALCULATING EE & GG
+         NCR = 0
+
+         row_loop: DO IROW = NROWF, NROWL
+            IRSV = IROW + 1
+            !
+            ! NCR : NUMBER OF ELEMENTS IN THE CURRENT ROW
+            ! NPR : NUMBER OF ELEMENTS IN THE PREVIOUS ROW
+            ! NSV : NUMBER OF ELEMENTS IN THE NEXT (SUIVANT) ROW
+            !
+            NPR = NCR
+            K0 = NROWST(IROW) - 1
+            NCR = NROWST(IRSV) - 1 - K0
+
+            IF (NCR == 0) CYCLE row_loop
+
+            NSV = NROWST(MIN(IRSV, NROWL) + 1) - NROWST(IRSV)
+
+            ! CALCULATE MATRICES AA, BB, CC, FF
+            DO IND = 1, NCR
+               iels = NROWEL(IND + K0)
+               LINK = MAX(1, MIN(iels, total_no_links))
+               IBC = NOCBCC(iels)
+
+               IF (IBC > 0) THEN
+                  IHB = NOCBCD(IBC, 4)
+                  IBC = NOCBCD(IBC, 3)
+               ELSE
+                  IHB = 1
+               END IF
+
+               CALL OCABC(IND, IROW, iels, NSV, NCR, NPR, IBC, NXSECT(LINK), cellarea(iels), &
+                          ZGRUND(iels), CLENTH(LINK), ZBFULL(LINK), GETHRF(iels), &
+                          PNETTO(iels), QH(iels), ESWA(iels), HOCNOW(IHB), AA(1:nsv, IND), &
+                          BB(1:ncr, IND), CC(1:npr, IND), FF(IND))
+            END DO
+
+            ! CALCULATE MATRIX TM2 (inverse of CC.EE+BB) AND VECTOR TV2 (FF-CC.GG)
+            IF (IROW == NROWF) THEN
+               DO IND = 1, NCR
+                  TM2(1:ncr, IND) = BB(1:ncr, IND)
+               END DO
+               TV2(1:ncr) = FF(1:ncr)
+            ELSE
+               tm1(1:ncr, 1:ncr) = JEMATMUL_MM(cc(1:npr, 1:ncr), ee(1:ncr, 1:npr, irow), ncr, npr, ncr)
+               tm2(1:ncr, 1:ncr) = bb(1:ncr, 1:ncr) + tm1(1:ncr, 1:ncr)
+               tv1(1:ncr) = JEMATMUL_VM(cc(1:npr, 1:ncr), gg(1:npr, irow), ncr, npr)
+               TV2(1:ncr) = FF(1:ncr) - TV1(1:ncr)
+            END IF
+
+            CALL INVERTMAT(TM2(1:ncr, 1:ncr), NCR, ICOD)
+
+            ! Catch singular matrix inversion failure
+            IF (ICOD == 1) THEN
+               WRITE (MSG, '(A,I4)') 'Singular matrix at row', IROW
+               CALL RAISE_ERROR(ERRLVL_fatal, 1018, FID_logfile, NROWEL(NROWST(IROW)), 0, MSG, UZNOW)
+               RETURN
+            END IF
+
+            ! CALCULATE MATRIX EE(IROW+1)
+            IF (IROW /= NROWL) THEN
+               ee(1:nsv, 1:ncr, irsv) = JEMATMUL_MM(tm2(1:ncr, 1:ncr), aa(1:nsv, 1:ncr), ncr, ncr, nsv)
+               ee(1:nsv, 1:ncr, irsv) = -ee(1:nsv, 1:ncr, irsv)
+            END IF
+
+            ! CALCULATE VECTOR GG(IROW+1)
+            gg(1:ncr, irsv) = JEMATMUL_VM(tm2(1:ncr, 1:ncr), tv2(1:ncr), ncr, ncr)
+
+         END DO row_loop
+
+         ! ----- DOWNWARDS SWEEP, CALCULATION OF DD
+         !
+         ! * last row first (use NCR,IRSV from loop above)
+         IROW = NROWL
+         DD(1:ncr, IROW) = GG(1:ncr, IRSV)
+
+         ! * loop over remaining rows
+         DO IROW = NROWL - 1, NROWF, -1
+            IRSV = IROW + 1
+            NSV = NCR
+            NCR = NROWST(IRSV) - NROWST(IROW)
+
+            tv1(1:ncr) = JEMATMUL_VM(ee(1:nsv, 1:ncr, irsv), dd(1:nsv, irsv), ncr, nsv)
+            dd(1:ncr, irow) = tv1(1:ncr) + gg(1:ncr, irsv)
+         END DO
+
+      END ASSOCIATE
+
+   END SUBROUTINE solve_oc_rows
 
 !> @brief Prints the results of the step, if its end is in the printing period (`TDC` to `TFC`).
 !>

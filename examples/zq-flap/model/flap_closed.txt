@@ -1,0 +1,6 @@
+# Flap between link 10 and link 9, closed for water from link 9
+# Columns: water level on the side the water comes from [m]. Rows: water level on the other side [m]. Cells: discharge [m3/s]
+2 2
+           102.500  106.500
+  103.000    0.000    0.000
+  107.000    0.000    0.000

@@ -1,6 +1,7 @@
 # Unit tests
 
 The test programs are independent of each other and are built when `SHETRAN_BUILD_TESTS=ON`. Each has a section below.
+One test, `zq_flap.model`, runs SHETRAN itself.
 The target `shetran_tests` builds all of them; `--test` of the build scripts
 builds it and runs `ctest`. A new test program must be added to this target at
 the end of `test/CMakeLists.txt`.
@@ -84,6 +85,7 @@ ctest --test-dir build -R '^visualisation_read\.examples$' --output-on-failure
 ctest --test-dir build -R '^oc_row_width\.unit$' --output-on-failure
 ctest --test-dir build -R '^input_series\.unit$' --output-on-failure
 ctest --test-dir build -R '^time_control\.' --output-on-failure
+ctest --test-dir build -R '^zq_' --output-on-failure
 ```
 
 On Windows with Intel Fortran:
@@ -177,6 +179,21 @@ To see the messages for a file: `zq_input_tests show <file>`.
 `zq_watch.unit` covers `src/overland_channel/zq/mod_zq_watch.f90`: when a gate that goes back and forth is reported (9 and
 10 reversals, pauses of 2 and 3 checks, steady movement in one direction, only one warning), and the time of the movements.
 
+`zq_network.*` covers `src/overland_channel/zq/mod_zq_network.f90` in a model of 7 links and 2 grid cells without a solver. The
+test sets the levels and flows. The module keeps its state, so each case is a test of its own; the case is the argument of the
+executable.
+
+| Case | Asserts |
+|:-----|:--------|
+| `flows` | Connections at the faces; flows and slopes with the source or the target as first element; a flow that turns within the step is limited to the table for its new direction (closed, 1/100, or larger than the flow), only once per step, and not with `symmetric` |
+| `checks` | Start at 05:30: daily check at 12:00 and one every 2 h; the checked discharge is the sum of the outflows; limit of the step during a movement; a repeated step uses the discharge before it |
+| `tmax` | `TMAX` becomes the largest common divisor of the intervals below it |
+| `errors_model`, `errors_times` | Connections that do not fit the model, and times of checks that do not fit `TMAX`, stop with 1083 and 1085 |
+| `messages` | The log files of these two have each expected message once, and no other |
+| `other_hotstart` | A hotstart file with another target stops with 1080 |
+
+`zq_flap.model` runs the example `zq-flap` with the SHETRAN executable of the same build: no step has flow back through the closed
+flap, and no volume is lost when it closes. It takes 3 s (Release) to 15 s (Debug). The run is in `test/zq_flap/` of the build directory.
 
 # Input series
 

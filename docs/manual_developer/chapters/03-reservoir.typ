@@ -35,6 +35,7 @@ Each module uses only those above it. The modules in `src/util` contain nothing 
     [`TMSTEP` in `rest`], [`zq_step_limit`], [longest step while a gate moves],
     [`OCQDQ` in `OCQDQMOD`], [`zq_move_gates`], [moves the gates, once for each attempt of a step],
     [`OCQDQ` in `OCQDQMOD`], [`zq_on_face`, `zq_discharge`], [discharge and derivatives for a face],
+    [`OCSIM` in `OCmod`], [`zq_limit_turned_flows`], [limits the discharge of a connection with two tables if the flow turns within the step],
     [`print_oc_step` in `OCmod`], [`zq_finish_step`], [checked discharges and warnings, for accepted steps only],
     [`oc_state` in `OCmod`], [`zq_state`], [state for the hotstart file and for repeated steps],
     [`FRmod`], [`zq_open_output`, `zq_add_output`, `zq_write_output`, `zq_output_state`], [regular output],
@@ -45,5 +46,7 @@ Each module uses only those above it. The modules in `src/util` contain nothing 
 
 *Order in a step.* The states are selected before the state of the model is saved for a repeat, and the gates move after that. So a repeated step undoes the movement, but does not select again.
 
-*Tests.* The unit tests are in `test/table2d`, `test/field_rules`, `test/yaml`, `test/zq_gate`, `test/zq_connection`, `test/zq_input` and `test/zq_watch`. The examples `zq-*` test the whole.
+*Change of direction.* The discharge at the end of a step is linearised with the table for the direction at its start. If the levels cross, it becomes negative, also if the other table is closed. `OCSIM` therefore solves the matrix, compares the resulting discharge with the other table, and if it is larger, fixes it at the value of this table and solves the matrix again. This is needed in few steps only. Changing only the two water levels afterwards would be simpler, but disturbs small links beside a lake.
+
+*Tests.* The unit tests are in `test/table2d`, `test/field_rules`, `test/yaml`, `test/zq_gate`, `test/zq_connection`, `test/zq_input`, `test/zq_watch` and `test/zq_network`. `test/zq_flap` runs an example. The examples `zq-*` test the whole.
 With the environment variable `SHETRAN_TEST_ZQ=1`, the program writes the levels and discharges of every step to `zq_test.csv`, which `examples/check_zq_connections.py` evaluates.

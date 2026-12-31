@@ -81,6 +81,7 @@ list_long_running = [
     # "change-zq-interpolation",
     # "zq-link-to-link",
     # "zq-reversing-flow",
+    # "zq-flap",
     # "zq-short-interval",
     # "zq-discharge-check",
     # "zq-back-and-forth",
@@ -159,6 +160,7 @@ list_medium_runtime = [
     # "change-zq-interpolation",
     # "zq-link-to-link",
     # "zq-reversing-flow",
+    # "zq-flap",
     # "zq-short-interval",
     # "zq-discharge-check",
     # "zq-back-and-forth",
@@ -239,6 +241,7 @@ list_short_runtime = [
     # ZQ connections, see docs/time_control/work_plan02_zq/
     "zq-link-to-link",
     "zq-reversing-flow",
+    "zq-flap",
     "zq-short-interval",
     "zq-discharge-check",
     "zq-back-and-forth",

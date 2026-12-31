@@ -1,0 +1,49 @@
+# Test: a flap lets water out of the lake, but not back into it.
+# While the gate below link 9 is closed, link 9 fills above the level of the lake, and the flap closes.
+
+- name: Flap of the lake
+  source: 10
+  target: 9
+  mode: asymmetric              # one definition for each direction
+  replace_existing: true
+  forward:
+    table: lake_outlet.txt
+  reverse:
+    table: flap_closed.txt      # no water back into the lake
+
+- name: Gates in the river
+  source: 9
+  target: 11
+  mode: asymmetric
+  replace_existing: true
+  type: controlled
+  forward:
+    check:
+      element: 9
+      quantity: water_level
+      daily_at: 12:00
+    full_travel_s: 14400        # 4 hours
+    opening_order: increasing
+    states:
+      - opening: 0.0
+        value: 102.50
+        table: gate_closed.txt
+      - opening: 1.0
+        value: 104.50           # opens when the river is full
+        value_return: 103.00    # closes when it has emptied
+        table: gate_open.txt
+  reverse:                      # moves on its own, but the level of link 11 never rises above that of link 9
+    check:
+      element: 11
+      quantity: water_level
+      interval_s: 7200
+    full_travel_s: 3600         # 1 hour
+    opening_order: increasing
+    states:
+      - opening: 0.0
+        value: 102.00
+        table: gate_closed.txt
+      - opening: 1.0
+        value: 102.40
+        value_return: 102.30
+        table: gate_open.txt

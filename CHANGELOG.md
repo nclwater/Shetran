@@ -61,7 +61,7 @@ Hotstart:
 Reservoirs, weirs and gates (ZQ connections):
 
 - **new file formats, the old ZQ tables are no longer read** (error 1083). Entry 51 of the rundata file now names a connection file (YAML), which names one table file for each state of a gate. The formats are in the user manual, section "ZQ connections", the setup in the setup manual
-- the tables have the water levels of both sides, for flow in both directions. The discharge is interpolated linearly between the rows and columns. Before, it was taken from the first row that was not below the water level
+- the tables have the water levels of both sides, for flow in both directions, or one table for each direction, for example for a flap. The discharge is interpolated linearly between the rows and columns. Before, it was taken from the first row that was not below the water level
 - gates: the state depends on the water level or discharge of any element, checked once a day or in an interval. The gate moves with a given travel time, and has separate thresholds for opening and closing. Before, the column of the table changed at once, at an operation hour that was not the hour of the day
 - levels above a table no longer stop the run. The table is continued as a straight line, with warning 1087
 - new output file `output_<name>_zq_connections.csv` with levels, openings and discharges. `output_readZQTable.txt` is gone
