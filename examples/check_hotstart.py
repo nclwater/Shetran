@@ -77,6 +77,7 @@ class Case:
 CASES = {
     "soft-start": Case("Cobres1D", 2.0, [2.0, 4.0]),
     "rain": Case("timestep-hotstart-rain-continuous", 120.0, [120.0, 240.0]),
+    # the state of the gate changes at each daily check
     "sluice": Case("timestep-hotstart-sluice", 24.0, [72.0, 144.0]),
     # 37 h: 1 h after a check, during a movement of 4 h; 74 h: between two movements
     "zq-gate": Case("zq-reversing-flow", 37.0, [37.0, 74.0]),
@@ -166,10 +167,7 @@ def _set_hotstart(directory: str, is_read: bool, start: float, interval: float,
 
 
 def _copy_model(model: str, directory: str) -> None:
-    os.makedirs(directory, exist_ok=True)
-    source = os.path.join(model, settings.dir_inputs)
-    for name in os.listdir(source):
-        shutil.copy2(os.path.join(source, name), os.path.join(directory, name))
+    shutil.copytree(os.path.join(model, settings.dir_inputs), directory, dirs_exist_ok=True)
 
 
 def _run(exe: str, directory: str) -> None:

@@ -1,0 +1,58 @@
+# Test: an outlet that drowns. The level of the target selects the table. Invented values.
+# Each drowned state is valid for 0.2 m of the target level, and its table is computed for the middle of this range.
+
+- name: Outlet of the lake
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 9                  # the target
+    quantity: water_level
+    interval_s: 3600
+  full_travel_s: 1800
+  opening_order: decreasing     # only the axis between the tables, not the position of a gate
+  states:
+    - opening: 1.0
+      value: 102.50
+      table: free.txt
+    - opening: 0.8889
+      value: 103.00
+      value_return: 102.900
+      table: drowned_103.00.txt
+    - opening: 0.7778
+      value: 103.20
+      value_return: 103.100
+      table: drowned_103.20.txt
+    - opening: 0.6667
+      value: 103.40
+      value_return: 103.300
+      table: drowned_103.40.txt
+    - opening: 0.5556
+      value: 103.60
+      value_return: 103.500
+      table: drowned_103.60.txt
+    - opening: 0.4444
+      value: 103.80
+      value_return: 103.700
+      table: drowned_103.80.txt
+    - opening: 0.3333
+      value: 104.00
+      value_return: 103.900
+      table: drowned_104.00.txt
+    - opening: 0.2222
+      value: 104.20
+      value_return: 104.100
+      table: drowned_104.20.txt
+    - opening: 0.1111
+      value: 104.40
+      value_return: 104.300
+      table: drowned_104.40.txt
+
+- name: Narrow place in the river
+  source: 9
+  target: 11
+  mode: symmetric
+  replace_existing: true
+  table: narrow.txt

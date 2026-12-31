@@ -287,7 +287,7 @@ exact changes from its base model and the expected signature. They are in the
 | `timestep-hotstart-ocflag-continuous` | `foston100m` | 11 (fixed): a failed overland/channel step is repeated; writes a hot file (≈1 min) | 0 |
 | `timestep-hotstart-ocflag-restart` | `foston100m` | 11 (fixed): restart from a hot file in the old format | 0 |
 | `timestep-hotstart-well` | `Cobres1D` | Irrigation from a well, for `check_hotstart.py` | 0 |
-| `timestep-hotstart-sluice` | `change-zq-derivative` | Sluice that changes the column of its (ZQ) table, for `check_hotstart.py` | 0 |
+| `timestep-hotstart-sluice` | `change-zq-derivative` | Gate that changes its state every day, for `check_hotstart.py` | 0 |
 | `timestep-hotstart-initial-write` | `change-met-date-gap-ref` | Spin-up run that writes a dump with snow | 0 |
 | `timestep-hotstart-initial-date` | `change-met-date-gap-ref` | The dump as initial state at a date (mode 2) | 0 |
 | `timestep-hotstart-initial-start` | `change-met-date-gap-ref` | The dump as initial state at the start of a run (mode 1) | 0 |
@@ -350,7 +350,7 @@ signature, with and without the fix.
 | `change-met-blank-line` | `Cobres1D` | rest 1.6 (fixed): blank last line of a dated file | 0 |
 | `change-zq-derivative` | `reservoir-ZQmodule-example` | ocmod2 A6 (fixed): constant ZQ derivative | 0 |
 | `change-zq-interpolation` | `reservoir-ZQmodule-example` | ocmod2 A6 (fixed): ZQ table used without interpolation | 0 |
-| `change-zq-above-table` | `reservoir-ZQmodule-example` | N2 (fixed): level above the ZQ table is a fatal error | 1 |
+| `change-zq-above-table` | `change-zq-derivative` | N2 (fixed): above its end, a ZQ table is continued as a straight line, warning 1087 | 0 |
 
 The hot file of `timestep-snow-hotstart-transit` is committed in its
 `model/` directory. It comes from `timestep-snow-hotstart-write` and has the old format.
@@ -367,6 +367,8 @@ The `zq-*` models test the connections of
 | `zq-short-interval` | `change-zq-derivative` | A check every 900 s: `TMAX` is reduced from 1 to 0.25 h, warning 1085 | 0 |
 | `zq-discharge-check` | `change-zq-derivative` | An outlet that depends on the discharge of another link. Also for `check_hotstart.py` | 0 |
 | `zq-back-and-forth` | `change-zq-derivative` | A gate that reacts to its own effect: warning 1086 | 0 |
+| `zq-drowned-outlet` | `change-zq-derivative` | An outlet that drowns: the level of the target selects one of 9 tables | 0 |
+| `zq-faulty-input` | `change-zq-derivative` | Five errors in the connection file, all listed: errors 1083 and 1085 | 1 |
 
 ## Model Selection Lists
 

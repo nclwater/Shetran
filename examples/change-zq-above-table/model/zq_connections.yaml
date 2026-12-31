@@ -1,0 +1,22 @@
+# Test: the levels rise above the ends of the tables, which are continued as straight lines.
+
+- name: Crummock
+  source: 37
+  target: 39
+  mode: symmetric
+  replace_existing: true
+  table: crummock.txt
+
+- name: Loweswater
+  source: 38
+  target: 36
+  mode: symmetric
+  replace_existing: true
+  table: loweswater.txt
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  table: buttermere.txt

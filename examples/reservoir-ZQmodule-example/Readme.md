@@ -1,8 +1,8 @@
 # Reservoir ZQ module and well abstraction
 
 Cocker at Scalehill (500 m grid) with three lakes. At each lake outlet the
-channel flow is prescribed by a stage–discharge (ZQ) lookup table instead of
-the channel hydraulics. Groundwater abstraction from one well is also
+channel flow is prescribed by stage–discharge (ZQ) tables instead of
+the channel hydraulics, and a gate changes with the level of the lake. Groundwater abstraction from one well is also
 included. This is the longest simulated period in the set.
 
 ## Set-up
@@ -19,31 +19,28 @@ included. This is the longest simulated period in the set.
 
 ## Tested
 
-- The ZQ module (`src/overland_channel/ZQmod.f90`), with 3 tables read from
-  entry 51:
+- ZQ connections ([`mod_zq_network`](../../src/overland_channel/zq/mod_zq_network.f90)), with the three lake outlets in
+  `zq_connections.yaml` (entry 51) and their tables in `zq_tables/`:
 
-  | Table | Lake | Link | Face | Rows |
-  |:-----:|:-----|-----:|-----:|-----:|
-  | 1 | Crummock | 37 | 2 | 4001 |
-  | 2 | Loweswater | 38 | 4 | 7501 |
-  | 3 | Buttermere | 10 | 3 | 1801 |
+  | Lake | Source link | Target link | States |
+  |:-----|-----:|-----:|:-----|
+  | Crummock | 37 | 39 | Low outlet open; closed to one third above 98.56 m |
+  | Loweswater | 38 | 36 | Closed at or below the crest (120.90 m); open |
+  | Buttermere | 10 | 9 | Closed at or below the crest (104.50 m); open |
 
-  The outflow is interpolated linearly between the table rows, at the upstream
-  stage. The active discharge column is chosen
-  from the `ZQ>threshold` headers once a day, at the operation hour (12). The
-  tables as read are echoed to `output_readZQTable.txt`, which is compared.
+  The level of the source link is checked every day at 12:00. A gate needs 1800 s from closed to open (assumed value).
+  The tables come from the old format of this example. Differences to its results: see
+  `docs/time_control/implementation_record_zq/`.
 - Well abstraction (WLD) over several years.
 - Long-run stability (multi-year, about 172 000 steps).
 
-## Using the module in other models
+## Using ZQ connections in other models
 
-Create a ZQ file in the format of `input_cockeratscalehill-500m_customZQs.txt`
-and add it to the rundata file as entry 51:
+Name the connection file in the rundata file as entry 51:
 
 ```text
-51: Weir data
-input_cockeratscalehill-500m_customZQs.txt
+51: ZQ connections
+zq_connections.yaml
 ```
 
-Further details are in the
-[SHETRAN documentation](https://research.ncl.ac.uk/shetran/Documentation.htm).
+Both file formats are described in the user manual, section "Further files".

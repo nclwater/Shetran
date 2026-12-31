@@ -1,0 +1,41 @@
+# Test: the state of the gate of Crummock changes at most daily checks. Invented values.
+
+- name: Crummock
+  source: 37
+  target: 39
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 37
+    quantity: water_level
+    daily_at: 12:00
+  full_travel_s: 1800
+  opening_order: increasing
+  states:
+    - opening: 0.0
+      value: 96.00
+      table: crummock_1.txt
+    - opening: 0.15
+      value: 96.06
+      table: crummock_2.txt
+    - opening: 0.6
+      value: 96.09
+      table: crummock_3.txt
+    - opening: 1.0
+      value: 96.10
+      table: crummock_4.txt
+
+- name: Loweswater
+  source: 38
+  target: 36
+  mode: symmetric
+  replace_existing: true
+  table: loweswater.txt
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  table: buttermere.txt

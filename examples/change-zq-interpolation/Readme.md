@@ -13,7 +13,7 @@ Base model: `reservoir-ZQmodule-example`.
 
 | File | Change |
 |:-----|:-------|
-| `input_cockeratscalehill-500m_customZQs.txt` | Every 500th row (500 mm between rows) |
+| `zq_connections.yaml`, `zq_tables/` | Old tables of the base model, every 500th row (0.5 m between levels at Crummock, 5 m at the two others). Converted to the present format. The table of Buttermere starts at the bed of link 10 (103 m), because a table must not start below it. In the old file, the discharge began at 102 m |
 | `input_cockeratscalehill-500m_frd_hollow.txt` FR20 | `TMAX` 1 → 0.1 h, so that the derivative (`change-zq-derivative`) does not mask the effect |
 | `input_cockeratscalehill-500m_frd_hollow.txt` FR6 | End time → 2010-01-21 (480 h) |
 | `timeseries-P.csv`, `timeseries-PE.csv` | Cut to the simulated period |

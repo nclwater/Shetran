@@ -332,13 +332,14 @@ def check_zq_interpolation() -> tuple[str, str]:
 
 
 def check_zq_above_table() -> tuple[str, str]:
-    time = _fatal_error("change-zq-above-table", 1074)
-    if time is not None:
-        return NOT_REPRODUCED, f"stopped with error 1074 at {time:.2f} h"
+    # the tables are continued as straight lines, so the total is that of `change-zq-derivative`
     status, details = _value_check("change-zq-above-table",
-                                   "Cumulative_Discharge", 5.571, 0.605)
-    n = len(re.findall(r"WARNING\s+1060", _pri_text("change-zq-above-table")))
-    return status, details + f"; {n} warnings 1060 (2 with a /100 cut after 1060)"
+                                   "Cumulative_Discharge", 5.571, 0.408)
+    text = _pri_text("change-zq-above-table")
+    n = {code: len(re.findall(rf"WARNING\s+{code}", text)) for code in (1060, 1087)}
+    if n[1060] > 0 or n[1087] != 3:
+        status = REPRODUCED
+    return status, details + f"; {n[1060]} warnings 1060 (0), {n[1087]} warnings 1087 (3, one per table)"
 
 
 def check_vs_ceta() -> tuple[str, str]:

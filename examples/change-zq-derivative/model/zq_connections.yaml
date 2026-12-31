@@ -1,0 +1,34 @@
+# Converted from the old ZQ file with docs/time_control/questions_zq/scripts/convert_old_zq.py.
+
+- name: Crummock
+  source: 37
+  target: 39
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 37
+    quantity: water_level
+    daily_at: 12:00             # old operation hour 12, start of the run at 0:00
+  full_travel_s: 60             # ASSUMED: the old code has no travel time
+  opening_order: increasing     # ASSUMED: only the axis between the tables
+  states:
+    - opening: 0.0000
+      value: 96.0
+      table: zq_tables/link37_from_96.00.txt
+    - opening: 1.0000
+      value: 98.56
+      value_return: 98.56      # as the old code: the same level in both directions
+      table: zq_tables/link37_from_98.56.txt
+- name: Loweswater
+  source: 38
+  target: 36
+  mode: symmetric
+  replace_existing: true
+  table: zq_tables/link38_from_50.00.txt
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  table: zq_tables/link10_from_50.00.txt

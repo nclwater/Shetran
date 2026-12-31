@@ -1,0 +1,5 @@
+# Buttermere. It ends inside the first sloping interval of the table in change-zq-derivative.
+2 2
+         104.000  104.100
+ 103.000   0.0000   1.6665
+ 104.000   0.0000   1.6665

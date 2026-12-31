@@ -81,5 +81,5 @@ input_cockeratscalehill-500m_visualisation_plan.txt
 output_cockeratscalehill-500m_check_vis_plan.txt                                
 50: HDF output                                                                  
 output_cockeratscalehill-500m_shegraph.h5                                       
-51: Weir data
-input_cockeratscalehill-500m_customZQs.txt
+51: ZQ connections
+zq_connections.yaml

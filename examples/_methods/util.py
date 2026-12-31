@@ -16,7 +16,11 @@ def remove_non_empty_dir(dir_path: str, flag_makeIt: bool = False) -> None:
 
         # delete only the contents of the directory, not the directory itself
         for f in os.listdir(dir_path):
-            os.remove(os.path.join(dir_path, f))
+            fn = os.path.join(dir_path, f)
+            if os.path.isdir(fn) and not os.path.islink(fn):
+                shutil.rmtree(fn)
+            else:
+                os.remove(fn)
     else:
         if os.path.exists(dir_path):
             shutil.rmtree(dir_path)

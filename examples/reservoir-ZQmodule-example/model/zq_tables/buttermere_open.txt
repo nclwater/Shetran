@@ -1,0 +1,7 @@
+# Buttermere, old table 3, its only column: outlet open
+# Columns: water level on the side the water comes from [m]. Rows: water level on the other side [m].
+# Cells: discharge [m3/s]. All rows are equal: the other side has no influence, as in the old file.
+2 3
+          104.500  106.000  110.000
+ 103.000    0.000   50.000   50.000
+ 104.500    0.000   50.000   50.000

@@ -81,10 +81,8 @@ def run_model(fn_shetran: str,
     if dir_diff is not None:
         util.remove_non_empty_dir(dir_diff)
 
-    # copy all the inputs from dir_inputs to the compute directory
-    for f in os.listdir(dir_input):
-        shutil.copy2(os.path.join(dir_input, f),
-                     os.path.join(dir_simulation, f))
+    # copy all the inputs, with their subfolders, to the compute directory
+    shutil.copytree(dir_input, dir_simulation, dirs_exist_ok=True)
 
     # run shetran in the compute directory
     # find the rundata file (must match rundata_*.txt per the source code requirement)

@@ -1,0 +1,5 @@
+# Crummock. It ends inside the first sloping interval of the table in change-zq-derivative.
+2 2
+          96.900   96.950
+  96.000   0.0000   0.0140
+  97.000   0.0000   0.0140

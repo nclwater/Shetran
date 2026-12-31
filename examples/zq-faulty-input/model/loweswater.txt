@@ -1,0 +1,5 @@
+# Loweswater. It ends inside the first sloping interval of the table in change-zq-derivative.
+2 2
+         120.000  120.020
+ 119.400   0.0000   0.0800
+ 120.400   0.0000   0.0800

@@ -13,7 +13,7 @@ Base model: `reservoir-ZQmodule-example`.
 
 | File | Change |
 |:-----|:-------|
-| `input_cockeratscalehill-500m_customZQs.txt` | Every 100th row of the three tables (100 mm between rows instead of 1 mm) |
+| `zq_connections.yaml`, `zq_tables/` | Old tables of the base model, every 100th row (100 mm between levels at Crummock, 1 m at the two others). Converted to the present format, one state per different column |
 | `input_cockeratscalehill-500m_frd_hollow.txt` FR6 | End time → 2010-01-21 (480 h) |
 | `timeseries-P.csv`, `timeseries-PE.csv` | Cut to the simulated period |
 | `temporary.txt` | Removed (not used) |

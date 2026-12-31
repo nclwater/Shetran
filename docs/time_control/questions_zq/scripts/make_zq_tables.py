@@ -3,6 +3,8 @@
 Each discharge column of the old file becomes one table with the fewest source levels within the tolerance.
 Loweswater and Buttermere also get a table for the closed outlet (zeros).
 The format is described in zq_file_formats.md.
+The old file was removed in step 4.2. Get it from the history first:
+    git show 96e4fbc:examples/reservoir-ZQmodule-example/model/input_cockeratscalehill-500m_customZQs.txt
 
 usage: python make_zq_tables.py   (needs numpy)
 """

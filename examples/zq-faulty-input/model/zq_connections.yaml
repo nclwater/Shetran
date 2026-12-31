@@ -1,0 +1,42 @@
+# Test: errors in the input. Every connection has one or two. SHETRAN lists all of them, then it stops.
+
+- name: Crummock
+  source: 37
+  target: 39
+  mode: symmetric
+  replace_existing: true
+  type: controlled
+  check:
+    element: 999                # no such element
+    quantity: water_level
+    daily_at: 12:30             # does not fit the longest step of 1 h
+  full_travel_s: 1800
+  opening_order: increasing
+  states:
+    - opening: 0.0
+      value: 96.00
+      table: crummock_closed.txt
+    - opening: 1.0
+      value: 96.50
+      table: crummock.txt
+
+- name: Loweswater
+  source: 38
+  target: 10                    # no common face with link 38
+  mode: symmetric
+  replace_existing: true
+  table: loweswater.txt
+
+- name: Buttermere
+  source: 10
+  target: 9
+  mode: symmetric
+  replace_existing: true
+  table: buttermere.txt         # starts 1 m below the bed of link 10
+
+- name: Buttermere, second outlet
+  source: 9                     # links 9 and 10 are connected already
+  target: 10
+  mode: symmetric
+  replace_existing: true
+  table: loweswater.txt

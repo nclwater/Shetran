@@ -1,6 +1,6 @@
 """Converts an old ZQ file (entry 51 of the rundata file) into a connection file and table files.
 
-Used once, for the five examples. It stops at a discharge that falls with the level, and leaves the decision to the user.
+Used once, for the examples. Their old files are in the history, up to commit 96e4fbc. It stops at a discharge that falls with the level, and leaves the decision to the user.
 
 usage: python convert_old_zq.py <old file> <new folder> <start hour of the simulation> <link>=<target>:<higher one of the two beds> ...
        python convert_old_zq.py input_customZQs.txt new 0 37=39:96.00 38=36:119.40 10=9:103.00

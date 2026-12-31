@@ -84,6 +84,8 @@ list_long_running = [
     # "zq-short-interval",
     # "zq-discharge-check",
     # "zq-back-and-forth",
+    # "zq-drowned-outlet",
+    # "zq-faulty-input",
     # "timestep-snow-eb-bmetal",
     # "timestep-snow-eb-calm",
     # "timestep-snow-eb-condensation",
@@ -160,6 +162,8 @@ list_medium_runtime = [
     # "zq-short-interval",
     # "zq-discharge-check",
     # "zq-back-and-forth",
+    # "zq-drowned-outlet",
+    # "zq-faulty-input",
     # "timestep-snow-eb-bmetal",
     # "timestep-snow-eb-calm",
     # "timestep-snow-eb-condensation",
@@ -238,6 +242,8 @@ list_short_runtime = [
     "zq-short-interval",
     "zq-discharge-check",
     "zq-back-and-forth",
+    "zq-drowned-outlet",
+    "zq-faulty-input",
     "timestep-snow-eb-bmetal",
     "timestep-snow-eb-calm",
     "timestep-snow-eb-condensation",
@@ -264,8 +270,8 @@ expected_exit_codes = {
     "change-met-end-early": 1,
     # fatal error 1075, the vegetation tables end before the run
     "change-veg-end-early": 1,
-    # fatal error 1074, level above the ZQ table
-    "change-zq-above-table": 1,
+    # fatal error 1083, errors in the file of the ZQ connections
+    "zq-faulty-input": 1,
     # fatal error 1077, snow without temperature files
     "timestep-snow-ta-missing": 1,
     # fatal error 1077, energy budget without wind and radiation
