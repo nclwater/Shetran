@@ -42,7 +42,7 @@ def read_connections(folder: str) -> dict:
 
 def read_outlet(folder: str) -> np.ndarray:
     """Hourly discharge at the catchment outlet."""
-    files = glob.glob(os.path.join(folder, "output_*_discharge_sim_regulartimestep.txt"))
+    files = glob.glob(os.path.join(folder, "output_*_discharge_sim_regulartimestep.*"))
     return np.genfromtxt(files[0], delimiter=",", skip_header=2, usecols=2)
 
 

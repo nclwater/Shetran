@@ -452,6 +452,7 @@ add_module_test(strict_number input SOURCES util/mod_strict_number.f90)
 
 add_module_test(table2d input
     SOURCES util/mod_strict_number.f90 util/mod_table2d.f90
+    LIBRARIES fortran_stdlib::fortran_stdlib_strings
     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data/zq_tables"
 )
 
@@ -459,6 +460,7 @@ add_module_test(field_rules input SOURCES util/mod_field_rules.f90)
 
 add_module_test(yaml input
     SOURCES util/mod_strict_number.f90 util/mod_yaml.f90
+    LIBRARIES fortran_stdlib::fortran_stdlib_strings
     ARGS "${CMAKE_CURRENT_SOURCE_DIR}/yaml/data" "${CMAKE_CURRENT_SOURCE_DIR}/zq_input/data/zq_sample.yaml"
 )
 

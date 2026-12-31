@@ -18,6 +18,7 @@
 !> @endhistory
 MODULE mod_zq_input
 
+   USE stdlib_strings, ONLY: to_string
    USE mod_parameters, ONLY: I_P, R8P, LENGTH_LINE
    USE mod_field_rules, ONLY: field_rules, field_report
    USE mod_table2d, ONLY: table2d, ORDER_RISING
@@ -159,7 +160,7 @@ CONTAINS
       CHARACTER(LEN=*), INTENT(IN) :: place !! Connection and block, or empty.
       CHARACTER(LEN=*), INTENT(IN) :: text !! What is wrong.
 
-      self%errors = self%errors//'line '//integer_text(line)//': '
+      self%errors = self%errors//'line '//to_string(line)//': '
       IF (LEN(place) > 0) self%errors = self%errors//place//': '
       self%errors = self%errors//text//NEW_LINE('A')
 
@@ -340,13 +341,13 @@ CONTAINS
       LOGICAL :: is_controlled, is_valid
       INTEGER(KIND=I_P) :: i
 
-      place = 'connection '//integer_text(number)
+      place = 'connection '//to_string(number)
       text = entry%get_string('name', is_valid)
       IF (LEN(text) > 0) THEN
          place = text
          connection%name = text
          IF (LEN(text) > LENGTH_ZQ_NAME) &
-            CALL self%complain(line_of(entry, 'name'), place, 'name is longer than '//integer_text(LENGTH_ZQ_NAME)//' characters')
+            CALL self%complain(line_of(entry, 'name'), place, 'name is longer than '//to_string(LENGTH_ZQ_NAME)//' characters')
       END IF
 
       ! both decide which fields are needed; if one is missing, the comparison below reports it
@@ -517,7 +518,7 @@ CONTAINS
       CALL rules%add_required([CHARACTER(LEN=7) :: 'opening', 'value', 'table'])
       are_valid = .TRUE.
       DO i = 1, SIZE(states)
-         here = place//', state '//integer_text(i)
+         here = place//', state '//to_string(i)
          IF (i == 2) CALL rules%add_optional(['value_return'])
          ASSOCIATE (block => list%children(i), state => states(i))
             IF (.NOT. self%is_complete(block, rules, here)) THEN
@@ -543,7 +544,7 @@ CONTAINS
 
       direction = MERGE(-1.0_R8P, 1.0_R8P, order == 'decreasing')
       DO i = 2, SIZE(states)
-         here = place//', state '//integer_text(i)
+         here = place//', state '//to_string(i)
          ASSOCIATE (block => list%children(i), state => states(i), before => states(i - 1))
             IF ((order == 'increasing' .OR. order == 'decreasing') .AND. direction*(state%opening - before%opening) <= 0.0_R8P) &
                CALL self%complain(line_of(block, 'opening'), here, 'opening is not strictly '//order//', see opening_order')
@@ -651,23 +652,5 @@ CONTAINS
       IF (hour < 24 .AND. minute < 60) seconds = 3600*hour + 60*minute
 
    END FUNCTION clock_seconds
-
-   !> summary: Text for a whole number.
-   !>
-   !> @history
-   !> | Date | Author | Description |
-   !> |:-----|:-------|:------------|
-   !> | 2026-12-30 | SvB | Initial version. |
-   !> @endhistory
-   PURE FUNCTION integer_text(number) RESULT(text)
-      INTEGER(KIND=I_P), INTENT(IN) :: number !! The number.
-      CHARACTER(LEN=:), ALLOCATABLE :: text
-
-      CHARACTER(LEN=16) :: buffer
-
-      WRITE (buffer, '(I0)') number
-      text = TRIM(buffer)
-
-   END FUNCTION integer_text
 
 END MODULE mod_zq_input

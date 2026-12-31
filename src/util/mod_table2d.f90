@@ -41,6 +41,7 @@
 MODULE mod_table2d
 
    USE mod_parameters, ONLY: I_P, R8P, LENGTH_LINE
+   USE stdlib_strings, ONLY: to_string
    USE mod_strict_number, ONLY: strict_real, strict_integer
 
    IMPLICIT NONE
@@ -165,7 +166,7 @@ CONTAINS
       DO i = 1, n_rows
          CALL next_line(unit, line, number, ios)
          IF (ios /= 0) THEN
-            CALL add_error(errors, integer_text(n_rows)//' rows are announced, but the file has only '//integer_text(i - 1))
+            CALL add_error(errors, to_string(n_rows)//' rows are announced, but the file has only '//to_string(i - 1))
             RETURN
          END IF
          CALL convert_line(line, number, values, 'the row title and one value for each column', errors, is_ok)
@@ -177,7 +178,7 @@ CONTAINS
          CALL next_line(unit, line, number, ios)
          IF (ios /= 0) EXIT
          IF (LEN_TRIM(line) == 0) CYCLE
-         CALL add_error(errors, line_text(number)//'text after the last row; '//integer_text(n_rows)//' rows are announced')
+         CALL add_error(errors, line_text(number)//'text after the last row; '//to_string(n_rows)//' rows are announced')
          EXIT
       END DO
 
@@ -260,8 +261,8 @@ CONTAINS
       END DO
       IF (n /= SIZE(values)) THEN
          is_ok = .FALSE.
-         CALL add_error(errors, line_text(number)//integer_text(n)//' values instead of '// &
-                        integer_text(SIZE(values, KIND=I_P))//' ('//content//')')
+         CALL add_error(errors, line_text(number)//to_string(n)//' values instead of '// &
+                        to_string(SIZE(values, KIND=I_P))//' ('//content//')')
       END IF
       IF (.NOT. is_ok) values = 0.0_R8P
 
@@ -287,22 +288,22 @@ CONTAINS
       errors = ''
       DO j = 2, SIZE(self%column)
          IF (.NOT. has_order(self%column(j - 1), self%column(j), ORDER_STRICT)) &
-            CALL add_error(errors, 'column headers, column '//integer_text(j)//change_text(self%column(j - 1), self%column(j)))
+            CALL add_error(errors, 'column headers, column '//to_string(j)//change_text(self%column(j - 1), self%column(j)))
       END DO
       DO i = 2, SIZE(self%row)
          IF (.NOT. has_order(self%row(i - 1), self%row(i), ORDER_STRICT)) &
-            CALL add_error(errors, 'row titles, row '//integer_text(i)//change_text(self%row(i - 1), self%row(i)))
+            CALL add_error(errors, 'row titles, row '//to_string(i)//change_text(self%row(i - 1), self%row(i)))
       END DO
       DO i = 1, SIZE(self%row)
          DO j = 2, SIZE(self%column)
             IF (.NOT. has_order(self%cell(j - 1, i), self%cell(j, i), order_along_row)) &
-               CALL add_error(errors, 'along the row, '//place_text(i, j)//change_text(self%cell(j - 1, i), self%cell(j, i)))
+               CALL add_error(errors, 'along the row, '//cell_text(i, j)//change_text(self%cell(j - 1, i), self%cell(j, i)))
          END DO
       END DO
       DO i = 2, SIZE(self%row)
          DO j = 1, SIZE(self%column)
             IF (.NOT. has_order(self%cell(j, i - 1), self%cell(j, i), order_down_column)) &
-               CALL add_error(errors, 'down the column, '//place_text(i, j)//change_text(self%cell(j, i - 1), self%cell(j, i)))
+               CALL add_error(errors, 'down the column, '//cell_text(i, j)//change_text(self%cell(j, i - 1), self%cell(j, i)))
          END DO
       END DO
 
@@ -525,7 +526,7 @@ CONTAINS
       INTEGER(KIND=I_P), INTENT(IN) :: number !! Number of the line.
       CHARACTER(LEN=:), ALLOCATABLE :: text
 
-      text = 'line '//integer_text(number)//': '
+      text = 'line '//to_string(number)//': '
 
    END FUNCTION line_text
 
@@ -536,14 +537,14 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
-   PURE FUNCTION place_text(row, column) RESULT(text)
+   PURE FUNCTION cell_text(row, column) RESULT(text)
       INTEGER(KIND=I_P), INTENT(IN) :: row !! Number of the row.
       INTEGER(KIND=I_P), INTENT(IN) :: column !! Number of the column.
       CHARACTER(LEN=:), ALLOCATABLE :: text
 
-      text = 'row '//integer_text(row)//' column '//integer_text(column)
+      text = 'row '//to_string(row)//' column '//to_string(column)
 
-   END FUNCTION place_text
+   END FUNCTION cell_text
 
    !> summary: Text for a change from one value to the next.
    !>
@@ -563,23 +564,5 @@ CONTAINS
       text = TRIM(buffer)
 
    END FUNCTION change_text
-
-   !> summary: Text for a whole number.
-   !>
-   !> @history
-   !> | Date | Author | Description |
-   !> |:-----|:-------|:------------|
-   !> | 2026-12-30 | SvB | Initial version. |
-   !> @endhistory
-   PURE FUNCTION integer_text(number) RESULT(text)
-      INTEGER(KIND=I_P), INTENT(IN) :: number !! The number.
-      CHARACTER(LEN=:), ALLOCATABLE :: text
-
-      CHARACTER(LEN=16) :: buffer
-
-      WRITE (buffer, '(I0)') number
-      text = TRIM(buffer)
-
-   END FUNCTION integer_text
 
 END MODULE mod_table2d

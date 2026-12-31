@@ -30,6 +30,7 @@
 !> @endhistory
 MODULE mod_yaml
 
+   USE stdlib_strings, ONLY: to_string
    USE mod_parameters, ONLY: I_P, R8P
    USE mod_strict_number, ONLY: strict_real, strict_integer
 
@@ -128,7 +129,7 @@ CONTAINS
       CHARACTER(LEN=*), INTENT(IN) :: text !! What is wrong.
       LOGICAL, INTENT(IN), OPTIONAL :: can_continue !! The structure is still known. Default: `.FALSE.`
 
-      self%error = self%error//'line '//number_text(self%lines(i)%number)//': '//text//NEW_LINE('A')
+      self%error = self%error//'line '//to_string(self%lines(i)%number)//': '//text//NEW_LINE('A')
       IF (PRESENT(can_continue)) THEN
          IF (can_continue) RETURN
       END IF
@@ -198,7 +199,7 @@ CONTAINS
             i = VERIFY(text, ' ')
             CALL self%add_line(text_line(i - 1, number, text(i:)))
             n = self%n_lines
-            IF (is_long) CALL self%complain(n, 'the line has more than '//number_text(string_length)//' characters', &
+            IF (is_long) CALL self%complain(n, 'the line has more than '//to_string(string_length)//' characters', &
                                             can_continue=.TRUE.)
             IF (INDEX(text, ACHAR(9)) > 0) CALL self%complain(n, 'a tab is not permitted, only blanks', can_continue=.TRUE.)
             IF (SCAN(text, '"''') > 0) CALL self%complain(n, 'quotes are not permitted', can_continue=.TRUE.)
@@ -265,7 +266,7 @@ CONTAINS
          CALL MOVE_ALLOC(longer, node%children)
 
          IF (node%kind == NODE_LIST) THEN
-            CALL read_item(self, node%children(n + 1), indent)
+            CALL read_list_entry(self, node%children(n + 1), indent)
          ELSE
             CALL read_field(self, node%children, indent)
          END IF
@@ -298,7 +299,7 @@ CONTAINS
    !> |:-----|:-------|:------------|
    !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
-   RECURSIVE SUBROUTINE read_item(self, entry, indent)
+   RECURSIVE SUBROUTINE read_list_entry(self, entry, indent)
       CLASS(parser), INTENT(INOUT) :: self !! The file.
       TYPE(type_node), INTENT(INOUT) :: entry !! Result.
       INTEGER(KIND=I_P), INTENT(IN) :: indent !! Indentation of the list.
@@ -317,7 +318,7 @@ CONTAINS
       END ASSOCIATE
       CALL self%read_node(entry)
 
-   END SUBROUTINE read_item
+   END SUBROUTINE read_list_entry
 
    !> summary: Reads one field of a block into the last place of a list.
    !>
@@ -358,7 +359,7 @@ CONTAINS
       DO k = 1, n - 1
          IF (fields(k)%key == fields(n)%key) THEN
             CALL self%complain(self%i, 'the field "'//fields(n)%key//'" is repeated, first in line '// &
-                               number_text(fields(k)%line), can_continue=.TRUE.)
+                               to_string(fields(k)%line), can_continue=.TRUE.)
             EXIT
          END IF
       END DO
@@ -423,24 +424,6 @@ CONTAINS
       position = INDEX(text//' ', ': ')
 
    END FUNCTION find_colon
-
-   !> summary: Text for a whole number.
-   !>
-   !> @history
-   !> | Date | Author | Description |
-   !> |:-----|:-------|:------------|
-   !> | 2026-12-30 | SvB | Initial version. |
-   !> @endhistory
-   PURE FUNCTION number_text(number) RESULT(text)
-      INTEGER(KIND=I_P), INTENT(IN) :: number !! The number.
-      CHARACTER(LEN=:), ALLOCATABLE :: text
-
-      CHARACTER(LEN=16) :: buffer
-
-      WRITE (buffer, '(I0)') number
-      text = TRIM(buffer)
-
-   END FUNCTION number_text
 
    !> summary: A field of any kind. If it is missing, the result has the kind `NODE_NULL`.
    !>

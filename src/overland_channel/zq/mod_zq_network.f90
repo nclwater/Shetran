@@ -496,34 +496,37 @@ CONTAINS
    SUBROUTINE print_summary(filename)
       CHARACTER(LEN=*), INTENT(IN) :: filename !! Name of the connection file.
 
-      INTEGER(KIND=I_P) :: i, k, m, ios
-      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      INTEGER(KIND=I_P) :: i, k, m
+      CHARACTER(LEN=LENGTH_LINE) :: text
 
-      WRITE (FID_logfile, '(//,A,/,A,/)', IOSTAT=ios, IOMSG=emsg) ' ZQ CONNECTIONS', ' --------------'
-      CALL errstat_write(ios, LOCATION//':print_summary', emsg)
-      WRITE (FID_logfile, '(3X,2A)') 'File: ', filename
+      CALL print_line('')
+      CALL print_line('')
+      CALL print_line(' ZQ CONNECTIONS')
+      CALL print_line(' --------------')
+      CALL print_line('')
+      CALL print_line('   File: '//filename)
       DO i = 1, SIZE(connections)
          ASSOCIATE (c => connections(i))
-            WRITE (FID_logfile, '(/,3X,2A,2(A,I0),2A)') TRIM(c%name), ':', ' link ', c%source, ' to link ', c%target, ', ', &
-               TRIM(MODE_NAMES(c%mode))
+            WRITE (text, '(2(A,I0),2A)') ': link ', c%source, ' to link ', c%target, ', ', TRIM(MODE_NAMES(c%mode))
+            CALL print_line('')
+            CALL print_line('   '//TRIM(c%name)//TRIM(text))
             DO k = 1, SIZE(c%gates)
-               IF (SIZE(c%gates) > 1) WRITE (FID_logfile, '(6X,A)') TRIM(SIDE_NAMES(k) (3:))
+               IF (SIZE(c%gates) > 1) CALL print_line('      '//TRIM(SIDE_NAMES(k) (3:)))
                IF (SIZE(c%gates(k)%states) == 1) THEN
-                  WRITE (FID_logfile, '(6X,2A)') 'Uncontrolled, table ', c%gates(k)%states(1)%filename
+                  CALL print_line('      Uncontrolled, table '//c%gates(k)%states(1)%filename)
                   CYCLE
                END IF
-               WRITE (FID_logfile, '(6X,3A,I0,2(A,F0.3),A,F0.1,A)') 'Controlled by the ', &
+               WRITE (text, '(3A,I0,2(A,F0.3),A,F0.1,A)') 'Controlled by the ', &
                   TRIM(MERGE('discharge  ', 'water level', c%gates(k)%check%quantity == CHECK_DISCHARGE)), ' of element ', &
                   c%gates(k)%check%element, ', first check after ', first_check(k, i), ' h, then every ', &
                   c%gates(k)%check%interval_s/SECONDS_PER_HOUR, ' h; travel time ', c%gates(k)%full_travel_s, ' s'
-               WRITE (FID_logfile, '(9X,A)') '   Opening        Value       Return  Table'
+               CALL print_line('      '//TRIM(text))
+               CALL print_line('            Opening        Value       Return  Table')
                DO m = 1, SIZE(c%gates(k)%states)
                   ASSOCIATE (s => c%gates(k)%states(m))
-                     IF (m == 1) THEN ! its thresholds are not used
-                        WRITE (FID_logfile, '(9X,F10.3,F13.6,13X,2X,A)') s%opening, s%value, s%filename
-                     ELSE
-                        WRITE (FID_logfile, '(9X,F10.3,2F13.6,2X,A)') s%opening, s%value, s%value_return, s%filename
-                     END IF
+                     WRITE (text, '(F19.3,2F13.6)') s%opening, s%value, s%value_return
+                     IF (m == 1) text(33:) = '' ! its thresholds are not used
+                     CALL print_line(text(:47)//s%filename)
                   END ASSOCIATE
                END DO
             END DO
@@ -531,6 +534,24 @@ CONTAINS
       END DO
 
    END SUBROUTINE print_summary
+
+   !> summary: Prints a line to the log file.
+   !>
+   !> @history
+   !> | Date | Author | Description |
+   !> |:-----|:-------|:------------|
+   !> | 2026-12-31 | SvB | Initial version. |
+   !> @endhistory
+   SUBROUTINE print_line(line)
+      CHARACTER(LEN=*), INTENT(IN) :: line !! The line.
+
+      INTEGER(KIND=I_P) :: ios
+      CHARACTER(LEN=LENGTH_LINE) :: emsg
+
+      WRITE (FID_logfile, '(A)', IOSTAT=ios, IOMSG=emsg) line
+      CALL errstat_write(ios, LOCATION//':print_line', emsg, sim_time=UZNOW)
+
+   END SUBROUTINE print_line
 
    !> summary: Chooses new goals, if the present time is that of a check.
    !>
@@ -945,9 +966,9 @@ CONTAINS
    !> @endhistory
    SUBROUTINE zq_print_totals()
 
-      INTEGER(KIND=I_P) :: i, k, ios
+      INTEGER(KIND=I_P) :: i, k
       REAL(KIND=R8P) :: share !! Part of the time with a movement [%].
-      CHARACTER(LEN=LENGTH_LINE) :: emsg
+      CHARACTER(LEN=LENGTH_LINE) :: text
       LOGICAL :: is_first !! The heading is still missing.
 
       IF (.NOT. zq_is_active) RETURN
@@ -956,13 +977,14 @@ CONTAINS
          DO k = 1, SIZE(connections(i)%gates)
             IF (SIZE(connections(i)%gates(k)%states) == 1) CYCLE
             IF (is_first) THEN
-               WRITE (FID_logfile, '(/,A)', IOSTAT=ios, IOMSG=emsg) 'Movements of the gates of the ZQ connections in this run:'
-               CALL errstat_write(ios, LOCATION//':zq_print_totals', emsg)
+               CALL print_line('')
+               CALL print_line('Movements of the gates of the ZQ connections in this run:')
                is_first = .FALSE.
             END IF
             share = 100.0_R8P*watches(k, i)%moving_s/(SECONDS_PER_HOUR*MAX(time_watched, TIME_TOLERANCE))
-            WRITE (FID_logfile, '(3X,2A,2(I0,A),F7.3,A)') place_text(i, k), ': ', watches(k, i)%n_changes, &
-               ' movements, at most ', watches(k, i)%longest_series, ' reversals in a row, moving in ', share, ' % of the time'
+            WRITE (text, '(2(A,I0),A,F7.3,A)') ': ', watches(k, i)%n_changes, ' movements, at most ', &
+               watches(k, i)%longest_series, ' reversals in a row, moving in ', share, ' % of the time'
+            CALL print_line('   '//place_text(i, k)//TRIM(text))
          END DO
       END DO
 
