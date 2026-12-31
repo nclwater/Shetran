@@ -1,7 +1,7 @@
 # Implementation notes for ZQ connections
 
-Collects what is needed to implement the formats in [`zq_file_formats.md`](zq_file_formats.md). **Nothing is implemented in `src/` yet**, see the [work plan](../work_plan02_zq/README.md). A prototype outside of the repository
-runs the complete chain from the YAML file to the discharge, see [Prototype](#prototype).
+**Status: implemented** in steps 0.1 to 4.4 of the [work plan](../work_plan02_zq/README.md), December 2026; results in the [records](../implementation_record_zq/). These notes give the reasons and measurements for the formats in
+[`zq_file_formats.md`](zq_file_formats.md). They describe the state before the implementation, with a [prototype](#prototype) outside of the repos, and are not updated any more.
 
 ## Assessment
 

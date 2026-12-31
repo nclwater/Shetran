@@ -1,6 +1,6 @@
 # Connections with ZQ tables: sample, converted from examples/reservoir-ZQmodule-example.
 #
-# Format: zq_file_formats.md. Not read by SHETRAN yet.
+# Format: zq_file_formats.md. In use in examples/reservoir-ZQmodule-example.
 # Table files: relative to the folder of this file.
 
 - name: Crummock

@@ -97,7 +97,7 @@ SHETRAN consists of 10 main modules
   [SY], [Sediment erosion and transport module (optional)],
   [CM], [Contaminant transport module (optional)],
   [MN], [Nitrate module (optional – requires CM module to be used)],
-  [ZQ], [Reservoir module (optional)],
+  [ZQ], [ZQ connections: reservoirs, weirs and gates (optional)],
 )
 
 == SHETRAN Array Sizes <sec-array-sizes>
@@ -199,7 +199,7 @@ The order of the files and the file unit number correspond to those in @tab-file
     [48], [VP\_IN], [Visualisation\_plan data], [input],
     [49], [VP\_OUT], [Check visualisation plan], [ASCII output],
     [50], [-], [Shegraph HDF output data], [HDF Output],
-    [51], [ZQD], [Weir Data], [input (optional)],
+    [51], [-], [ZQ connections (@sec-zq-file)], [input (optional)],
     [52], [PSLEXTRA], [Water Table points], [input (optional)],
     [53], [MND], [Nitrogen and Carbon data], [input (optional)],
     [54], [MNFC], [External carbon input], [input (optional time-varying)],

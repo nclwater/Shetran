@@ -89,7 +89,7 @@ If one point is not explained: stop and report, do not update.
 | [x] | [4.1](4.01_converter.md) | Conversion of the five old files, once | |
 | [x] | [4.2](4.02_examples.md) | Examples | |
 | [x] | [4.3](4.03_remove_old.md) | Remove `ZQmod` | ifx |
-| [ ] | [4.4](4.04_manuals.md) | Manuals, change notes | |
+| [x] | [4.4](4.04_manuals.md) | Manuals, change notes | |
 | [ ] | [A](4.99_final_check.md) | Final check, merge request | ifx |
 
 **Later, after this plan:** [3.3](3.03_other_faces.md) `one_way`, `replace_existing: false`, grid cells. Until then the program refuses them (1083, "not supported yet"). The number stays free, 3.4 follows 3.2.

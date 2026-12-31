@@ -3,6 +3,8 @@
 How the tables of water level and discharge (reservoirs, weirs, sluices) work in the code. State of the code: `time_step_fac2`, `2ffb465` (document 1) and `438a460` (document 2). **Analysis only:
 nothing in `src/` or `examples/` was changed.**
 
+**Status, December 2026:** the new formats are implemented, see the [work plan](../work_plan02_zq/README.md). The old code that documents 1 and 2 describe is removed. The user manual is binding.
+
 | Question | Short answer |
 |:---------|:-------------|
 | [How are source and destination defined?](01_current_implementation.md#source-and-destination) | The file names one face of one channel link. The destination is the link on the other side of that face. The file has no direction: in each step, the link with the higher water level is the source |
@@ -21,7 +23,7 @@ nothing in `src/` or `examples/` was changed.**
 | [Remove the normal flow between lake and target?](02_direct_connections.md#removing-the-normal-flow-between-lake-and-target) | Feasible for water, prototype runs. The link must stay for its other inflows. Sediment and contaminants need much more work |
 | [Connect two elements with a table of both levels and a zero floor?](02_direct_connections.md#table-connection-between-two-elements) | Feasible. Easy within the same or neighbouring grid rows; further apart only with a delay of one step |
 
-**Proposal for new input files**
+**New input files**
 
 | File | Content |
 |:-----|:--------|

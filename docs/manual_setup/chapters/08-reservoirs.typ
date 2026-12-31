@@ -22,7 +22,7 @@ SHETRAN can model lakes and reservoirs from version 4.5 onwards @hughes2021. Thi
     [Hollow mean DEM], raw("sh500_demmen_tidy.txt"), [ground elevation of the elements, model with lakes],
     [Filled minimum DEM], raw("sh500_demminf_tidy.txt"), [river network (links), standard model],
     [Hollow minimum DEM], raw("sh500_demmin_tidy.txt"), [river network (links), model with lakes],
-    [Elevation-discharge (ZQ) tables for control structures, e.g. dams, weirs, valves], raw("input_cockeratscalehill-500m_\ncustomZQs.txt"), [outflow from lakes and reservoirs],
+    [Elevation-discharge (ZQ) tables for control structures, e.g. dams, weirs, valves], raw("zq_connections.yaml\nzq_tables/"), [outflow from lakes and reservoirs],
     [Time series of abstraction], raw("input_cockeratscalehill-500m_\nabstraction.txt"), [removes water from reservoirs],
   ),
   caption: [Data for lakes and reservoirs],
@@ -93,49 +93,87 @@ In `prepare_files`, the files with `_changes` in their names show the marked cha
 
 == Specify control structures <sec-reservoir-structures>
 
-Outflow structures such as dams and weirs can be complex, and their operation can change with time. They are described by tables of water level and discharge (ZQ tables).
+Outflow structures such as dams and weirs can be complex, and their operation can change with time. They are described by ZQ connections: tables of water level and discharge that replace the channel flow between two links.
+All fields and rules of the files are in #manual-ref("user", "sec-zq-file").
 
-- Create the file with the ZQ tables with a script or a spreadsheet, and save it as a text file with spaces between the columns.
-- Enter the file name under number 51 in the rundata file:
+*Steps.*
 
-```
-51: Weir data
-input_cockeratscalehill-500m_customZQs.txt
-```
-
-The file can contain several tables, for catchments with more than one outlet. Each table starts with information on its position and operation. For example:
++ Find the element numbers of the outlet link of the lake (the source) and of the next link downstream (the target), and the bed elevations of both.
++ Write a table file with the discharge for each water level at the source. If the outlet has several positions, write one table for each.
++ Write the connection file.
++ Enter its name under number 51 in the rundata file:
 
 ```
-: NUMBER OF ZQ TABLES NEEDED
-3
-: ZQ TABLE REFERENCE NUMBER
-1
-: ZQ TABLE LINK NUMBER
-37
-: ZQ TABLE FACE NUMBER
-2
-: ZQ TABLE OPERATION HOUR
-12
-: ZQ TABLE NUMBER OF ROWS
-4001
- ZQ TABLE1 Crummock
-Z ZQ>96.00 ZQ>98.10 ZQ>98.50 ZQ>98.56
-96.000 0.000 0.000 0.000 0.000
+51: ZQ connections
+zq_connections.yaml
 ```
 
-The number of tables appears only once, at the start of the file. All other lines are repeated for each table. For the exact format see #manual-ref("user", "sec-zq-file").
+*Example.* #example("reservoir-ZQmodule-example") contains three connections: the weir with a gate at Crummock, and the lake outlets of Buttermere and Loweswater. This is the entry for Crummock:
 
-The header of the table contains `Z` and at least one `ZQ` column. Each column is named after the lowest water level at which it is valid. For example, `ZQ>95.00` holds the discharges for when the water level of the reservoir is higher than 95 m above Ordnance Datum.
-Each day at the operation hour the column for the current water level is activated. For the following 24 hours the discharge is looked up in this column for the current water level.
-The hour of operation H is counted differently from what one would expect, as the column changes 24 − H hours after the start of each day of the simulation; see the box in #manual-ref("user", "sec-zq-file").
+```
+- name: Crummock
+  source: 37                    # element number of the outlet link of the lake
+  target: 39
+  mode: symmetric
+  replace_existing: true        # the table replaces the channel flow between 37 and 39
+  type: controlled
+  check:
+    element: 37
+    quantity: water_level
+    daily_at: 12:00
+  full_travel_s: 1800
+  opening_order: decreasing     # the low outlet closes when the lake rises
+  states:
+    - opening: 1.000
+      value: 96.00
+      table: zq_tables/crummock_from_96.00.txt
+    - opening: 0.333
+      value: 98.56              # above it, the low outlet closes to one third
+      value_return: 98.559
+      table: zq_tables/crummock_from_98.56.txt
+```
 
-The number of rows is free, but they must cover all water levels that may occur in the simulation: above the last row the simulation stops with error 1074. The interval should be small enough to avoid large steps in the discharge. An interval of 0.001 m has given good results.
+If the outlet does not change, leave out `type` and everything from `check` on, and name one `table`. The example #example("zq-link-to-link") is of this kind.
+
+*Where a table has to start.* The first water level of a table is the last one without discharge, for example the crest of a weir. It must not be below the bed of the links, otherwise water would leave an empty link; the program stops with an error.
+The first row title is the higher one of the two beds. If the water level downstream has no influence, use two equal rows.
+
+*Water levels of the table.* The discharge is interpolated, so a few levels are enough: straight parts need only their ends, and curved parts need more. The highest level should be above all levels that occur. Above it, the table is continued as a straight line, with warning 1087.
+
+*Other links at the source and target.* Links that join the outlet link of the lake are assumed to be there on purpose; the program does not report them.
+Their water raises the level of this link, passes through the table together with that of the lake, and is held back with it if the gate closes. It can also flow into the lake.
+If a tributary must bypass the outlet, it has to join the river below the target link.
+
+*Thresholds of a gate.*
+
+- `value` is the threshold for a rising level, `value_return` that for a falling one. Choose both. The default for `value_return` is only 0.001 m below `value`, a protection against rounding.
+- The discharge through the gate changes the level that is checked. If the two thresholds are close to each other, the gate opens and closes all the time. The distance should be larger than the change of the level between two checks that is caused by the gate itself.
+- Warning 1086 shows that a gate goes back and forth. The file with the output of the connections (`output_..._zq_connections.csv`) shows its movements.
+
+*Time between checks.*
+
+- Use the interval of the real operation, e.g. once a day.
+- `interval_s` below TMAX shortens all timesteps of the simulation. An interval of 900 s instead of 1 hour needs up to four times as many steps.
+- While a gate moves, the steps are shorter than `full_travel_s`. A gate that moves often and slowly therefore costs time as well.
+
+*Outlets that drown.* The discharge in a table must not fall when the level downstream rises. An outlet that drowns can be described by a gate that is controlled by the level of the target:
+
+- `check: element` is the target, `opening_order: decreasing`;
+- the first state has the table of the free outlet. Each further state has the table for one range of the target level, computed for the middle of the range;
+- check often, e.g. every hour. The interval is more important than the number of states. For the lake Buttermere, ranges of 0.4 m were sufficient;
+- `opening` is then only the order of the tables, not the position of a gate.
+
+See #example("zq-drowned-outlet").
+
+*Tables for a channel.* A table can also describe a steep channel: compute the discharge of the source link for a series of levels with the equation that SHETRAN uses for channels, and list more levels at small depths, where the discharge is strongly curved.
+#example("zq-link-to-link") gives the results of the normal channel flow in this way. This is possible only if the bed falls so much that the level downstream has almost no influence. A flat channel with backwater cannot be described.
+
+*Travel time.* `full_travel_s` is the time for a change of the opening by 1. Use the real value if it is known. Short times (at least 60 s) need short timesteps, long times delay the effect.
 
 #changelog(
-  ("cd2002e", "2026-12-23", [Water level above the last row: error 1074]),
+  ("2b3505b", "2026-12-30", [Connection file and table files replace the file with the reservoir and weir tables; levels above a table no longer stop the program]),
+  ("b4b1ba6", "2026-12-31", [The old file is no longer read: error 1083]),
 )
-
-*Example.* #example("reservoir-ZQmodule-example") contains three tables: for the dynamic weir at Crummock and for the lake outlets of Buttermere and Loweswater.
 
 == Add abstractions <sec-reservoir-abstraction>
 

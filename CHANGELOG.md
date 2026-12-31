@@ -5,7 +5,7 @@
 Input that led to wrong results or a crash without a message now stops the run:
 
 - met and boundary series, and vegetation tables, that end before the run (error 1075)
-- levels above the sluice (ZQ) table (error 1074)
+- a file of ZQ connections or one of its tables with errors (errors 1083 to 1085)
 - input that exceeds a fixed array size (error 1076)
 - input options that cannot work together (error 1077)
 - a snow pack that is not finite, or with too many meltwater slugs (error 1078)
@@ -57,6 +57,21 @@ Hotstart:
 - a restart with meltwater in transit in the snow pack no longer crashes
 - a dump whose time was edited by hand is rejected (error 1080)
 - new: a dump can be the initial state of a new run, at the start of the run (mode 1) or at a given date (mode 2). The mode and the date are at the end of line FR26; lines without them work as before. This replaces the editing of the time in the hot file
+
+Reservoirs, weirs and gates (ZQ connections):
+
+- **new file formats, the old ZQ tables are no longer read** (error 1083). Entry 51 of the rundata file now names a connection file (YAML), which names one table file for each state of a gate. The formats are in the user manual, section "ZQ connections", the setup in the setup manual
+- the tables have the water levels of both sides, for flow in both directions. The discharge is interpolated linearly between the rows and columns. Before, it was taken from the first row that was not below the water level
+- gates: the state depends on the water level or discharge of any element, checked once a day or in an interval. The gate moves with a given travel time, and has separate thresholds for opening and closing. Before, the column of the table changed at once, at an operation hour that was not the hour of the day
+- levels above a table no longer stop the run. The table is continued as a straight line, with warning 1087
+- new output file `output_<name>_zq_connections.csv` with levels, openings and discharges. `output_readZQTable.txt` is gone
+- warning 1086 if a gate goes back and forth at nearly every check
+- openings are part of the hotstart file, so restarted runs are exact
+- **the results of models with ZQ tables change**, for three reasons: the solution uses the slope of the table and interpolates (before, the outflow was too high and depended on the time step); the water levels in lakes, see the next section (before, the applied discharge of one lake was 39 % above that of its table); and the new control of the gates. In `reservoir-ZQmodule-example`, the highest discharge falls from 80.8 to 76.9 m³/s, and the total discharge by less than 0.01 %
+
+Overland and channel flow:
+
+- almost equal water levels in neighbouring elements, as in lakes, are now solved with a slope that fits the flow. Before, these levels jumped by some millimetres from step to step. **Models with lakes or ponded water change slightly**, also without ZQ connections: the mean discharge stays the same, single hours can differ, in the examples by at most 0.003 m³/s, and up to 3.8 m³/s on steep recessions in `reservoir-step1-standard` and `reservoir-step2-lakes` (1−NSE of the hourly discharge below 0.0001)
 
 Boundary series:
 

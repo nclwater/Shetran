@@ -1,41 +1,49 @@
 #import "../../manual_common/links.typ": manual-ref
 
-= Reservoir Module <ch-reservoir-code>
+= ZQ Connections <ch-reservoir-code>
 
-The module `ZQmod` (`src/overland_channel/ZQmod.f90`) calculates the outflow of reservoirs and weirs from tables of water level and discharge (ZQ tables). It was added in 2020. #manual-ref("theory", "ch-reservoir") describes the method, #manual-ref("setup", "ch-reservoirs") the setup and #manual-ref("user", "sec-zq-file") the format of the file.
+ZQ connections calculate the discharge between two channel links from tables, for example at the outlet of a lake. #manual-ref("theory", "ch-reservoir") describes the method, #manual-ref("setup", "ch-reservoirs") the setup and #manual-ref("user", "sec-zq-file") the format of the files.
+
+== Modules
+
+Each module uses only those above it. The modules in `src/util` contain nothing about ZQ connections.
+
+#figure(
+  table(columns: (6.2cm, 1fr), align: left,
+    table.header([Module], [Contents]),
+    [`src/util/mod_table2d`], [type `table2d`: table with two axes; reading, checks, interpolation with slopes],
+    [`src/util/mod_field_rules`], [type `field_rules`: required and optional fields],
+    [`src/util/mod_yaml`], [type `type_node`: reads a part of YAML],
+    [`src/overland_channel/zq/mod_zq_gate`], [type `zq_gate`: states, selection of a state, movement, interpolation between tables],
+    [`.../mod_zq_connection`], [type `zq_connection`: two elements, mode, one or two gates],
+    [`.../mod_zq_input`], [reads the connection file and its tables, and collects all errors],
+    [`.../mod_zq_watch`], [type `zq_watch`: counts the movements, warning for a gate that goes back and forth],
+    [`.../mod_zq_network`], [all connections of the model: checks against the model, control, discharge, output, state],
+  ),
+  caption: [Modules of the ZQ connections],
+) <tab-zq-modules>
 
 == Connection with the other modules
 
-+ `FROPEN` in `FRmod` opens the file under number 51 of the rundata file. If there is no file name, the variable `iszq` is false and the module is not used.
-+ `FRINIT` in `FRmod` calls `ReadZQTable`, which reads all tables. It also writes them to `output_readZQTable.txt`, so that they can be checked.
-+ `OCQDQ` in `OCQDQMOD` calculates the flow through each face of the elements. For each face between two links it checks whether the link and the face, seen from either side, are those of a table. If so, it sets the type of the flow to 12, for a ZQ table, and `ZQTableRef` to the number of the table.
-+ For this type, `OCQLNK` in `OCmod2` calls `get_ZQTable_value`, which returns the discharge for the water level upstream, and calculates the derivative of the discharge that the solver needs.
-
-The derivative with respect to the upstream water level is $50 dot 1.5 sqrt(d)$, where $d$ is the depth of the water above the sill (`ZQweirSill`), and the derivative with respect to the downstream level is zero. This works for the example of Crummock. The stability during sudden changes should be tested for other cases, e.g. a reservoir with a small area.
+`mod_zq_network` is the only one of these modules that the rest of the program uses. If there is no file under number 51 of the rundata file, `iszq` and `zq_is_active` are false.
 
 #figure(
-  table(columns: (4cm, 1fr), align: left,
-    table.header([Variable in `AL_D`], [Meaning]),
-    [`zqd`], [unit number of the file, 51],
-    [`iszq`], [true if there is a file],
-    [`NoZQTables`], [number of tables],
-    [`ZQTableLink`, `ZQTableFace`], [link and face of each table],
-    [`ZQweirSill`], [sill level of each table],
-    [`ZQTableRef`], [number of the table for the present link and face (`ZQmod` has a private variable of the same name)],
+  table(columns: (4.2cm, 5cm, 1fr), align: left,
+    table.header([Called from], [Procedure], [Effect]),
+    [`FRINIT` in `FRmod`], [`zq_open`], [reads and checks all files],
+    [`TMSTEP` in `rest`], [`zq_choose_goals`], [selects the states, if the step starts at the time of a check],
+    [`TMSTEP` in `rest`], [`zq_step_limit`], [longest step while a gate moves],
+    [`OCQDQ` in `OCQDQMOD`], [`zq_move_gates`], [moves the gates, once for each attempt of a step],
+    [`OCQDQ` in `OCQDQMOD`], [`zq_on_face`, `zq_discharge`], [discharge and derivatives for a face],
+    [`print_oc_step` in `OCmod`], [`zq_finish_step`], [checked discharges and warnings, for accepted steps only],
+    [`oc_state` in `OCmod`], [`zq_state`], [state for the hotstart file and for repeated steps],
+    [`FRmod`], [`zq_open_output`, `zq_add_output`, `zq_write_output`, `zq_output_state`], [regular output],
+    [`extra_output` in `rest`], [`zq_print_totals`], [movements of all gates, at the end],
   ),
-  caption: [Shared variables of the reservoir module],
-) <tab-zq-variables>
+  caption: [Calls of `mod_zq_network`],
+) <tab-zq-calls>
 
-== FORD pages
+*Order in a step.* The states are selected before the state of the model is saved for a repeat, and the gates move after that. So a repeated step undoes the movement, but does not select again.
 
-#figure(
-  table(columns: (5.5cm, 1fr), align: left,
-    table.header([Page], [Contents]),
-    [module `zqmod`], [purpose, assumptions on the format of the tables, history],
-    [procedure `readzqtable`], [layout of the file and how each item is used],
-    [procedure `get_zqtable_value`], [choice of the column and of the row],
-    [module `ocqdqmod`, procedure `ocqdq`], [types of flow between two elements],
-    [module `ocmod2`, procedure `ocqlnk`], [flow between two links, derivative for ZQ tables and note on the stability],
-  ),
-  caption: [FORD pages on the reservoir module],
-) <tab-zq-ford>
+*Tests.* The unit tests are in `test/table2d`, `test/field_rules`, `test/yaml`, `test/zq_gate`, `test/zq_connection`, `test/zq_input` and `test/zq_watch`. The examples `zq-*` test the whole.
+With the environment variable `SHETRAN_TEST_ZQ=1`, the program writes the levels and discharges of every step to `zq_test.csv`, which `examples/check_zq_connections.py` evaluates.

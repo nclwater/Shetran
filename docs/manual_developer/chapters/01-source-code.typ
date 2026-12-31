@@ -16,7 +16,7 @@ SHETRAN is written in Fortran. The source code is in the folder `src`, with one 
     [`core`], [array limits, constants, kinds and shared state], [`sglobal`, `mod_parameters`, `AL_C`, `AL_D`, `AL_G`],
     [`evapotranspiration`], [interception and evapotranspiration], [`ETmod`],
     [`snow`], [snowmelt], [`SMmod`],
-    [`overland_channel`], [overland and channel flow, reservoirs], [`OCmod`, `OCmod2`, `OCQDQMOD`, `ZQmod`],
+    [`overland_channel`], [overland and channel flow, reservoirs], [`OCmod`, `OCmod2`, `OCQDQMOD`, `mod_zq_network`],
     [`subsurface`], [variably saturated subsurface], [`VSmod`],
     [`sediment`], [erosion and sediment transport], [`SYmod`],
     [`contaminant`], [contaminant transport], [`CMmod`],

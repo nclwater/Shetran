@@ -1,6 +1,6 @@
 # File formats for ZQ connections
 
-Two kinds of files: one **connection file** (YAML) and one **table file** (text) per state. Status: **proposal, not read by SHETRAN yet.** A prototype reads both.
+Two kinds of files: one **connection file** (YAML) and one **table file** (text) per state. **Status: implemented**, December 2026. The user manual, section "ZQ connections", is binding from now on.
 
 * Sample: [`zq_sample.yaml`](zq_sample.yaml) and [`zq_tables/`](zq_tables/), converted from `examples/reservoir-ZQmodule-example` with
   [`scripts/make_zq_tables.py`](scripts/make_zq_tables.py).
