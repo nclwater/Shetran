@@ -58,7 +58,7 @@ MODULE mod_zq_network
 
    IMPLICIT NONE
    PRIVATE
-   PUBLIC :: zq_is_connection_file, zq_open, zq_choose_goals, zq_step_limit, zq_move_gates, zq_on_face, zq_discharge
+   PUBLIC :: zq_open, zq_choose_goals, zq_step_limit, zq_move_gates, zq_on_face, zq_discharge
    PUBLIC :: zq_finish_step, zq_state, zq_open_output, zq_add_output, zq_write_output, zq_output_state, zq_print_totals
 
    LOGICAL, PUBLIC, PROTECTED :: zq_is_active = .FALSE. !! The model has a connection file.
@@ -92,14 +92,14 @@ MODULE mod_zq_network
 
 CONTAINS
 
-   !> summary: Whether the ending of a file name is that of a connection file. Others have the old format.
+   !> summary: Whether the ending of a file name is that of a connection file.
    !>
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
    !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
-   PURE LOGICAL FUNCTION zq_is_connection_file(filename) RESULT(is_connection_file)
+   PURE LOGICAL FUNCTION is_connection_file(filename)
       CHARACTER(LEN=*), INTENT(IN) :: filename !! Name of the file.
 
       CHARACTER(LEN=:), ALLOCATABLE :: ending
@@ -107,7 +107,7 @@ CONTAINS
       ending = TRIM(filename(INDEX(filename, '.', BACK=.TRUE.) + 1:))
       is_connection_file = ANY(ending == [CHARACTER(LEN=4) :: 'yaml', 'yml', 'YAML', 'YML'])
 
-   END FUNCTION zq_is_connection_file
+   END FUNCTION is_connection_file
 
    !> summary: Reads the connection file and checks it against the model. All errors are printed before the run stops.
    !>
@@ -127,6 +127,9 @@ CONTAINS
       CHARACTER(LEN=LENGTH_LINE) :: emsg
       INTEGER(KIND=I_P) :: i, ios, n_bad_tables
 
+      IF (.NOT. is_connection_file(filename)) CALL RAISE_ERROR(ERRLVL_fatal, 1083, FID_logfile, 0, 0, &
+         'ZQ connections, '//filename//': a file with the ending yaml or yml is needed. The old format of the ZQ tables is '// &
+         'no longer read. See the user manual, section "ZQ connections".', UZNOW)
       CALL read_zq_input(filename, connections, tables, errors)
       zq_is_active = .TRUE.
 
@@ -970,7 +973,7 @@ CONTAINS
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
-   !> | 2026-12-30 | SvB | Initial version, from [[zqmod]]. |
+   !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
    SUBROUTINE open_test_output()
 
@@ -994,7 +997,7 @@ CONTAINS
    !> @history
    !> | Date | Author | Description |
    !> |:-----|:-------|:------------|
-   !> | 2026-12-30 | SvB | Initial version, from [[zqmod]]. |
+   !> | 2026-12-30 | SvB | Initial version. |
    !> @endhistory
    SUBROUTINE write_test_output()
 

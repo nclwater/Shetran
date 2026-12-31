@@ -444,7 +444,6 @@ add_module_test(lake_levels oc
         util/mod_state_store.f90
         util/mod_time_control.f90
         core/state/AL_D.f90
-        overland_channel/ZQmod.f90
         overland_channel/OCmod2.f90
     LIBRARIES fortran_stdlib::fortran_stdlib_strings
 )

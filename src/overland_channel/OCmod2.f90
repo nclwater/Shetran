@@ -45,10 +45,8 @@
 !>
 !> Weir routines use the manual's `OC38`-`OC41` weir coefficient, sill
 !> elevation, downstream water level, and submerged-flow ratio in the
-!> horizontal-crest weir solver [[qweir]]. Reservoir/channel links may instead
-!> obtain discharge from [[zqmod]] rating tables through `get_ZQTable_value`; in
-!> those cases discharge is a tabulated stage-discharge lookup rather than a
-!> direct conveyance or weir calculation.
+!> horizontal-crest weir solver [[qweir]]. The faces of ZQ connections do not come
+!> here: [[ocqdqmod:ocqdq]] takes their discharge from [[mod_zq_network]].
 !>
 !> @history
 !>
@@ -70,8 +68,6 @@ MODULE OCmod2
    USE MOD_ERROR, ONLY: errstat_alloc, errstat_dealloc, RAISE_ERROR, ERRLVL_warn, FID_logfile
    USE mod_time_control, ONLY: UZNOW, time_report_value, time_report_failure, STEP_DEPTH_CREATED
 
-   USE ZQmod, ONLY: get_ZQTable_value
-   USE AL_D, ONLY: ZQTableRef
    IMPLICIT NONE
 
    DOUBLEPRECISION, PARAMETER   :: F23 = 2.0D0/3.0D0      !! Exponent \(2/3\) used in Strickler conveyance.
@@ -1123,17 +1119,6 @@ CONTAINS
    !> level `ZI(LO)`, then stores the returned derivatives for the high- and
    !> low-level arguments.
    !>
-   !> Reservoir/ZQ links (`NTYPE=12`) use the configured ZQ table rather than
-   !> the conveyance formula:
-   !>
-   !> \[
-   !> Q_{LO}=ZQ(ZI_{HI}),
-   !> \]
-   !>
-   !> through `get_ZQTable_value`, which also returns the slope of the table for
-   !> \(DQ_{LO,HI}\). The lower level has no influence: \(DQ_{LO,LO}=0\). If both
-   !> levels are equal, there is no flow.
-   !>
    !> All other link-link exchanges use upstream-link channel conveyance.
    !> With \(L=LI_0+LI_1\), [[occode]] supplies upstream conveyance \(C\) and
    !> derivative \(C_H\), using the cross-section table indexed by
@@ -1172,9 +1157,10 @@ CONTAINS
    !> | 1998-02-26 | RAH | 4.2 | Changed weir coefficient handling to an array through [[qweir]]. |
    !> | 1998-04-03 | RAH | 4.2 | Removed local `ALPHA`; replaced common-block inputs with arguments; replaced scalar outputs with arrays; simplified conveyance/derivative locals; skipped conveyance calculation for internal weirs; introduced `HI`/`LO` branch handling; used smoothed derivative terms. |
    !> | 1998-04-24 | RAH | 4.2 | Removed element arguments, added cross-section table/roughness/width/area inputs, and updated [[occode]] argument order. |
-   !> | 2020-05-20 | SB | - | Added ZQ-table reservoir/channel link branch using `get_ZQTable_value`. |
+   !> | 2020-05-20 | SB | - | Added a branch for reservoir links with ZQ tables. |
    !> | 2026-04-11 | SvB | - | Isolated the `QWEIR` sill-branch output from the `DQ` array through local `RDUM` to avoid aliasing the array element being written. |
    !> | 2026-12-30 | SvB | - | ZQ tables: slope of the table instead of `50*1.5*SQRT(Z - sill)`; no flow at equal levels. |
+   !> | 2026-12-31 | SvB | - | Removed the ZQ tables, see [[mod_zq_network]]. |
    !> @endhistory
    SUBROUTINE OCQLNK(NTYPE, LI, ZGI, STR, CW, XA, JXSWORK, AFROMCOCBCD, ZI, Q, DQ)
 
@@ -1221,15 +1207,6 @@ CONTAINS
          ! AD aliasing fix: rdum isolates the output variable from DQ array memory
          CALL QWEIR(ZI(HI), ZSILL, ZI(LO), COEFF, SUBRIO, Q(LO), DQ(LO, HI), RDUM)
          DQ(LO, LO) = RDUM
-
-         ! ***ZQ Module 200520
-      ELSE IF (NTYPE == 12) THEN
-         Q(LO) = GET_ZQTABLE_VALUE(ZQTABLEREF, ZI(HI), DQ(LO, HI))
-         DQ(LO, LO) = 0.0_R8P
-         IF (ISZERO(DZ)) THEN ! equal levels
-            Q(LO) = 0.0_R8P
-            DQ(LO, HI) = 0.0_R8P
-         END IF
 
          ! Standard Channel Flow
       ELSE

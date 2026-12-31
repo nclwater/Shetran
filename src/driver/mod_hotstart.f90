@@ -104,7 +104,7 @@ MODULE mod_hotstart
    CHARACTER(LEN=*), PARAMETER :: DIMENSION_NAMES(7) = [CHARACTER(LEN=20) :: 'columns (NX)', 'rows (NY)', 'elements', &
                                                         'channel links', 'cells in a column', 'soil types', 'vegetation types']
    CHARACTER(LEN=*), PARAMETER :: COMPONENT_NAMES(5) = [CHARACTER(LEN=20) :: 'snow', 'sediment', 'contaminants', &
-                                                        'nitrate', 'sluice (ZQ) tables']
+                                                        'nitrate', 'ZQ connections']
    CHARACTER(LEN=*), PARAMETER :: STEP_NAMES(3) = [CHARACTER(LEN=5) :: 'TMAX', 'PALFA', 'PMAX']
 
    REAL(KIND=R8P) :: next_dump = -1.0_R8P !! Time of the next regular dump [h]; negative before the first step.

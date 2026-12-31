@@ -48,7 +48,7 @@ MODULE ocqdqmod
    USE SGLOBAL
    USE AL_C ,     ONLY : ICMRF2, CWIDTH, DHF, ZBFULL, CLENTH
    USE AL_G ,     ONLY : ICMREF, ICMXY
-   USE AL_D ,     ONLY : DQ0ST, DQIST, DQIST2, NOCBCC, NOCBCD, NoZQTables,ZQTableRef, ZQTableLink,ZQTableFace
+   USE AL_D ,     ONLY : DQ0ST, DQIST, DQIST2, NOCBCC, NOCBCD
    USE OCmod2 ,   ONLY : GETHRF, OCQMLN, SETQSA, OCQBNK, OCQGRD, OCQLNK, OCQBC
    USE mod_zq_network, ONLY: zq_move_gates, zq_on_face, zq_discharge
 
@@ -117,12 +117,7 @@ CONTAINS
    !> value feeds [[ocmod2:ocqbnk]], [[ocmod2:ocqgrd]], [[ocmod2:ocqlnk]], or
    !> [[ocmod2:ocqmln]] in place of [[fstr]]'s directional roughness.
    !>
-   !> If either side of a link-link face matches a configured ZQ table
-   !> (`ZQTableLink`, `ZQTableFace`), `OCQDQ` sets `ZQTableRef` and dispatches
-   !> the face as boundary type `12`, so [[ocmod2:ocqlnk]] obtains discharge
-   !> from the ZQ rating table instead of the ordinary link-link equation.
-   !>
-   !> With a connection file, the gates move once at the start, and
+   !> ZQ connections: the gates move once at the start, and
    !> [[mod_zq_network:zq_discharge]] replaces the link-link equation on the
    !> faces of the connections.
    !>
@@ -268,16 +263,6 @@ CONTAINS
                   ELSE
                      itemp = MAX(1, NBC)
                      
-                     ! ZQ Module 200520: override with a configured ZQ rating table, if this face has one
-                     DO i = 1, NoZQTables
-                        IF (((ielu == ZQTableLink(i)) .AND. (IFACE == ZQTableFace(i))) .OR. &
-                            ((JEL == ZQTableLink(i)) .AND. (JFACE == ZQTableFace(i)))) THEN
-                           ZQTableRef = i
-                           NTYPE = 12
-                        END IF
-                     END DO
-                     ! ZQ Module 200520 end
-
                      i = zq_on_face(ielu, IFACE)
                      IF (i > 0) THEN ! the table of a connection replaces the channel flow
                         CALL zq_discharge(i, ielu, ZI, QJ, DQ)

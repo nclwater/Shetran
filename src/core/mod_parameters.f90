@@ -14,7 +14,7 @@
 !>
 !> | Parameter group | Current use outside this module |
 !> |:----------------|:--------------------------------|
-!> | `R8P`, `I_P` | Numeric declarations in [[sglobal]], [[mod_load_filedata]], and [[zqmod]]. |
+!> | `R8P`, `I_P` | Numeric declarations in [[sglobal]] and [[mod_load_filedata]]. |
 !> | `LENGTH_FILEPATH`, `LENGTH_LINE` | Path, command-line, and diagnostic buffers in `SGLOBAL` and [[getdirqq]]. |
 !> | `LENGTH_LINELONG` | Diagnostic-detail buffers in [[visualisation_read_parser]]; messages with a file name in [[mod_time_series]] and [[mnmod]]. |
 !> | `LENGTH_LINEVERYLONG`, `LENGTH_TEXT_R8P` | Initial capacity and per-value width of the dated meteorological record buffer in [[rest]]. |

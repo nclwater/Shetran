@@ -88,7 +88,7 @@ If one point is not explained: stop and report, do not update.
 | [x] | [3.5](3.05_warning_output.md) | Warning for back and forth, output | ifx |
 | [x] | [4.1](4.01_converter.md) | Conversion of the five old files, once | |
 | [x] | [4.2](4.02_examples.md) | Examples | |
-| [ ] | [4.3](4.03_remove_old.md) | Remove `ZQmod` | ifx |
+| [x] | [4.3](4.03_remove_old.md) | Remove `ZQmod` | ifx |
 | [ ] | [4.4](4.04_manuals.md) | Manuals, change notes | |
 | [ ] | [A](4.99_final_check.md) | Final check, merge request | ifx |
 

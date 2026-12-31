@@ -5,8 +5,7 @@
 !> components. [[frmod]] establishes the grid, run controls, component flags,
 !> file metadata, hotstart state, and water-balance calendar. [[rest]] updates
 !> meteorological forcing and timestep control; [[etmod]], [[smmod]],
-!> [[ocmod]], and [[ocqdqmod]] produce the process arrays; [[zqmod]] allocates
-!> the optional reservoir-table metadata.
+!> [[ocmod]], and [[ocqdqmod]] produce the process arrays.
 !>
 !> Fixed arrays retain compile-time capacity bounds. Active element, link,
 !> meteorological-site, rainfall-station, vegetation, legacy-result-set, and OC
@@ -90,7 +89,6 @@ MODULE AL_D
    INTEGER, PARAMETER :: TAH = 45      !! Maximum-air-temperature time-series input unit.
    INTEGER, PARAMETER :: TAL = 46      !! Minimum-air-temperature time-series input unit.
    INTEGER, PARAMETER :: disextra = 47 !! Input unit selecting additional discharge element/face points.
-   INTEGER, PARAMETER :: zqd = 51      !! ZQ reservoir/weir-table data input unit.
    INTEGER, PARAMETER :: pslextra = 52 !! Input unit selecting additional phreatic-surface elements.
 
 ! Static integer controls.
@@ -107,8 +105,6 @@ MODULE AL_D
    INTEGER :: NYM1       !! Active grid helper value `NY-1`.
    INTEGER :: NXEP1      !! Capacity helper value `NXE+1`.
    INTEGER :: NYEP1      !! Capacity helper value `NYE+1`.
-   INTEGER :: NoZQTables !! Number of reservoir ZQ tables read from `zqd`.
-   INTEGER :: ZQTableRef !! Index of the ZQ table selected for the current link-face calculation.
    INTEGER, PARAMETER :: NXE = NXEE !! Legacy x workspace capacity alias.
    INTEGER, PARAMETER :: NYE = NYEE !! Legacy y workspace capacity alias.
 
@@ -160,7 +156,7 @@ MODULE AL_D
    LOGICAL :: BEXCM      !! Whether contaminant transport is enabled by FR25.
    LOGICAL :: ISTA       !! Whether separate maximum/minimum air-temperature streams are available.
    LOGICAL :: isextradis !! Whether the extra-discharge point-selection input is available.
-   LOGICAL :: iszq       !! Whether reservoir ZQ-table routing is enabled.
+   LOGICAL :: iszq       !! Whether there are ZQ connections, see [[mod_zq_network]].
    LOGICAL :: isextrapsl !! Whether the extra phreatic-surface point-selection input is available.
 
 ! Static integer arrays.
@@ -179,8 +175,6 @@ MODULE AL_D
    INTEGER :: ICLIST(NELEE,NCLASS) !! Element numbers belonging to each legacy output class.
    INTEGER :: NEXPO(NLFEE,2)      !! Inactive legacy link-exposure array.
    INTEGER :: ICLNUM(NCLASS)      !! Number of elements in each legacy output class.
-   INTEGER, DIMENSION(:), ALLOCATABLE :: ZQTableLink !! Channel-link number for each ZQ table.
-   INTEGER, DIMENSION(:), ALLOCATABLE :: ZQTableFace !! Channel-link face number for each ZQ table.
 
    INTEGER :: NSMC(NELEE) !! Number of meltwater slugs still travelling through each snowpack.
 

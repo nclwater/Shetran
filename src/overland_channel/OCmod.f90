@@ -38,11 +38,10 @@ MODULE OCmod
                    DUMMY, ZBEFF, ICMBK, BEXBK, QBKB, QBKF, ICMRF2, &
                    DHF, CLENTH, CLENTH, PNETTO, QH, QOC, LINKNS, ARXL, ISORT
    USE AL_D, ONLY: DQ0ST, DQIST, DQIST2, OCD, ESWA, QMAX, NOCBCC, &
-                   NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB, iszq, NoZQTables, ZQTableLink, ZQTableFace
+                   NOCBCD, LCODEX, LCODEY, NOCTAB, OHB, OFB
    USE AL_G, ONLY: NGDBGN, NX, NY, ICMREF, ICMXY
    USE mod_time_series, ONLY: time_series, SERIES_FLUX, SERIES_HEAD
    USE mod_state_store, ONLY: state_store
-   USE ZQmod, ONLY: sluice_state, write_zq_test
    USE mod_zq_network, ONLY: zq_is_active, zq_state, zq_finish_step
    USE UTILSMOD, ONLY: AREADR, AREADI, JEMATMUL_VM, JEMATMUL_MM, INVERTMAT
    USE OC_ROW_WIDTH, ONLY: MAX_ACTIVE_ROW_WIDTH
@@ -125,11 +124,7 @@ CONTAINS
       CALL store%item('oc/water_level', HRFZZ(1:total_no_elements))
       CALL store%item('oc/channel_flow_area', ARXL(1:total_no_links))
       CALL store%item('oc/element_order', ISORT(1:total_no_elements))
-      IF (zq_is_active) THEN
-         CALL zq_state(store)
-      ELSE IF (iszq) THEN
-         CALL sluice_state(store)
-      END IF
+      IF (zq_is_active) CALL zq_state(store)
 
    END SUBROUTINE oc_state
 
@@ -2462,24 +2457,13 @@ CONTAINS
 !> | Date | Author | Version | Description |
 !> |:-----|:-------|:--------|:------------|
 !> | 2026-12-23 | SvB | - | Initial version, from [[OCSIM]], for accepted steps only. |
-!> | 2026-12-30 | SvB | - | Added the test output of the ZQ tables, and the warnings of the ZQ connections. |
+!> | 2026-12-30 | SvB | - | Added the checked discharges, warnings and test output of the ZQ connections. |
 !> @endhistory
    SUBROUTINE print_oc_step()
 
-      INTEGER(KIND=I_P) :: i, link, face, other !! Index, link and face of a ZQ table, and its neighbour.
-
       IF (OCNOW >= TDC .AND. OCNOW <= TFC) CALL OCPRI(OCNOW, ARXL, QOC)
 
-      IF (zq_is_active) THEN
-         CALL zq_finish_step()
-      ELSE IF (iszq) THEN
-         DO i = 1, NoZQTables
-            link = ZQTableLink(i)
-            face = ZQTableFace(i)
-            other = ICMREF(link, face + 4)
-            IF (other > 0) CALL write_zq_test(i, OCNEXT, HRFZZ(link), HRFZZ(other), -QSAZZ(link, face))
-         END DO
-      END IF
+      IF (zq_is_active) CALL zq_finish_step()
 
    END SUBROUTINE print_oc_step
 
